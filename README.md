@@ -14,6 +14,7 @@
 
   <p>
     <a href="#-executive-summary">Summary</a> •
+    <a href="#-visual-previews">Previews</a> •
     <a href="#-key-features">Key Features</a> •
     <a href="#-system-architecture--tech-stack">Architecture</a> •
     <a href="#-project-directory-structure">Structure</a> •
@@ -31,6 +32,33 @@ Official desktop messaging clients typically ship an entire Electron/Chromium ru
 Beyond low overhead, Zeph adds desktop-first capabilities that a browser tab cannot provide: isolated multi-account sessions, instant switching between 3 navigation layouts, sandboxed in-app document/archive Quick-Peek, Argon2id/biometric app lock with private locked notifications, and native `whatsapp://` deep-link handling (including chats, group invites, and channels).
 
 > **Disclaimer:** Zeph is an independent, unofficial open-source project and is not affiliated with, endorsed by, or sponsored by WhatsApp or Meta.
+
+---
+
+## 🖼️ Visual Previews
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/settings-appearance.png" alt="Zeph Settings — Appearance & 3 Navigation Styles" style="border-radius:10px;" /><br />
+      <sub><i>Settings → Appearance: instant switching between Minimal, Top Tabs, and Left Avatar Rail</i></sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/settings-notifications.png" alt="Zeph Settings — Notifications & Private Locked Alerts" style="border-radius:10px;" /><br />
+      <sub><i>Settings → Notifications: native OS alerts, custom sound, quiet hours &amp; private locked notifications</i></sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/profile-picker.png" alt="Zeph Multi-Account Profile Picker" style="border-radius:10px;" /><br />
+      <sub><i>Multi-Account Profile Picker with isolated sessions and per-account unread badges</i></sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/lock-screen.png" alt="Zeph App Lock Screen with Argon2id & Windows Hello" style="border-radius:10px;" /><br />
+      <sub><i>Frameless App Lock Screen with Argon2id password protection &amp; Windows Hello biometrics</i></sub>
+    </td>
+  </tr>
+</table>
 
 ---
 
