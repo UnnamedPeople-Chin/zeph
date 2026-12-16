@@ -436,7 +436,6 @@ pub fn add_sniffed_extension(path: PathBuf) -> PathBuf {
     renamed
 }
 
-#[cfg(any(windows, test))]
 fn strip_verbatim(path: &Path) -> PathBuf {
     let s = path.as_os_str().to_string_lossy();
     if let Some(rest) = s.strip_prefix(r"\\?\UNC\") {
@@ -451,7 +450,6 @@ fn strip_verbatim(path: &Path) -> PathBuf {
 /// Canonicalize `path` (or its nearest existing ancestor) and drop Windows'
 /// `\\?\` verbatim prefix so 8.3 short paths (`HYPEAM~1`) and long paths
 /// compare equal without pulling in an external crate.
-#[cfg(any(windows, test))]
 fn normalize_existing_or_parent(path: &Path) -> PathBuf {
     if let Ok(canon) = std::fs::canonicalize(path) {
         return strip_verbatim(&canon);
@@ -489,7 +487,6 @@ fn sanitize_stage_filename(name: &str) -> String {
     }
 }
 
-#[cfg(any(windows, test))]
 fn path_starts_with(path: &Path, base: &Path) -> bool {
     let cand = normalize_existing_or_parent(path);
     let base = normalize_existing_or_parent(base);
@@ -523,7 +520,6 @@ fn path_starts_with(path: &Path, base: &Path) -> bool {
 /// download-starting callback, and from the second download of a session on it
 /// never produced a file. Downloads now land in a private staging folder first
 /// and the dialog runs afterwards, off that callback, when the file is complete.
-#[cfg(any(windows, test))]
 pub fn staging_dir() -> PathBuf {
     normalize_existing_or_parent(&std::env::temp_dir().join("zeph-downloads"))
 }
@@ -547,7 +543,6 @@ pub fn stage_destination(name: &str) -> PathBuf {
     dir.join(sanitize_stage_filename(name))
 }
 
-#[cfg(any(windows, test))]
 pub fn is_staged(path: &Path) -> bool {
     path_starts_with(path, &staging_dir())
 }
@@ -565,7 +560,6 @@ pub fn move_staged(from: &Path, to: &Path) -> std::io::Result<()> {
 }
 
 /// Delete a staged file and its (now empty) staging folder.
-#[cfg(any(windows, test))]
 pub fn discard_staged(path: &Path) {
     let _ = std::fs::remove_file(path);
     if let Some(dir) = path.parent() {

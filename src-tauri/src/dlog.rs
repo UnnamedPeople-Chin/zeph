@@ -3,8 +3,8 @@
 //! console — `eprintln!` goes nowhere there). Added for issue #3 (Windows
 //! toast notifications not appearing).
 //!
-//! - Windows: `%LOCALAPPDATA%\Zeph\logs\whatrust.log`
-//! - Linux:   `$XDG_DATA_HOME/Zeph/logs/whatrust.log` (or `~/.local/share/...`)
+//! - Windows: `%LOCALAPPDATA%\Zeph\logs\zeph.log`
+//! - Linux:   `$XDG_DATA_HOME/Zeph/logs/zeph.log` (or `~/.local/share/...`)
 //!
 //! Truncated once per launch via [`init`], appended thereafter, so it stays
 //! bounded to a single session. Best-effort: never panics. It records control
@@ -40,7 +40,7 @@ fn log_path() -> Option<PathBuf> {
 
     let dir = base?.join("Zeph").join("logs");
     std::fs::create_dir_all(&dir).ok()?;
-    Some(dir.join("whatrust.log"))
+    Some(dir.join("zeph.log"))
 }
 
 /// Start a fresh log for this launch (truncate). Best-effort.

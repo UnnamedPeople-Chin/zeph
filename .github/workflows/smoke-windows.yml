@@ -10,12 +10,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Release to test, e.g. v0.6.5 (empty = latest)"
+        description: "Release to test, e.g. v1.0.0 (empty = latest)"
         required: false
         default: ""
-  push:
-    paths:
-      - .github/workflows/smoke-windows.yml
 
 jobs:
   smoke:
@@ -139,7 +136,7 @@ jobs:
       - name: App log
         if: always()
         shell: pwsh
-        run: Get-Content "$env:LOCALAPPDATA\Zeph\logs\whatrust.log"
+        run: Get-Content "$env:LOCALAPPDATA\Zeph\logs\zeph.log"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
