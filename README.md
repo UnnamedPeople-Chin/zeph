@@ -1,57 +1,177 @@
-<p align="center">
-  <img src="src-tauri/icons/128x128.png" width="96" alt="Zeph icon">
-</p>
+<div align="center">
+  <img src="src-tauri/icons/icon.png" width="124" alt="Zeph Logo" />
 
-# Zeph
+  <h1>Zeph</h1>
+  <p><strong>Lightweight, native WhatsApp Web desktop client built with Rust &amp; Tauri v2 — fast, private, and multi-account ready.</strong></p>
 
-**Zeph** is a lightweight, native desktop client for WhatsApp Web built with **Rust** and **Tauri v2**. It uses your operating system's native webview (WebView2 on Windows, WKWebView on macOS, WebKitGTK on Linux) instead of bundling Electron, keeping startup fast and memory overhead low.
+  <p>
+    <a href="https://github.com/UnnamedPeople-Chin/zeph/releases"><img src="https://img.shields.io/github/v/release/UnnamedPeople-Chin/zeph?include_prereleases&label=Release&color=06B6D4&style=for-the-badge" alt="Release" /></a>
+    <img src="https://img.shields.io/badge/Rust-1.90+-0B1220?style=for-the-badge&logo=rust&logoColor=white" alt="Rust" />
+    <img src="https://img.shields.io/badge/Tauri-v2-06B6D4?style=for-the-badge&logo=tauri&logoColor=white" alt="Tauri v2" />
+    <img src="https://img.shields.io/badge/Platforms-Windows%20%7C%20macOS%20%7C%20Linux-0E7490?style=for-the-badge" alt="Platforms" />
+    <a href="LICENSE"><img src="https://img.shields.io/github/license/UnnamedPeople-Chin/zeph?style=for-the-badge&color=22D3EE" alt="MIT License" /></a>
+  </p>
 
-![License: MIT](https://img.shields.io/github/license/UnnamedPeople-Chin/zeph)
-![Platforms: Windows, macOS, Linux](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-06B6D4)
-![Built with Rust + Tauri v2](https://img.shields.io/badge/built%20with-Rust%20%2B%20Tauri%20v2-0B1220)
+  <p>
+    <a href="#-executive-summary">Summary</a> •
+    <a href="#-key-features">Key Features</a> •
+    <a href="#-system-architecture--tech-stack">Architecture</a> •
+    <a href="#-project-directory-structure">Structure</a> •
+    <a href="#-getting-started--setup-guide">Setup</a> •
+    <a href="#-team--credits">Credits</a>
+  </p>
+</div>
 
-> **Unofficial, independent project** — Zeph is not affiliated with, endorsed by, or sponsored by WhatsApp or Meta. It loads the official `web.whatsapp.com` interface inside a native system webview.
+---
 
-## Highlights
+## 📌 Executive Summary
 
-- **Multi-Account Isolation** — Run multiple WhatsApp accounts simultaneously with isolated sessions, unread counters, and `Ctrl+1`–`Ctrl+9` quick switching.
-- **3 Navigation Styles (Instant Switch)** — Choose between **Minimal** (in-header controls), **Top Tabs**, or **Left Avatar Rail** in Settings without restarting.
-- **In-App Quick-Peek Preview** — Preview received documents and archives (`DOCX`, `XLSX`, `PPTX`, `ZIP`, images, text/code, audio, video) directly in a sandboxed viewer without cluttering your Downloads folder.
-- **App Lock & Privacy** — Optional Argon2id password or biometric lock (Windows Hello / Touch ID / Polkit), auto-lock on idle or hide-to-tray, privacy blur (`Ctrl+Shift+P`), and optional **private notifications while locked** (generic alert with sender and message hidden).
-- **Native Desktop Integration** — System tray with unread badge, native OS notifications, custom notification sounds, Do Not Disturb schedule, persistent WebView2 storage, call pop-out window handling, and `whatsapp://` deep links (chats, group invites, and channels).
-- **Drag & Drop + Batch ZIP Extraction** — Attach files seamlessly and optionally auto-extract multi-file WhatsApp ZIP downloads.
-- **5 Interface Languages** — English, Indonesian, Portuguese (Brazil), Spanish, and Arabic (RTL).
+Official desktop messaging clients typically ship an entire Electron/Chromium runtime per app, consuming hundreds of megabytes of RAM before a single chat is opened. **Zeph** solves this by wrapping the official `web.whatsapp.com` inside your operating system's native webview (**WebView2** on Windows, **WKWebView** on macOS, **WebKitGTK** on Linux) powered by a lean **Rust + Tauri v2** core.
 
-## Building from Source
+Beyond low overhead, Zeph adds desktop-first capabilities that a browser tab cannot provide: isolated multi-account sessions, instant switching between 3 navigation layouts, sandboxed in-app document/archive Quick-Peek, Argon2id/biometric app lock with private locked notifications, and native `whatsapp://` deep-link handling (including chats, group invites, and channels).
+
+> **Disclaimer:** Zeph is an independent, unofficial open-source project and is not affiliated with, endorsed by, or sponsored by WhatsApp or Meta.
+
+---
+
+## ✨ Key Features
+
+### 🗂️ Multi-Account & Workspace Ergonomics
+- **Isolated Multi-Account Sessions:** Run multiple WhatsApp numbers simultaneously with separate storage/cookies, per-account unread badges, custom account avatars, and `Ctrl+1`–`Ctrl+9` (`Cmd` on macOS) quick switching.
+- **3 Instant Navigation Styles:** Switch live without restarting between **Minimal** (header controls), **Top Tabs**, and **Left Avatar Rail** in *Settings → Appearance*.
+- **Idle Account Sleep:** Optionally unload inactive background accounts after 1–24 hours to reclaim RAM, automatically waking them on switch.
+
+### 🔍 In-App Quick-Peek & File Handling
+- **Sandboxed Quick-Peek Preview:** Inspect received `DOCX`, `XLSX`, `PPTX`, `ZIP`, images, text/code, audio, and video directly inside a dedicated local preview window without cluttering your Downloads folder.
+- **Smart Transfer Guard & Batch ZIP Extraction:** Automatically skips Quick-Peek overlays while a file is uploading/downloading, and optionally extracts multi-file WhatsApp batch `.zip` downloads into a clean folder.
+- **Custom Download Directory & Native Save Dialogs:** Choose a persistent default download folder with automatic fallback to system Downloads if unavailable.
+
+### 🔒 Privacy, App Lock & Notifications
+- **App Lock (Argon2id + Biometrics):** Protect your chats with a local password or OS biometrics (Windows Hello, Touch ID, Linux Polkit), with instant hide-to-tray on lock, idle auto-lock, and close-to-tray lock.
+- **Private Notifications While Locked:** Opt-in mode that delivers a generic OS notification (*no sender name, avatar, or message preview*) while locked, and reveals the lock prompt instead of chat contents when clicked.
+- **Privacy Blur & Do Not Disturb:** Toggle selective chat/contact blur with `Ctrl+Shift+P` (or a global hotkey), silence WhatsApp Web chimes, pick custom Windows toast sounds, and schedule quiet hours across midnight.
+
+### 🖥️ Deep OS Integration
+- **Full `whatsapp://` Deep Links:** Open click-to-chat (`wa.me`, `whatsapp://send`), group invites (`chat.whatsapp.com`), and **WhatsApp Channels** (`whatsapp://channel/...`, `whatsapp.com/channel/...`) directly inside Zeph.
+- **Reliable Calls & Persistent Storage:** Clean call pop-out window lifecycle (prevents zombie windows and UI hangs on close/reopen) and pre-granted WebView2 `PersistentStorage` so WhatsApp Web IndexedDB sessions stay logged in even under low disk space.
+- **5 Built-in Languages:** English, Indonesian (`id`), Portuguese (`pt-BR`), Spanish (`es`), and Arabic (`ar` with full RTL layout).
+
+---
+
+## 🏗️ System Architecture & Tech Stack
+
+```mermaid
+graph TD
+    A["OS Shell / Tray / Deep Links (whatsapp://)"] --> B["Zeph Core (Rust + Tauri v2)"]
+    B --> C["Account Session Manager (sessions.rs)"]
+    B --> D["App Lock & Biometrics (lock.rs / applock.rs)"]
+    B --> E["Native Notification Router (notify.rs / aumid.rs)"]
+    B --> F["Sandboxed File Previewer (preview.rs / archive.rs)"]
+
+    C --> G["Native WebView (WebView2 / WKWebView / WebKitGTK)"]
+    G <--> H["Injected Bridge & Integration Scripts (bridge.js / integration.js)"]
+    H <--> I["Official WhatsApp Web (web.whatsapp.com)"]
+    B --> J["Local Management UI (Settings / Shell / Lock / Preview)"]
+```
+
+| Layer | Technology | Purpose |
+| :--- | :--- | :--- |
+| **Core Runtime** | Rust 1.90+, Tauri v2 (`2.12.5`) | Native window/tray lifecycle, IPC ACL, single-instance, auto-updater |
+| **Web Engine** | WebView2 (Win), WKWebView (macOS), WebKitGTK (Linux) | Renders official `web.whatsapp.com` without bundling Electron |
+| **Local UI** | Vanilla HTML5, CSS3 (CSS Variables), ES Modules | Settings panel, Top/Rail shell bar, Acrylic Lock Screen, Quick-Peek viewer |
+| **Security & Crypto** | `argon2` (Argon2id), Windows Hello / Touch ID / `zbus_polkit` | Local app-lock password hashing, biometric unlock, IPC origin guards |
+| **Document & Archive Parsing** | `flate2`, `quick-xml`, `image` | Pure-Rust DOCX/XLSX/PPTX/ZIP parsing for sandboxed Quick-Peek |
+| **OS Notifications & Networking** | `windows` / WinRT Toast, `notify-rust`, `ureq` (rustls + SOCKS5) | Native OS toasts, custom sounds, proxy support, SHA-256 verified updates |
+
+---
+
+## 📂 Project Directory Structure
+
+```text
+Zeph/
+├── .github/workflows/          # CI release & Windows smoke-test workflows
+├── settings-ui/                # Local Tauri webviews (zero-framework HTML/CSS/JS)
+│   ├── index.html & main.js    # Settings panel & multi-account management
+│   ├── shell.html & shell.js   # Top Tabs, Left Avatar Rail, and Profile Picker shell
+│   ├── lock.html & lock.js     # Frameless Acrylic/vibrant App Lock screen
+│   ├── preview.html & preview.js # Sandboxed in-app Quick-Peek document/media viewer
+│   ├── i18n.js & *.test.mjs    # 5-language translations & Node behavioral test suites
+│   └── style.css / lock.css    # Zeph electric-teal (#06B6D4) & dark/light themes
+├── src-tauri/
+│   ├── Cargo.toml & tauri.conf.json # Rust manifest, bundle config, identifier (com.jizdanyr.zeph)
+│   ├── icons/                  # Zeph SVG, multi-size ICO, PNG, and tray icons
+│   ├── resources/              # Injected page scripts (bridge.js, integration.js, privacy.js) & tests
+│   ├── windows/installer.nsi   # Custom Windows NSIS installer template
+│   └── src/
+│       ├── lib.rs & main.rs    # App bootstrap, single-instance, idle lock watcher
+│       ├── sessions.rs         # Multi-account single-window layout, top/rail nav, detach/attach
+│       ├── window.rs           # Account webviews, WebView2 permissions, call pop-out lifecycle
+│       ├── lock.rs & applock.rs # Lock state machine, hide-to-tray lock, Argon2id verification
+│       ├── notify.rs & aumid.rs # Account/lock-aware native notifications & private locked alerts
+│       ├── preview.rs & archive.rs # DOCX/XLSX/PPTX/ZIP parsers & Quick-Peek staging
+│       ├── links.rs            # whatsapp://, wa.me, group invite, and channel deep-link router
+│       └── updater.rs          # GitHub Releases updater with mandatory SHA-256 verification
+├── LICENSE                     # MIT License (preserving original whatRust copyright + Zeph)
+└── README.md                   # Project documentation
+```
+
+---
+
+## 🚀 Getting Started & Setup Guide
 
 ### Prerequisites
-- [Rust](https://rustup.rs/) (1.90+)
-- Node.js (for JS unit tests)
-- Platform webview dependencies ([Tauri v2 prerequisites](https://v2.tauri.app/start/prerequisites/))
+- **Rust** `1.90+` via [rustup](https://rustup.rs/)
+- **Node.js** `20+` (for running JS behavioral test suites)
+- **Tauri v2 platform prerequisites** ([official guide](https://v2.tauri.app/start/prerequisites/)) — MSVC Build Tools + WebView2 on Windows, Xcode CLT on macOS, WebKitGTK 4.1 dev packages on Linux
 
-### Run Tests
+### Step-by-Step Local Setup
 
 ```bash
-# JS unit tests
+# 1. Clone the repository
+git clone https://github.com/UnnamedPeople-Chin/zeph.git
+cd zeph
+
+# 2. Run all JS unit & UI behavioral tests
 node src-tauri/resources/bridge.test.mjs
 node --test src-tauri/resources/notifications.test.mjs
 node settings-ui/i18n.test.mjs
 node settings-ui/panel.test.mjs
+node settings-ui/notes.test.mjs
 
-# Rust checks & unit tests
+# 3. Run Rust formatting, linter, and unit tests (284 tests)
 cargo fmt --manifest-path src-tauri/Cargo.toml --check
 cargo clippy --manifest-path src-tauri/Cargo.toml --locked -- -D warnings
 cargo test --manifest-path src-tauri/Cargo.toml --locked --lib
+
+# 4. Build the optimized release binary (or installer bundle)
+cargo tauri build --no-bundle -- --locked
+# Or full installer bundle (NSIS / DMG / DEB / AppImage):
+cargo tauri build -- --locked
 ```
 
-### Build Release
+---
 
-```bash
-cargo tauri build
-```
+## 👥 Team & Credits
 
-## Credits & License
+<table>
+  <tr>
+    <td align="center">
+      <a href="https://github.com/UnnamedPeople-Chin">
+        <img src="https://github.com/UnnamedPeople-Chin.png?size=96" width="72" style="border-radius:50%" alt="JizdanYr" /><br />
+        <sub><b>JizdanYr</b></sub>
+      </a><br />
+      <sub>Creator &amp; Maintainer of Zeph</sub>
+    </td>
+    <td align="center">
+      <a href="https://github.com/karem505">
+        <img src="https://github.com/karem505.png?size=96" width="72" style="border-radius:50%" alt="Karem" /><br />
+        <sub><b>Karem</b></sub>
+      </a><br />
+      <sub>Original Author of <a href="https://github.com/karem505/whatRust">whatRust</a></sub>
+    </td>
+  </tr>
+</table>
 
-Zeph is released under the [MIT License](LICENSE).
-
-Originally forked from [whatRust](https://github.com/karem505/whatRust) by Karem (MIT License), and independently extended, redesigned, and maintained as **Zeph**.
+### Attribution & License
+- **Zeph** is open-source software licensed under the [MIT License](LICENSE).
+- Originally forked from [whatRust](https://github.com/karem505/whatRust) by **Karem** (MIT License), and independently redesigned, extended, and maintained as **Zeph**.
