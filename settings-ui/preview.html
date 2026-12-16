@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Zeph — Visualização</title>
+    <script src="i18n.js"></script>
+    <link rel="stylesheet" href="preview.css" />
+  </head>
+  <body>
+    <header class="pv-header">
+      <div class="pv-title-wrap">
+        <span id="pv-badge" class="pv-badge" hidden></span>
+        <div class="pv-title-text">
+          <h1 id="pv-name">Carregando visualização…</h1>
+          <span id="pv-meta" class="pv-meta"></span>
+        </div>
+      </div>
+      <div class="pv-actions">
+        <div id="pv-zoom-group" class="pv-group" hidden>
+          <button type="button" id="pv-zoom-out" class="pv-icon-btn" aria-label="Diminuir zoom" title="Diminuir zoom">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
+          </button>
+          <button type="button" id="pv-zoom-reset" class="pv-btn-ghost pv-zoom-val" title="Restaurar zoom"></button>
+          <button type="button" id="pv-zoom-in" class="pv-icon-btn" aria-label="Aumentar zoom" title="Aumentar zoom">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14 M5 12h14"/></svg>
+          </button>
+          <button type="button" id="pv-zoom-fit" class="pv-btn-ghost" title="Ajustar à janela">Ajustar</button>
+        </div>
+        <button type="button" id="pv-toggle-mode" class="pv-btn-ghost" hidden>Ver código-fonte</button>
+        <button type="button" id="pv-copy" class="pv-btn-ghost" hidden>Copiar texto</button>
+        <button type="button" id="pv-extract" class="pv-btn-primary" hidden>Extrair para pasta…</button>
+        <button type="button" id="pv-save" class="pv-btn-ghost" hidden>Salvar como…</button>
+        <button type="button" id="pv-open" class="pv-btn-ghost" hidden>Abrir no aplicativo</button>
+        <button type="button" id="pv-reveal" class="pv-btn-ghost" hidden>Mostrar na pasta</button>
+      </div>
+    </header>
+    <div id="pv-banner" class="pv-banner" hidden></div>
+    <main id="pv-stage" class="pv-stage" tabindex="-1"></main>
+    <div id="pv-status" class="pv-status" role="status" aria-live="polite" hidden></div>
+    <script src="preview.js"></script>
+  </body>
+</html>

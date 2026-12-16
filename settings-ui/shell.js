@@ -1,0 +1,262 @@
+"use strict";
+const invoke = window.__TAURI__.core.invoke;
+const select = document.getElementById("accounts");
+const measure = document.getElementById("account-size");
+const cards = document.getElementById("cards");
+const topTabs = document.getElementById("top-tabs");
+const railAccounts = document.getElementById("rail-accounts");
+let busy = false;
+let activeId = null;
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+function plusIcon() {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  path.setAttribute("d", "M12 5v14 M5 12h14");
+  svg.appendChild(path);
+  return svg;
+}
+
+function accountTint(id) {
+  let h = 0;
+  const s = String(id || "");
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  return String(h % 6);
+}
+
+function buildAvatar(a, cls) {
+  const box = el("span", cls);
+  box.setAttribute("aria-hidden", "true");
+  if (a.photo) {
+    box.classList.add("has-photo");
+    const img = el("img");
+    img.src = a.photo;
+    img.alt = "";
+    box.appendChild(img);
+  } else {
+    box.dataset.tint = accountTint(a.id);
+    box.textContent = Profiles.initial(a.name);
+  }
+  return box;
+}
+
+function accountAriaLabel(a, badgeText) {
+  return a.name + (badgeText ? " · " + a.unread + " " + t("conversas não lidas") : "");
+}
+
+function fitSelectedName() {
+  const text = select.selectedOptions[0]?.textContent || "Contas";
+  measure.textContent = text;
+  select.title = text;
+}
+
+function openAccount(id) {
+  activeId = id;
+  invoke("open_account", { id }).catch(() => refresh());
+}
+
+function drawCards(list, current) {
+  cards.replaceChildren();
+  for (const a of list) {
+    const li = el("li");
+    const b = el("button", "card");
+    b.type = "button";
+    b.dataset.id = a.id;
+    if (a.id === current) b.setAttribute("aria-current", "true");
+    const avatar = buildAvatar(a, "avatar");
+    b.append(avatar, el("span", "card-name", a.name));
+    if (a.is_default) b.appendChild(el("span", "card-sub", "Conta inicial"));
+    const count = Profiles.badgeText(a.unread);
+    if (count) {
+      const badge = el("span", "count", count);
+      badge.setAttribute("aria-hidden", "true");
+      b.appendChild(badge);
+    }
+    b.setAttribute("aria-label", accountAriaLabel(a, count));
+    b.onclick = () => openAccount(a.id);
+    li.appendChild(b);
+    cards.appendChild(li);
+  }
+  const li = el("li");
+  const add = el("button", "card add");
+  add.type = "button";
+  const avatar = el("span", "avatar");
+  avatar.appendChild(plusIcon());
+  add.append(avatar, el("span", "card-name", "Adicionar conta"));
+  add.onclick = () => invoke("open_app_panel", { section: "contas" });
+  li.appendChild(add);
+  cards.appendChild(li);
+}
+
+function syncRoving(container, selector) {
+  const items = Array.from(container.querySelectorAll(selector)).filter((b) => !b.hidden);
+  if (!items.length) return;
+  const active =
+    items.find((b) => b.getAttribute("aria-current") === "page" || b === document.activeElement) || items[0];
+  for (const item of items) item.tabIndex = item === active ? 0 : -1;
+}
+
+function wireRoving(container, selector, vertical) {
+  container.addEventListener("focusin", (e) => {
+    const items = Array.from(container.querySelectorAll(selector)).filter((b) => !b.hidden);
+    if (items.includes(e.target)) {
+      for (const b of items) b.tabIndex = b === e.target ? 0 : -1;
+    }
+  });
+  container.addEventListener("keydown", (e) => {
+    const items = Array.from(container.querySelectorAll(selector)).filter((b) => !b.hidden);
+    if (!items.length) return;
+    const at = items.indexOf(document.activeElement);
+    if (at < 0) return;
+    const rtl = !vertical && getComputedStyle(container).direction === "rtl";
+    const step = vertical
+      ? e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0
+      : e.key === "ArrowRight" ? (rtl ? -1 : 1) : e.key === "ArrowLeft" ? (rtl ? 1 : -1) : 0;
+    let next = -1;
+    if (step) next = (at + step + items.length) % items.length;
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = items.length - 1;
+    if (next < 0) return;
+    e.preventDefault();
+    for (const b of items) b.tabIndex = b === items[next] ? 0 : -1;
+    items[next].focus();
+  });
+}
+
+function drawTopTabs(list, current) {
+  topTabs.replaceChildren();
+  let activeBtn = null;
+  for (const a of list) {
+    const b = el("button", "tab-btn");
+    b.type = "button";
+    b.dataset.id = a.id;
+    const count = Profiles.badgeText(a.unread);
+    const label = accountAriaLabel(a, count);
+    b.setAttribute("aria-label", label);
+    b.title = label;
+    if (a.id === current) {
+      b.setAttribute("aria-current", "page");
+      activeBtn = b;
+    }
+    b.append(buildAvatar(a, "tab-avatar"), el("span", "tab-name", a.name));
+    if (count) {
+      const badge = el("span", "tab-badge", count);
+      badge.setAttribute("aria-hidden", "true");
+      b.appendChild(badge);
+    }
+    b.onclick = () => openAccount(a.id);
+    topTabs.appendChild(b);
+  }
+  syncRoving(topTabs, ".tab-btn");
+  if (activeBtn && typeof activeBtn.scrollIntoView === "function") {
+    activeBtn.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+}
+
+function drawRail(list, current) {
+  railAccounts.replaceChildren();
+  for (const a of list) {
+    const b = el("button", "rail-item");
+    b.type = "button";
+    b.dataset.id = a.id;
+    const count = Profiles.badgeText(a.unread);
+    const label = accountAriaLabel(a, count);
+    b.setAttribute("aria-label", label);
+    b.title = label;
+    if (a.id === current) b.setAttribute("aria-current", "page");
+    b.appendChild(buildAvatar(a, "rail-avatar"));
+    if (count) {
+      const badge = el("span", "rail-badge", count);
+      badge.setAttribute("aria-hidden", "true");
+      b.appendChild(badge);
+    }
+    b.onclick = () => openAccount(a.id);
+    railAccounts.appendChild(b);
+  }
+  syncRoving(railAccounts, ".rail-item");
+}
+
+function syncQuickActions(lockEnabled) {
+  const showLock = !!lockEnabled;
+  document.getElementById("top-lock").hidden = !showLock;
+  document.getElementById("rail-lock").hidden = !showLock;
+  syncRoving(document.querySelector(".top-actions"), "button");
+  syncRoving(document.querySelector(".rail-actions"), "button");
+}
+
+window.refresh = async (currentId) => {
+  if (currentId !== undefined) activeId = currentId;
+  if (busy) return;
+  busy = true;
+  try {
+    const [rawList, state] = await Promise.all([
+      invoke("list_accounts"),
+      invoke("shell_state").catch(() => null),
+    ]);
+    if (state) {
+      if (state.mode) document.documentElement.dataset.mode = state.mode;
+      if (currentId === undefined && state.active_id !== undefined) activeId = state.active_id;
+    }
+    const list = Profiles.sorted(rawList);
+    const previous = select.value;
+    select.replaceChildren();
+    for (const a of list) {
+      const option = document.createElement("option");
+      option.value = a.id;
+      option.textContent = a.name + (a.unread ? " · " + a.unread : "");
+      select.appendChild(option);
+    }
+    const chosen = activeId || previous || list.find((a) => a.is_default)?.id;
+    if (list.some((a) => a.id === chosen)) select.value = chosen;
+    fitSelectedName();
+    drawCards(list, activeId);
+    drawTopTabs(list, activeId);
+    drawRail(list, activeId);
+    syncQuickActions(state ? state.lock_enabled : false);
+  } catch {
+  } finally {
+    busy = false;
+  }
+};
+
+document.getElementById("settings").onclick = () => invoke("open_app_panel");
+document.getElementById("top-settings").onclick = () => invoke("open_app_panel");
+document.getElementById("rail-settings").onclick = () => invoke("open_app_panel");
+document.getElementById("top-add").onclick = () => invoke("open_app_panel", { section: "contas" });
+document.getElementById("rail-add").onclick = () => invoke("open_app_panel", { section: "contas" });
+document.getElementById("top-blur").onclick = () => invoke("toggle_privacy_blur");
+document.getElementById("rail-blur").onclick = () => invoke("toggle_privacy_blur");
+document.getElementById("top-lock").onclick = () => invoke("lock_app");
+document.getElementById("rail-lock").onclick = () => invoke("lock_app");
+
+// The logo opens the same account menu as the switcher next to it (issue #128).
+document.getElementById("logo").onclick = () => {
+  select.focus();
+  try {
+    select.showPicker();
+  } catch {}
+};
+document.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key === ",") {
+    e.preventDefault();
+    invoke("open_app_panel");
+  }
+});
+select.onchange = () => {
+  fitSelectedName();
+  openAccount(select.value);
+};
+wireRoving(topTabs, ".tab-btn", false);
+wireRoving(railAccounts, ".rail-item", true);
+wireRoving(document.querySelector(".top-actions"), "button", false);
+wireRoving(document.querySelector(".rail-actions"), "button", true);
+window.addEventListener("i18n", () => refresh());
+refresh();

@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>Zeph</title><script src="i18n.js"></script><style>
+@property --fade-start{syntax:"<length>";inherits:false;initial-value:0px}
+@property --fade-end{syntax:"<length>";inherits:false;initial-value:0px}
+:root{
+  color-scheme:light dark;
+  --bg:#fff;--chrome-bg:#f7f8fa;--tab-active:#fff;--fg:#0a0a0a;--dim:#626262;--line:#e9ebeb;--hover:#eceeee;--control-hover:#00000012;--accent:#0891b2;--on-accent:#0a0a0a;--img-outline:oklch(0 0 0 / 0.1);
+  --t0-bg:#d6f3e3;--t0-fg:#135d37;--t1-bg:#d5eff2;--t1-fg:#11555c;--t2-bg:#e2e8f0;--t2-fg:#2c3a4b;--t3-bg:#f8ecd2;--t3-fg:#684708;--t4-bg:#e1f0dc;--t4-fg:#26531c;--t5-bg:#fae3de;--t5-fg:#7d281c;
+  font:14px/1.45 system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;
+}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){
+  color-scheme:dark;
+  --bg:#161717;--chrome-bg:#1d1f1f;--tab-active:#2a2d2d;--fg:#fafafa;--dim:#a1a5a5;--line:#2c3030;--hover:#2a2d2d;--control-hover:#ffffff14;--accent:#06b6d4;--on-accent:#0a0a0a;--img-outline:oklch(1 0 0 / 0.1);
+  --t0-bg:#183b29;--t0-fg:#6ee7a8;--t1-bg:#17373c;--t1-fg:#67d9e3;--t2-bg:#29323d;--t2-fg:#b6c6d9;--t3-bg:#3b2f16;--t3-fg:#f0c469;--t4-bg:#22361c;--t4-fg:#99d98c;--t5-bg:#42211c;--t5-fg:#f59d8e;
+}}
+:root[data-theme=dark]{
+  color-scheme:dark;
+  --bg:#161717;--chrome-bg:#1d1f1f;--tab-active:#2a2d2d;--fg:#fafafa;--dim:#a1a5a5;--line:#2c3030;--hover:#2a2d2d;--control-hover:#ffffff14;--accent:#06b6d4;--on-accent:#0a0a0a;--img-outline:oklch(1 0 0 / 0.1);
+  --t0-bg:#183b29;--t0-fg:#6ee7a8;--t1-bg:#17373c;--t1-fg:#67d9e3;--t2-bg:#29323d;--t2-fg:#b6c6d9;--t3-bg:#3b2f16;--t3-fg:#f0c469;--t4-bg:#22361c;--t4-fg:#99d98c;--t5-bg:#42211c;--t5-fg:#f59d8e;
+}
+:root[data-theme=light]{color-scheme:light}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{width:100%;height:100%;margin:0;overflow:hidden}
+body{display:flex;flex-direction:column;background:var(--bg);color:var(--fg)}
+:root[data-mode=top] body,:root[data-mode=rail] body{background:var(--chrome-bg)}
+.top-bar,.rail-bar{display:none}
+:root[data-mode=fallback] main{display:none}
+:root[data-mode=top] .fallback-bar,:root[data-mode=top] main{display:none}
+:root[data-mode=top] .top-bar{display:flex}
+:root[data-mode=rail] .fallback-bar,:root[data-mode=rail] main{display:none}
+:root[data-mode=rail] .rail-bar{display:flex}
+svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+select,button{font:inherit;border:0;background:transparent;color:inherit;cursor:pointer}
+button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+@media(prefers-reduced-motion:no-preference){button,.rail-avatar{transition:background-color .14s,color .14s,border-radius .16s}}
+[data-tint="0"]{background:var(--t0-bg);color:var(--t0-fg)}
+[data-tint="1"]{background:var(--t1-bg);color:var(--t1-fg)}
+[data-tint="2"]{background:var(--t2-bg);color:var(--t2-fg)}
+[data-tint="3"]{background:var(--t3-bg);color:var(--t3-fg)}
+[data-tint="4"]{background:var(--t4-bg);color:var(--t4-fg)}
+[data-tint="5"]{background:var(--t5-bg);color:var(--t5-fg)}
+
+/* Legacy fallback header & profile picker */
+.fallback-bar{height:48px;min-height:48px;flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 12px;border-bottom:1px solid var(--line)}
+.account-picker{position:relative;min-width:0;max-width:min(320px,65vw);height:40px;display:flex;align-items:center;border-radius:20px}
+.account-picker>svg{position:absolute;inset-inline-start:8px;pointer-events:none}.account-picker>.chevron{inset-inline-start:auto;inset-inline-end:8px;width:16px;height:16px}
+.head-start{min-width:0;display:flex;align-items:center;gap:4px}
+select{position:absolute;inset:0;width:100%;appearance:none;min-width:0;max-width:100%;height:40px;padding-block:8px;padding-inline:40px 32px;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;border-radius:20px}
+option{background:var(--bg);color:var(--fg)}
+.selected-size{font:inherit;visibility:hidden;white-space:pre;max-width:100%;overflow:hidden;height:40px;padding-block:8px;padding-inline:40px 32px;pointer-events:none}
+.fallback-bar button,.card{display:inline-flex;align-items:center;justify-content:center;gap:10px;flex:none;height:40px;min-width:40px;padding:8px 12px;border-radius:20px}
+#logo{padding:8px;border-radius:50%;color:var(--accent)}
+main{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;text-align:center;padding:24px}
+.picker{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center}.picker>svg{width:64px;height:64px;margin:0 auto 16px;color:var(--accent);stroke-width:1.5}
+h1{font-size:24px;font-weight:500;margin:0 0 8px}p{max-width:420px;color:var(--dim);line-height:1.6;margin:0 auto}
+.cards{list-style:none;margin:28px 0 20px;padding:0;width:100%;max-width:840px;display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:16px}
+.card{position:relative;width:100%;height:auto;min-height:176px;flex-direction:column;gap:6px;padding:20px 12px 16px;border:1px solid var(--line);border-radius:16px;background:var(--bg);text-align:center}
+.card[aria-current=true]{border-color:var(--accent)}
+.avatar{width:72px;height:72px;border-radius:50%;display:grid;place-items:center;overflow:hidden;background:var(--accent);color:var(--on-accent);font-size:30px;font-weight:500;margin-bottom:6px;flex:none}
+.avatar img,.tab-avatar img,.rail-avatar img{width:100%;height:100%;object-fit:cover;display:block;border-radius:inherit;outline:1px solid var(--img-outline);outline-offset:-1px}
+.card-name{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px;font-weight:500}
+.card-sub{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--dim)}
+.card .count{position:absolute;inset-block-start:10px;inset-inline-end:10px;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--accent);color:var(--on-accent);font-size:12px;line-height:22px;font-weight:600;font-variant-numeric:tabular-nums}
+.card.add{border-style:dashed}.card.add .avatar{background:var(--hover);color:var(--dim)}.card.add svg{width:32px;height:32px}
+.hint{font-size:13px}
+
+/* Style 2: Top Tabs (44px) */
+.top-bar{height:44px;min-height:44px;flex:none;align-items:center;justify-content:space-between;gap:6px;padding:0 8px;background:var(--chrome-bg);border-bottom:1px solid var(--line)}
+.tabs-cluster{display:flex;align-items:center;gap:4px;flex:1;min-width:0;height:100%}
+.tab-strip{display:flex;align-items:center;gap:4px;flex:0 1 auto;min-width:0;height:100%;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;scroll-snap-type:inline proximity;scroll-padding-inline:20px;--fade-size:20px;--fade-dir:right;--fade-start-pos:0;--fade-end-pos:100%;mask:linear-gradient(black,black) no-clip subtract,linear-gradient(to var(--fade-dir),black,transparent) var(--fade-start-pos) 0/var(--fade-start) 100% no-repeat no-clip,linear-gradient(to var(--fade-dir),transparent,black) var(--fade-end-pos) 0/var(--fade-end) 100% no-repeat no-clip;animation:reveal-fade-start linear both,hide-fade-end linear both;animation-timeline:scroll(self inline);animation-range:0 var(--fade-size),calc(100% - var(--fade-size)) 100%}
+.tab-strip:dir(rtl){--fade-dir:left;--fade-start-pos:100%;--fade-end-pos:0}
+.tab-strip::-webkit-scrollbar{display:none}
+@keyframes reveal-fade-start{to{--fade-start:var(--fade-size)}}
+@keyframes hide-fade-end{from{--fade-end:var(--fade-size)}}
+.tab-btn{position:relative;flex:0 0 auto;height:32px;max-width:196px;display:inline-flex;align-items:center;gap:7px;padding-block:0;padding-inline:5px 9px;border:1px solid transparent;border-radius:8px;color:var(--dim);font-size:13px;font-weight:500;scroll-snap-align:start}
+.tab-btn[aria-current=page]{background:var(--tab-active);border-color:var(--line);color:var(--fg)}
+.tab-btn[aria-current=page]::after{content:"";position:absolute;inset-inline:10px;bottom:1px;border-block-end:2px solid var(--accent);border-radius:2px;pointer-events:none}
+.tab-avatar{width:22px;height:22px;border-radius:50%;flex:none;display:grid;place-items:center;overflow:hidden;font-size:11px;font-weight:600}
+.tab-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tab-badge{flex:none;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--accent);color:var(--on-accent);font-size:11px;line-height:18px;font-weight:700;font-variant-numeric:tabular-nums;text-align:center}
+.top-actions{display:flex;align-items:center;gap:4px;flex:none}
+.v-sep{width:0;height:20px;margin:0 4px;border-inline-start:1px solid var(--line);flex:none}
+.icon-btn{display:inline-flex;align-items:center;justify-content:center;flex:none;width:32px;height:32px;padding:0;border-radius:8px;color:var(--dim)}
+.icon-btn svg{width:18px;height:18px}
+.add-btn{width:30px;height:30px}.add-btn svg{width:16px;height:16px}
+.settings-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:none;height:32px;padding:0 10px;border-radius:8px;color:var(--dim);font-size:13px;font-weight:500}
+.settings-btn svg{width:18px;height:18px}
+
+/* Style 3: Left Sidebar Rail (58px) */
+.rail-bar{width:58px;min-width:58px;height:100%;flex:none;flex-direction:column;align-items:center;padding:10px 0 8px;gap:8px;background:var(--chrome-bg);border-inline-end:1px solid var(--line)}
+.rail-accounts{flex:1;min-height:0;width:100%;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:none;display:flex;flex-direction:column;align-items:center;gap:8px;padding:4px 0}
+.rail-accounts::-webkit-scrollbar{display:none}
+.rail-item{position:relative;width:40px;height:40px;flex:0 0 40px;padding:0;border-radius:50%;display:grid;place-items:center}
+.rail-item[aria-current=page]{border-radius:12px}
+.rail-item[aria-current=page]::before{content:"";position:absolute;inset-inline-start:-8.5px;top:8px;bottom:8px;width:0;border-inline-start:3px solid var(--accent);border-start-end-radius:3px;border-end-end-radius:3px;pointer-events:none}
+.rail-avatar{width:40px;height:40px;border-radius:inherit;display:grid;place-items:center;overflow:hidden;font-size:15px;font-weight:600;border:2px solid transparent}
+.rail-item[aria-current=page] .rail-avatar{border-color:var(--accent)}
+.rail-item[aria-current=page] .rail-avatar img{border-radius:10px}
+.rail-badge{position:absolute;inset-block-start:-2px;inset-inline-end:-3px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--accent);color:var(--on-accent);border:2px solid var(--chrome-bg);font-size:10px;line-height:14px;font-weight:700;font-variant-numeric:tabular-nums;display:grid;place-items:center;pointer-events:none}
+.rail-add{width:38px;height:38px;flex:0 0 38px;padding:0;border-radius:50%;border:1px dashed color-mix(in srgb,var(--dim) 65%,var(--chrome-bg));color:var(--dim);display:grid;place-items:center}
+.rail-add svg{width:17px;height:17px}
+.rail-actions{width:42px;flex:none;padding-top:8px;border-top:1px solid var(--line);display:flex;flex-direction:column;align-items:center;gap:4px}
+.rail-action{width:38px;height:38px;border-radius:10px}
+
+@media(hover:hover){
+  .account-picker:hover,.fallback-bar button:hover,.card:hover{background:var(--hover)}
+  .tab-btn:hover{background:var(--control-hover);color:var(--fg)}
+  .tab-btn[aria-current=page]:hover{background:var(--tab-active)}
+  .icon-btn:hover,.settings-btn:hover{background:var(--control-hover);color:var(--fg)}
+  .rail-item:hover .rail-avatar{border-radius:12px}
+  .rail-add:hover{border-style:solid;border-color:var(--accent);color:var(--accent);background:var(--control-hover)}
+}
+@media(max-height:100px){main{display:none}}
+@media(max-width:480px){#settings span{display:none}#settings{width:40px;padding:8px}}
+@media(max-width:560px){#top-settings span{display:none}#top-settings{width:32px;padding:0}}
+</style></head><body>
+<!-- icons: Lucide, ISC licence (https://lucide.dev) -->
+<header class="fallback-bar" aria-label="Controles do Zeph"><div class="head-start"><button id="logo" type="button" aria-label="Abrir o menu do Zeph" title="Abrir o menu do Zeph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8A8.5 8.5 0 0 1 8.7 3.9a8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5z"/></svg></button><div class="account-picker"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M16 3a4 4 0 0 1 0 8 M22 21v-2a4 4 0 0 0-3-3.87 M13 7a4 4 0 1 1-8 0a4 4 0 0 1 8 0"/></svg><span id="account-size" class="selected-size" aria-hidden="true">Contas</span><select id="accounts" aria-label="Trocar conta do WhatsApp"></select><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></div></div><button id="settings" type="button" aria-label="Configurações do Zeph" title="Configurações do Zeph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915 M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0"/></svg><span>Configurações</span></button></header>
+<header class="top-bar" aria-label="Controles do Zeph"><div class="tabs-cluster"><nav class="tab-strip" id="top-tabs" aria-label="Contas"></nav><button id="top-add" class="icon-btn add-btn" type="button" aria-label="Adicionar conta" title="Adicionar conta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14 M5 12h14"/></svg></button></div><div class="top-actions" role="toolbar" aria-label="Ações rápidas"><span class="v-sep" role="separator" aria-orientation="vertical"></span><button id="top-blur" class="icon-btn" type="button" aria-label="Desfoque de privacidade" title="Desfoque de privacidade"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49 M14.084 14.158a3 3 0 0 1-4.242-4.242 M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143 M2 2l20 20"/></svg></button><button id="top-lock" class="icon-btn" type="button" aria-label="Bloquear agora" title="Bloquear agora" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V7a5 5 0 0 1 10 0v4 M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z"/></svg></button><button id="top-settings" class="settings-btn" type="button" aria-label="Configurações do Zeph" title="Configurações do Zeph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915 M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0"/></svg><span>Configurações</span></button></div></header>
+<aside class="rail-bar" aria-label="Controles do Zeph"><nav class="rail-accounts" id="rail-accounts" aria-label="Contas"></nav><button id="rail-add" class="rail-add" type="button" aria-label="Adicionar conta" title="Adicionar conta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14 M5 12h14"/></svg></button><div class="rail-actions" role="toolbar" aria-orientation="vertical" aria-label="Ações rápidas"><button id="rail-blur" class="icon-btn rail-action" type="button" aria-label="Desfoque de privacidade" title="Desfoque de privacidade"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49 M14.084 14.158a3 3 0 0 1-4.242-4.242 M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143 M2 2l20 20"/></svg></button><button id="rail-lock" class="icon-btn rail-action" type="button" aria-label="Bloquear agora" title="Bloquear agora" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V7a5 5 0 0 1 10 0v4 M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z"/></svg></button><button id="rail-settings" class="icon-btn rail-action" type="button" aria-label="Configurações do Zeph" title="Configurações do Zeph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915 M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0"/></svg></button></div></aside>
+<main><div class="picker"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8A8.5 8.5 0 0 1 8.7 3.9a8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5z"/></svg><h1>Escolha uma conta para continuar</h1><p>Toque em uma conta para abrir o WhatsApp dela.</p><ul class="cards" id="cards"></ul><p class="hint">Gerencie suas contas nas configurações.</p></div></main>
+<script src="profiles.js"></script><script src="shell.js"></script></body></html>

@@ -1,0 +1,17 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "preview-local",
+  "description": "Local IPC for the sandboxed file preview window.",
+  "permissions": [
+    "core:default",
+    "allow-get-preview-data",
+    "allow-save-preview-as",
+    "allow-extract-preview-zip",
+    "allow-open-preview-external",
+    "allow-reveal-preview-file",
+    "allow-open-preview-link"
+  ],
+  "webviews": [
+    "preview"
+  ]
+}
