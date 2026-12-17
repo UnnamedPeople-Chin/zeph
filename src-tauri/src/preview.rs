@@ -3146,6 +3146,15 @@ pub fn open_preview_link(window: Webview, app: AppHandle, url: String) -> Result
     Ok(())
 }
 
+/// Close the preview window cleanly via Tauri (avoids WebView2 JS `window.close()`
+/// tearing down the renderer while leaving a blank native HWND behind).
+#[tauri::command]
+pub fn close_preview(window: Webview, app: AppHandle) -> Result<(), String> {
+    ensure_preview_window(&window, &app)?;
+    let _ = window.window().close();
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

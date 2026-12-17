@@ -1044,7 +1044,8 @@
     });
     window.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
-        window.close();
+        e.preventDefault();
+        invoke("close_preview").catch(() => {});
         return;
       }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {

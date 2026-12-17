@@ -1,5 +1,6 @@
 // Run: node settings-ui/preview.test.mjs
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
@@ -98,6 +99,12 @@ check("parseMarkdownToNodes renders headings, lists, tables, code and neutralize
 check("parseCsvText handles quoted commas, escaped quotes and CRLF", () => {
   const rows = Preview.parseCsvText('a,b\r\n"1,2","say ""hi"""\r\n', ",");
   assert.deepEqual(rows, [["a", "b"], ["1,2", 'say "hi"']]);
+});
+
+check("Escape closes preview via Tauri command instead of WebView2 window.close()", () => {
+  const src = readFileSync(new URL("./preview.js", import.meta.url), "utf8");
+  assert.ok(src.includes('invoke("close_preview")'), "preview.js must invoke close_preview on Escape");
+  assert.ok(!src.includes("window.close("), "preview.js must not call window.close() directly");
 });
 
 if (failures) { console.log(`\n${failures} preview test(s) failed`); process.exit(1); }

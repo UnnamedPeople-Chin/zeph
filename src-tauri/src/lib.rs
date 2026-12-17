@@ -247,6 +247,7 @@ pub fn run() {
             preview::open_preview_external,
             preview::reveal_preview_file,
             preview::open_preview_link,
+            preview::close_preview,
             commands::switcher_accounts,
             commands::switch_account,
             commands::zoom_step,
