@@ -216,6 +216,8 @@ function createHarness(opts = {}) {
             storedSettings = { ...payload.settings };
             return opts.saveWarning ?? null;
           }
+          if (cmd === "choose_app_icon") return opts.pickedIcon ?? false;
+          if (cmd === "reset_app_icon") { storedSettings.custom_icon = false; return null; }
           if (cmd === "list_accounts") return [];
           if (cmd === "get_lock_status") return { enabled: false };
           if (cmd === "notification_diagnostics") return { accounts: [], adapters: {}, recent: [], native: {}, recording: true, version: "0.7.1" };
@@ -445,6 +447,31 @@ await scenario("the accent applies to the page and is saved", {}, async (h) => {
   await h.changeControl("accent_ember", true);
   assert.equal(page.dataset.accent, "ember");
   assert.equal(h.stored().accent, "ember");
+});
+
+const logoShown = (h) => ["accent", "original", "custom"].filter((k) => h.ctx.document.getElementById("logo_" + k).checked).join();
+
+await scenario("the logo follows the accent until the original is chosen", {}, async (h) => {
+  assert.equal(logoShown(h), "accent");
+  await h.changeControl("logo_original", true);
+  assert.equal(logoShown(h), "original");
+  assert.equal(h.stored().logo, "original");
+  assert.equal(h.saves().length, 1);
+});
+
+await scenario("cancelling the image picker keeps the previous logo", {}, async (h) => {
+  await h.changeControl("logo_custom", true);
+  assert.equal(logoShown(h), "accent");
+  assert.equal(h.saves().length, 0);
+});
+
+await scenario("a chosen image is selected, and picking a Zeph logo drops it", { pickedIcon: true }, async (h) => {
+  await h.changeControl("logo_custom", true);
+  assert.equal(logoShown(h), "custom");
+  await h.changeControl("logo_accent", true);
+  assert.equal(logoShown(h), "accent");
+  assert.ok(h.invokeCalls.some((c) => c.cmd === "reset_app_icon"));
+  assert.equal(h.stored().logo, "accent");
 });
 
 if (failures) process.exit(1);

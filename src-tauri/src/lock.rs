@@ -372,6 +372,7 @@ fn show_lock_window_inner(app: &AppHandle) {
     let builder = WebviewWindowBuilder::new(app, "lock", WebviewUrl::App("lock.html".into()))
         .initialization_script(crate::i18n::init_script())
         .initialization_script(crate::theme::init_script())
+        .initialization_script(crate::look::init_script(app))
         .title(tr("Zeph — Bloqueado"))
         .inner_size(388.0, 452.0)
         .resizable(false)

@@ -1,0 +1,18 @@
+/* Accent colour of every Zeph page (settings, account bar, lock screen,
+   preview), from data-accent and data-theme. Loaded before the page's own
+   stylesheet. `--accent` fills and draws shapes, `--accent-text` is for text and
+   focus rings, `--on-accent` is text on a filled area. */
+:root { --accent: #0891b2; --accent-text: #0b6580; --on-accent: #0b1220; }
+:root[data-accent="ember"] { --accent: #dc6039; --accent-text: #a33a17; }
+:root[data-accent="iris"] { --accent: #8f78ee; --accent-text: #5a3fc0; }
+:root[data-accent="moss"] { --accent: #68921f; --accent-text: #476712; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --accent: #22d3ee; --accent-text: #22d3ee; }
+  :root[data-accent="ember"]:not([data-theme="light"]) { --accent: #ff9678; --accent-text: #ff9678; }
+  :root[data-accent="iris"]:not([data-theme="light"]) { --accent: #b7a4ff; --accent-text: #b7a4ff; }
+  :root[data-accent="moss"]:not([data-theme="light"]) { --accent: #a9d65c; --accent-text: #a9d65c; }
+}
+:root[data-theme="dark"] { --accent: #22d3ee; --accent-text: #22d3ee; }
+:root[data-theme="dark"][data-accent="ember"] { --accent: #ff9678; --accent-text: #ff9678; }
+:root[data-theme="dark"][data-accent="iris"] { --accent: #b7a4ff; --accent-text: #b7a4ff; }
+:root[data-theme="dark"][data-accent="moss"] { --accent: #a9d65c; --accent-text: #a9d65c; }

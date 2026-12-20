@@ -1,20 +1,16 @@
 /* Zeph settings. Night-blue surfaces, one accent, and the wave of the app icon.
    Colours are set three times: light (default), dark from the OS, dark forced by
-   data-theme. The accent comes from data-accent (Settings -> Look). */
+   data-theme. The accent is in accent.css. */
 :root {
   color-scheme: light dark;
   --bg: #edf2f9; --card: #ffffff; --panel: #edf2f9; --fg: #101b2d; --dim: #51617a;
   --border: #d3deec; --input-border: #71829b; --hover: #e2eaf5;
   --control-hover: #101b2d14; --control-active: #101b2d24; --switch-off: #71829b;
   --danger: #b3261e; --danger-bg: #b3261e; --warn: #855300;
-  --accent: #0891b2; --accent-text: #0b6580; --on-accent: #0b1220;
   /* Names dialog.css shares with the lock screen. */
   --green: var(--accent); --green-text: var(--accent-text); --on-green: var(--on-accent);
   --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2351617a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
-:root[data-accent="ember"] { --accent: #dc6039; --accent-text: #a33a17; }
-:root[data-accent="iris"] { --accent: #8f78ee; --accent-text: #5a3fc0; }
-:root[data-accent="moss"] { --accent: #68921f; --accent-text: #476712; }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
@@ -22,12 +18,8 @@
     --border: #24344e; --input-border: #6b7f9e; --hover: #1b2940;
     --control-hover: #ffffff14; --control-active: #ffffff24; --switch-off: #6b7f9e;
     --danger: #ff8a8f; --danger-bg: #c52c3a; --warn: #f0c060;
-    --accent: #22d3ee; --accent-text: #22d3ee;
     --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a3b3cb' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   }
-  :root[data-accent="ember"]:not([data-theme="light"]) { --accent: #ff9678; --accent-text: #ff9678; }
-  :root[data-accent="iris"]:not([data-theme="light"]) { --accent: #b7a4ff; --accent-text: #b7a4ff; }
-  :root[data-accent="moss"]:not([data-theme="light"]) { --accent: #a9d65c; --accent-text: #a9d65c; }
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
@@ -35,12 +27,8 @@
   --border: #24344e; --input-border: #6b7f9e; --hover: #1b2940;
   --control-hover: #ffffff14; --control-active: #ffffff24; --switch-off: #6b7f9e;
   --danger: #ff8a8f; --danger-bg: #c52c3a; --warn: #f0c060;
-  --accent: #22d3ee; --accent-text: #22d3ee;
   --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a3b3cb' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
-:root[data-theme="dark"][data-accent="ember"] { --accent: #ff9678; --accent-text: #ff9678; }
-:root[data-theme="dark"][data-accent="iris"] { --accent: #b7a4ff; --accent-text: #b7a4ff; }
-:root[data-theme="dark"][data-accent="moss"] { --accent: #a9d65c; --accent-text: #a9d65c; }
 :root[data-theme="light"] { color-scheme: light; }
 
 * { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--input-border) transparent; }
@@ -92,7 +80,8 @@ button.back-button { color: var(--fg); font-weight: 400; padding-inline: 12px; }
 .sub-nav a[aria-current=page] { color: var(--fg); font-weight: 600; border-bottom-color: var(--accent); }
 
 /* Pages */
-.prefs { flex: 1; min-height: 0; width: 100%; max-width: 920px; margin-inline: auto; overflow-y: auto; padding: 4px 24px 32px; }
+/* Positioned, so the visually hidden inputs scroll with it, not with the page. */
+.prefs { position: relative; flex: 1; min-height: 0; width: 100%; max-width: 920px; margin-inline: auto; overflow-y: auto; padding: 4px 24px 32px; }
 .group-title { font-size: 22px; font-weight: 600; line-height: 1.25; margin: 0 0 16px; }
 .prefs h3 { font-size: 15px; margin: 28px 0 10px; }
 .group-note { font-size: 13px; margin: 14px 0; color: var(--dim); max-width: 70ch; }
@@ -164,6 +153,12 @@ button.result:focus-visible { outline-offset: -3px; }
 .nav-style-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .accent-card, .nav-style-card { position: relative; display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 10px 12px; border: 2px solid var(--border); border-radius: 12px; background: var(--bg); cursor: pointer; text-align: start; }
 .accent-card svg { width: 100%; height: 34px; stroke: var(--swatch); stroke-width: 8; }
+.logo-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.logo-card { --swatch: var(--accent); }
+.logo-card[data-logo="original"] { --swatch: #0eb0cf; }
+.logo-card[data-logo="custom"] { --swatch: var(--dim); }
+.logo-card svg { stroke-width: 5; }
+.logo-card[data-logo="custom"] svg { stroke-width: 2.5; stroke-linejoin: round; }
 .accent-card[data-swatch="breeze"] { --swatch: #0eb0cf; }
 .accent-card[data-swatch="ember"] { --swatch: #f08058; }
 .accent-card[data-swatch="iris"] { --swatch: #9d88f5; }
@@ -242,6 +237,7 @@ button.result:focus-visible { outline-offset: -3px; }
   .tile { min-height: 104px; }
   .row { gap: 12px; flex-wrap: wrap; }
   .row-text { flex-basis: 160px; }
+  :is(.accent-row, .nav-style-row) > .row-text { flex: none; }
   .add-row { flex-wrap: wrap; }
 }
 /* Short windows: let the header scroll away instead of squeezing the page. */

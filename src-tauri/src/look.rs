@@ -1,0 +1,125 @@
+//! Settings → Look: the accent colour on every Zeph page, and Zeph's logo in
+//! that colour. Pages get the accent's name in `data-accent` (the colours are in
+//! `settings-ui/accent.css`); WhatsApp pages get it through `integration`'s
+//! state. The user's own PNG is `appicon`'s business.
+
+use crate::settings::{Settings, ACCENTS};
+use tauri::{AppHandle, Manager};
+
+pub const LOGO_ACCENT: &str = "accent";
+pub const LOGO_ORIGINAL: &str = "original";
+
+/// Unknown values mean the default: the logo follows the accent.
+pub fn sanitize_logo(value: &str) -> String {
+    match value {
+        LOGO_ORIGINAL => LOGO_ORIGINAL,
+        _ => LOGO_ACCENT,
+    }
+    .to_string()
+}
+
+/// The accent Zeph's logo is drawn in. With a custom PNG the places that still
+/// show Zeph's logo (the tray, notifications) keep the original.
+pub fn logo_accent(s: &Settings) -> &str {
+    if s.custom_icon || s.logo == LOGO_ORIGINAL {
+        ACCENTS[0]
+    } else {
+        &s.accent
+    }
+}
+
+pub fn logo_png(s: &Settings) -> &'static [u8] {
+    match logo_accent(s) {
+        "ember" => include_bytes!("../icons/accents/ember.png"),
+        "iris" => include_bytes!("../icons/accents/iris.png"),
+        "moss" => include_bytes!("../icons/accents/moss.png"),
+        _ => crate::appicon::DEFAULT_ICON,
+    }
+}
+
+/// Windows and Linux; the macOS menu bar uses a template image (see `tray`).
+#[cfg(not(target_os = "macos"))]
+pub fn tray_png(s: &Settings, unread: bool) -> &'static [u8] {
+    match (logo_accent(s), unread) {
+        ("ember", true) => include_bytes!("../icons/accents/ember-unread.png"),
+        ("iris", true) => include_bytes!("../icons/accents/iris-unread.png"),
+        ("moss", true) => include_bytes!("../icons/accents/moss-unread.png"),
+        ("ember" | "iris" | "moss", false) => logo_png(s),
+        (_, true) => include_bytes!("../icons/tray-unread.png"),
+        (_, false) => include_bytes!("../icons/tray.png"),
+    }
+}
+
+/// Sets `data-accent` before a page first paints. The root element may not exist
+/// yet when this runs, hence the second try.
+pub fn init_script(app: &AppHandle) -> String {
+    let accent = crate::settings::load(app).accent;
+    format!(
+        "(function(){{function set(){{if(document.documentElement)document.documentElement.dataset.accent={accent:?}}}set();document.addEventListener(\"DOMContentLoaded\",set,{{once:true}})}})();"
+    )
+}
+
+/// Recolour Zeph's open pages.
+pub fn apply(app: &AppHandle, accent: &str) {
+    for (_, view) in app.webviews() {
+        if view.url().is_ok_and(|u| crate::integration::local_url(&u)) {
+            let _ = view.eval(format!(
+                "document.documentElement.dataset.accent={accent:?}"
+            ));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn settings(accent: &str, logo: &str, custom_icon: bool) -> Settings {
+        Settings {
+            accent: accent.into(),
+            logo: logo.into(),
+            custom_icon,
+            ..Settings::default()
+        }
+    }
+
+    #[test]
+    fn unknown_logos_follow_the_accent() {
+        assert_eq!(sanitize_logo("original"), LOGO_ORIGINAL);
+        assert_eq!(sanitize_logo("accent"), LOGO_ACCENT);
+        assert_eq!(sanitize_logo("whatsapp"), LOGO_ACCENT);
+        assert_eq!(Settings::default().logo, LOGO_ACCENT);
+    }
+
+    #[test]
+    fn the_logo_follows_the_accent_unless_told_otherwise() {
+        assert_eq!(logo_accent(&settings("iris", "accent", false)), "iris");
+        assert_eq!(logo_accent(&settings("iris", "original", false)), "breeze");
+        assert_eq!(logo_accent(&settings("iris", "accent", true)), "breeze");
+    }
+
+    #[test]
+    fn every_accent_has_its_own_valid_logo() {
+        let mut seen: Vec<&[u8]> = Vec::new();
+        for accent in ACCENTS {
+            let png = logo_png(&settings(accent, "accent", false));
+            assert_eq!(crate::appicon::validate(png), Ok(()), "{accent}");
+            assert!(!seen.contains(&png), "{accent} has no logo of its own");
+            seen.push(png);
+        }
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    #[test]
+    fn every_accent_has_its_own_unread_tray_icon() {
+        let mut seen: Vec<&[u8]> = Vec::new();
+        for accent in ACCENTS {
+            let s = settings(accent, "accent", false);
+            let png = tray_png(&s, true);
+            assert_eq!(crate::appicon::validate(png), Ok(()), "{accent}");
+            assert_ne!(png, tray_png(&s, false), "{accent}");
+            assert!(!seen.contains(&png), "{accent} shares another's icon");
+            seen.push(png);
+        }
+    }
+}

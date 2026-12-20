@@ -18,4 +18,7 @@ magick src-tauri/icons/tray.png -fill '#EA4335' -stroke white -strokewidth 3 \
 # Derived from the 512px render of the same SVG; needs only node (no ImageMagick).
 node scripts/make-tray-template.mjs
 
+# The same logo in the other accent colours.
+bash scripts/regen-accent-icons.sh
+
 echo "Icons regenerated from $SVG"

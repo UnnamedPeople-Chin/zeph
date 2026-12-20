@@ -222,6 +222,7 @@ pub fn initialize(app: &AppHandle, hidden: bool) -> tauri::Result<Window> {
     install_menu(app, &w)?;
     let shell = WebviewBuilder::new("shell-main", WebviewUrl::App("shell.html".into()))
         .initialization_script(crate::i18n::init_script())
+        .initialization_script(crate::look::init_script(app))
         .data_directory(app.path().app_data_dir()?.join("management"))
         .on_navigation(crate::integration::local_url);
     let shell_view = w.add_child(
@@ -1199,7 +1200,6 @@ pub fn open_panel(app: &AppHandle, parent: Option<&str>) -> tauri::Result<()> {
     let theme = page_theme(app, selected(app, owner.label()).as_deref());
     let encoded_theme = serde_json::to_string(&theme).expect("theme string");
     let theme_script = format!("document.documentElement.dataset.theme={encoded_theme}");
-    let accent = crate::settings::load(app).sanitized().accent;
     let (init_w, init_h) = match (owner.inner_size(), owner.scale_factor()) {
         (Ok(size), Ok(scale)) if scale > 0.0 => (
             (f64::from(size.width) / scale).max(1.0),
@@ -1216,12 +1216,13 @@ pub fn open_panel(app: &AppHandle, parent: Option<&str>) -> tauri::Result<()> {
         owner.add_child(
             WebviewBuilder::new("settings", WebviewUrl::App("index.html".into()))
                 .initialization_script(crate::i18n::init_script())
+                .initialization_script(crate::look::init_script(app))
                 .initialization_script(if cfg!(windows) {
                     ""
                 } else {
                     "window.__WHATRUST_SINGLE__=true;"
                 })
-                .initialization_script(format!(r#"document.addEventListener("DOMContentLoaded",function(){{{theme_script};document.documentElement.dataset.accent={accent:?}}},{{once:true}})"#))
+                .initialization_script(format!(r#"document.addEventListener("DOMContentLoaded",function(){{{theme_script}}},{{once:true}})"#))
                 .data_directory(app.path().app_data_dir()?.join("management"))
                 .on_navigation(crate::integration::local_url),
             tauri::LogicalPosition::new(0., 0.),

@@ -2582,6 +2582,7 @@ fn open_settings_legacy(app: &AppHandle) {
     }
     match WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("index.html".into()))
         .initialization_script(crate::i18n::init_script())
+        .initialization_script(crate::look::init_script(app))
         .title(tr("Zeph — Configurações"))
         .inner_size(440.0, 680.0)
         .min_inner_size(440.0, 520.0)

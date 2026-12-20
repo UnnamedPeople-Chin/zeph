@@ -32,10 +32,15 @@ use tauri::{
 const ICON_NORMAL: &[u8] = include_bytes!("../icons/tray-macos-template.png");
 #[cfg(target_os = "macos")]
 const ICON_UNREAD: &[u8] = include_bytes!("../icons/tray-macos-template-unread.png");
-#[cfg(not(target_os = "macos"))]
-const ICON_NORMAL: &[u8] = include_bytes!("../icons/tray.png");
-#[cfg(not(target_os = "macos"))]
-const ICON_UNREAD: &[u8] = include_bytes!("../icons/tray-unread.png");
+
+/// The tray image, in the logo colour chosen in Settings (macOS: the template).
+#[allow(unused_variables)]
+fn icon_bytes(app: &AppHandle, unread: bool) -> &'static [u8] {
+    #[cfg(target_os = "macos")]
+    return if unread { ICON_UNREAD } else { ICON_NORMAL };
+    #[cfg(not(target_os = "macos"))]
+    crate::look::tray_png(&crate::settings::load(app), unread)
+}
 
 /// `NSImage.isTemplate` is macOS-only; the flag is ignored elsewhere.
 const ICON_IS_TEMPLATE: bool = cfg!(target_os = "macos");
@@ -63,7 +68,7 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
     let menu = MenuBuilder::new(app).build()?;
 
     TrayIconBuilder::with_id("main-tray")
-        .icon(Image::from_bytes(ICON_NORMAL)?)
+        .icon(Image::from_bytes(icon_bytes(app, false))?)
         .icon_as_template(ICON_IS_TEMPLATE)
         .tooltip("WhatsApp")
         .menu(&menu)
@@ -223,6 +228,17 @@ pub fn apply_visibility(app: &AppHandle, visible: bool) {
     }
 }
 
+/// Redraw the tray from the stored unread counts (its colour or the "show
+/// unread" setting changed).
+pub fn refresh_badge(app: &AppHandle) {
+    let total = {
+        let state = app.state::<UnreadMap>();
+        let map = crate::lock::guard(&state);
+        accounts::aggregate_unread(&map)
+    };
+    update_badge(app, total);
+}
+
 /// Update the tray to reflect the current (aggregate) unread count.
 pub fn update_badge(app: &AppHandle, count: u32) {
     let count = crate::unread::visible(count);
@@ -234,7 +250,7 @@ pub fn update_badge(app: &AppHandle, count: u32) {
         BadgeState::Clear => {
             let _ = tray.set_title(None::<String>);
             let _ = tray.set_tooltip(Some("WhatsApp"));
-            if let Ok(icon) = Image::from_bytes(ICON_NORMAL) {
+            if let Ok(icon) = Image::from_bytes(icon_bytes(app, false)) {
                 // Set image + template flag atomically: on macOS a set_icon followed
                 // by set_icon_as_template renders the icon twice and visibly flickers.
                 let _ = tray.set_icon_with_as_template(Some(icon), ICON_IS_TEMPLATE);
@@ -243,7 +259,7 @@ pub fn update_badge(app: &AppHandle, count: u32) {
         BadgeState::Count(c) => {
             let _ = tray.set_title(Some(c.to_string()));
             let _ = tray.set_tooltip(Some(trf("{0} conversas não lidas — WhatsApp", &[&c])));
-            if let Ok(icon) = Image::from_bytes(ICON_UNREAD) {
+            if let Ok(icon) = Image::from_bytes(icon_bytes(app, true)) {
                 let _ = tray.set_icon_with_as_template(Some(icon), ICON_IS_TEMPLATE);
             }
         }

@@ -6,6 +6,7 @@
     <meta name="color-scheme" content="light dark" />
     <title>Zeph — Configurações</title>
     <script src="i18n.js"></script>
+    <link rel="stylesheet" href="accent.css" />
     <link rel="stylesheet" href="style.css" />
     <link rel="stylesheet" href="dialog.css" />
   </head>
@@ -101,7 +102,7 @@
         <div class="boxed-list">
           <div class="row accent-row">
             <div class="row-text"><span class="row-title">Cor de destaque</span>
-              <span class="row-subtitle">Vale para as configurações do Zeph.</span></div>
+              <span class="row-subtitle">Vale para todo o Zeph. O verde do WhatsApp não muda.</span></div>
             <fieldset class="accent-grid">
               <legend class="sr-only">Cor de destaque</legend>
               <label class="accent-card" data-swatch="breeze">
@@ -125,6 +126,31 @@
                 <span class="accent-name">Moss</span>
               </label>
             </fieldset>
+          </div>
+          <div class="row accent-row">
+            <div class="row-text"><span class="row-title">Logo do Zeph</span>
+              <span class="row-subtitle">Aparece na janela, na barra de tarefas e na bandeja. Com o Zeph fechado, os atalhos mostram o logo original.</span></div>
+            <fieldset class="accent-grid logo-grid">
+              <legend class="sr-only">Logo do Zeph</legend>
+              <label class="accent-card logo-card" data-logo="accent">
+                <input type="radio" name="logo" id="logo_accent" value="accent" class="sr-only" />
+                <svg viewBox="0 0 98 34" aria-hidden="true"><path d="M30 8c12-7 24 5 37-2M28 18c13-8 27 5 41-3M32 28c12-6 21 4 32-2"/></svg>
+                <span class="accent-name">Segue a cor</span>
+              </label>
+              <label class="accent-card logo-card" data-logo="original">
+                <input type="radio" name="logo" id="logo_original" value="original" class="sr-only" />
+                <svg viewBox="0 0 98 34" aria-hidden="true"><path d="M30 8c12-7 24 5 37-2M28 18c13-8 27 5 41-3M32 28c12-6 21 4 32-2"/></svg>
+                <span class="accent-name">Original</span>
+              </label>
+              <label class="accent-card logo-card" data-logo="custom">
+                <input type="radio" name="logo" id="logo_custom" value="custom" class="sr-only" />
+                <svg viewBox="0 0 98 34" aria-hidden="true"><rect x="33" y="3" width="32" height="28" rx="5"/><path d="m36 26 9-9 6 6 4-4 7 7"/></svg>
+                <span class="accent-name">Sua imagem</span>
+              </label>
+            </fieldset>
+            <div class="hotkey-row" id="custom_logo_row" hidden>
+              <button type="button" id="choose_icon" class="secondary">Escolher PNG…</button>
+            </div>
           </div>
           <label class="row">
             <span class="row-text"><span class="row-title">Tema</span>
@@ -225,13 +251,6 @@
               <option value="id">Bahasa Indonesia</option>
             </select>
           </label>
-          <div class="row">
-            <span class="row-text"><span class="row-title">Ícone do aplicativo</span>
-              <span class="row-subtitle" id="icon_subtitle">Padrão</span></span>
-            <div class="hotkey-row">
-              <button type="button" id="choose_icon" class="secondary">Escolher PNG…</button>
-              <button type="button" id="reset_icon" class="secondary">Restaurar padrão</button>
-            </div>
           </div>
         </div>
         <p class="group-note" id="icon_note">Imagem PNG quadrada, de 32 a 1024 px e até 5 MB. Vale para o aplicativo todo; a bandeja não muda. No Linux com Wayland, o ícone da janela vem do arquivo .desktop e não muda.</p>

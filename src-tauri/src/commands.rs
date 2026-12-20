@@ -603,7 +603,7 @@ pub async fn choose_app_icon(
     let mut s = crate::settings::load(&app);
     s.custom_icon = true;
     crate::settings::save(&app, &s).map_err(|e| e.to_string())?;
-    crate::appicon::apply(&app, true, true);
+    crate::appicon::apply(&app, &s, true);
     Ok(true)
 }
 
@@ -678,7 +678,7 @@ pub fn reset_app_icon(window: tauri::Webview, app: tauri::AppHandle) -> Result<(
     let mut s = crate::settings::load(&app);
     s.custom_icon = false;
     crate::settings::save(&app, &s).map_err(|e| e.to_string())?;
-    crate::appicon::apply(&app, false, true);
+    crate::appicon::apply(&app, &s, true);
     crate::appicon::clear_custom(&app);
     Ok(())
 }

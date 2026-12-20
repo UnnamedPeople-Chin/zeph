@@ -6,9 +6,9 @@
   --panel: #f7f8fa;
   --fg: #0a0a0a;
   --dim: #626262;
-  --green: #0891b2;
-  --green-text: #0e7490;
-  --on-green: #0a0a0a;
+  --green: var(--accent);
+  --green-text: var(--accent-text);
+  --on-green: var(--on-accent);
   --border: #e9ebeb;
   --input-border: #848a8a;
   --hover: #f1f2f2;
@@ -27,9 +27,6 @@
     --panel: #1d1f1f;
     --fg: #fafafa;
     --dim: #a1a5a5;
-    --green: #06b6d4;
-    --green-text: #06b6d4;
-    --on-green: #0a0a0a;
     --border: #2c3030;
     --input-border: #727878;
     --hover: #2a2d2d;
@@ -48,9 +45,6 @@
   --panel: #1d1f1f;
   --fg: #fafafa;
   --dim: #a1a5a5;
-  --green: #06b6d4;
-  --green-text: #06b6d4;
-  --on-green: #0a0a0a;
   --border: #2c3030;
   --input-border: #727878;
   --hover: #2a2d2d;

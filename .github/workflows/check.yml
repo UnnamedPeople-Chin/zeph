@@ -73,6 +73,9 @@ jobs:
       - name: settings-ui language tests (every UI string has an English entry)
         run: node settings-ui/i18n.test.mjs
 
+      - name: accent colour tests (contrast, same set everywhere)
+        run: node settings-ui/accent.test.mjs
+
       - name: settings-ui panel automatic-save tests
         run: node settings-ui/panel.test.mjs
 

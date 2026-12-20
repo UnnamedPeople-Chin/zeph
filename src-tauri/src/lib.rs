@@ -22,6 +22,7 @@ mod jsonfile;
 mod keys;
 mod links;
 mod lock;
+mod look;
 mod memory;
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 mod menubar;

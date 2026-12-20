@@ -11,22 +11,32 @@
 //! - Linux: the window icon. Wayland compositors ignore it and show the
 //!   `.desktop` file's icon instead, so there only X11 sessions change.
 //!
-//! The tray / menu-bar icon is not touched. Per-account icons are out of scope.
+//! Without a custom PNG the icon is Zeph's logo in the colour chosen in Settings
+//! (see `look`). The tray follows that colour but never shows the custom PNG.
 
+use crate::settings::Settings;
 use std::path::PathBuf;
 use std::sync::Mutex;
 use tauri::image::Image;
 use tauri::{AppHandle, Manager};
 
-const DEFAULT_ICON: &[u8] = include_bytes!("../icons/128x128.png");
+pub const DEFAULT_ICON: &[u8] = include_bytes!("../icons/128x128.png");
 const FILE_NAME: &str = "app-icon.png";
 pub const MAX_BYTES: usize = 5 * 1024 * 1024;
 pub const MAX_PIXELS: u32 = 1024;
 pub const MIN_PIXELS: u32 = 32;
 
-/// What was last applied: `Some(custom)`. Lets settings saves that do not touch
-/// the icon (zoom, language…) skip re-decoding the PNG.
-static APPLIED: Mutex<Option<bool>> = Mutex::new(None);
+/// What was last applied: `custom` or the logo's colour. Lets settings saves that
+/// do not touch the icon (zoom, language…) skip re-decoding the PNG.
+static APPLIED: Mutex<Option<String>> = Mutex::new(None);
+
+fn choice(s: &Settings) -> &str {
+    if s.custom_icon {
+        "custom"
+    } else {
+        crate::look::logo_accent(s)
+    }
+}
 
 fn custom_path(app: &AppHandle) -> Option<PathBuf> {
     app.path().app_config_dir().ok().map(|d| d.join(FILE_NAME))
@@ -85,19 +95,18 @@ fn custom_bytes(app: &AppHandle) -> Option<Vec<u8>> {
 
 /// Bytes of the icon the settings ask for; the default when there is no usable
 /// custom one.
-fn wanted_bytes(app: &AppHandle, custom: bool) -> Vec<u8> {
-    if custom {
+fn wanted_bytes(app: &AppHandle, s: &Settings) -> Vec<u8> {
+    if s.custom_icon {
         if let Some(b) = custom_bytes(app) {
             return b;
         }
     }
-    DEFAULT_ICON.to_vec()
+    crate::look::logo_png(s).to_vec()
 }
 
 /// The icon a newly built window should carry.
 pub fn current(app: &AppHandle) -> Image<'static> {
-    let custom = crate::settings::load(app).custom_icon;
-    Image::from_bytes(&wanted_bytes(app, custom))
+    Image::from_bytes(&wanted_bytes(app, &crate::settings::load(app)))
         .or_else(|_| Image::from_bytes(DEFAULT_ICON))
         .expect("the bundled icon decodes")
 }
@@ -233,16 +242,18 @@ pub fn apply_account(app: &AppHandle, id: &str) {
 }
 
 /// Put the wanted icon on every window (and the Dock on macOS). `force` redoes
-/// it even when the custom/default choice has not changed (a new PNG).
-pub fn apply(app: &AppHandle, custom: bool, force: bool) {
+/// it even when the choice has not changed (a new PNG).
+pub fn apply(app: &AppHandle, s: &Settings, force: bool) {
+    let choice = choice(s);
     {
         let mut applied = APPLIED.lock().unwrap_or_else(|e| e.into_inner());
-        if !force && *applied == Some(custom) {
+        if !force && applied.as_deref() == Some(choice) {
             return;
         }
-        *applied = Some(custom);
+        *applied = Some(choice.to_string());
     }
-    let bytes = wanted_bytes(app, custom);
+    crate::tray::refresh_badge(app);
+    let bytes = wanted_bytes(app, s);
     let Ok(image) = Image::from_bytes(&bytes) else {
         return;
     };
@@ -254,7 +265,10 @@ pub fn apply(app: &AppHandle, custom: bool, force: bool) {
         apply_account(app, &account.id);
     }
     #[cfg(target_os = "macos")]
-    set_dock_icon(app, custom.then_some(bytes));
+    set_dock_icon(
+        app,
+        (choice != crate::settings::ACCENTS[0]).then_some(bytes),
+    );
 }
 
 /// Dock icon from PNG bytes; `None` restores the bundle's own icon.

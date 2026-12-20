@@ -40,7 +40,7 @@ function getAccentUI() {
 
 // Controls that a change does not save through set_settings: they have their own
 // command, or (proxy) wait for Apply so a half-typed address is never stored.
-const OWN_SAVE = new Set(["new_account_name", "activity-recording", "startup_account", "lock_pw1", "lock_pw2", "biometric_enabled", "lock_on_launch", "lock_on_hide", "idle_min", "proxy_mode", "proxy_host", "proxy_port"]);
+const OWN_SAVE = new Set(["new_account_name", "activity-recording", "startup_account", "lock_pw1", "lock_pw2", "biometric_enabled", "lock_on_launch", "lock_on_hide", "idle_min", "proxy_mode", "proxy_host", "proxy_port", "logo_accent", "logo_original", "logo_custom"]);
 const ZOOM_DEFAULT = 1;
 const SINGLE_WINDOW_SUBTITLE = "Uma janela com um seletor de contas; as contas ocultas continuam conectadas. Requer reiniciar o Zeph.";
 
@@ -131,9 +131,15 @@ async function resetNotificationSound() {
   await save();
 }
 
-function showIcon(custom) {
-  document.getElementById("icon_subtitle").textContent = custom ? "Personalizado" : "Padrão";
-  document.getElementById("reset_icon").disabled = !custom;
+// Logo: Zeph's own in one of two colours, or the user's PNG. Only
+// choose_app_icon / reset_app_icon switch the PNG on and off.
+let logo = "accent";
+let customLogo = false;
+
+function showLogo() {
+  const value = customLogo ? "custom" : logo;
+  for (const key of ["accent", "original", "custom"]) document.getElementById("logo_" + key).checked = key === value;
+  document.getElementById("custom_logo_row").hidden = !customLogo;
 }
 
 function flash(message, ms = 4000, tone = "") {
@@ -175,16 +181,18 @@ async function resetDownloadDir() {
 
 async function chooseIcon() {
   try {
-    if (await invoke("choose_app_icon")) { showIcon(true); flash("Alterações salvas ✓", 1500); }
+    if (await invoke("choose_app_icon")) { customLogo = true; flash("Alterações salvas ✓", 1500); }
   } catch (e) { flash(String(e), 6000, "error"); }
+  showLogo(); // a cancelled or refused file leaves the previous logo selected
 }
 
-async function resetIcon() {
+async function pickLogo(value) {
   try {
-    await invoke("reset_app_icon");
-    showIcon(false);
-    flash("Alterações salvas ✓", 1500);
-  } catch (e) { flash(String(e), 6000, "error"); }
+    if (customLogo) { await invoke("reset_app_icon"); customLogo = false; }
+    logo = value;
+  } catch (e) { showLogo(); flash(String(e), 6000, "error"); return; }
+  showLogo();
+  await save();
 }
 
 function syncQuietRow() {
@@ -279,7 +287,9 @@ async function load({ keepProxy = false } = {}) {
   document.getElementById("notification_sound_file_row").hidden = s.platform !== "windows";
   notificationSoundFile = s.notification_sound_file || null;
   showNotificationSound();
-  showIcon(!!s.custom_icon);
+  logo = s.logo === "original" ? "original" : "accent";
+  customLogo = !!s.custom_icon;
+  showLogo();
   if (!keepProxy) loadProxy(s);
 }
 
@@ -395,6 +405,7 @@ function readPage(s, proxy) {
   s.nav_style = getNavStyleUI();
   s.page_overlays = s.nav_style === "minimal";
   s.accent = getAccentUI();
+  s.logo = logo;
   s.hotkey = window.HotkeyFmt.fromDisplay(document.getElementById("hotkey").value.trim()) || "CmdOrCtrl+Shift+W";
   s.blur_hotkey = window.HotkeyFmt.fromDisplay(document.getElementById("blur_hotkey").value.trim()) || "CmdOrCtrl+Shift+B";
   s.zoom = parseFloat(document.getElementById("zoom").value) || ZOOM_DEFAULT;
@@ -637,7 +648,10 @@ window.addEventListener("DOMContentLoaded", () => {
   document.getElementById("choose_notification_sound").addEventListener("click", chooseNotificationSound);
   document.getElementById("reset_notification_sound").addEventListener("click", resetNotificationSound);
   document.getElementById("choose_icon").addEventListener("click", chooseIcon);
-  document.getElementById("reset_icon").addEventListener("click", resetIcon);
+  document.getElementById("logo_custom").addEventListener("change", chooseIcon);
+  for (const key of ["accent", "original"]) {
+    document.getElementById("logo_" + key).addEventListener("change", () => pickLogo(key));
+  }
   // These show their effect at once; the change then saves like any other.
   for (const key of NAV_STYLES) {
     document.getElementById("nav_style_" + key).addEventListener("change", () => setNavStyleUI(key));

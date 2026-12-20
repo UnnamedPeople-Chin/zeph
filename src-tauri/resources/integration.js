@@ -31,7 +31,14 @@
   }
   var prevRelang=window.__wrRelang;
   window.__wrRelang=function(){if(typeof prevRelang==="function")prevRelang();if(accountButton)draw();};
-  window.__whatrustState=function(next){if(!next)return;state=next;window.__whatrustPreferNative=!!next.native_notifications;window.__whatrustNotificationEpoch=next.notification_epoch||0;window.__whatrustLocked=!!next.notifications_locked;window.__whatrustNotifyWhenLocked=!!next.notify_when_locked;draw();};
+  // Settings -> Look. One tone per accent, readable on WhatsApp's light and dark
+  // pages. Shadow roots inherit it; bridge.js uses it too.
+  var ACCENTS={breeze:"#06b6d4",ember:"#f2805c",iris:"#a08bf5",moss:"#8dbf3a"};
+  function paintAccent(name){
+    var style=document.documentElement.style,colour=ACCENTS[name]||ACCENTS.breeze;
+    if(style.getPropertyValue("--zeph-accent")!==colour)style.setProperty("--zeph-accent",colour);
+  }
+  window.__whatrustState=function(next){if(!next)return;state=next;paintAccent(next.accent);window.__whatrustPreferNative=!!next.native_notifications;window.__whatrustNotificationEpoch=next.notification_epoch||0;window.__whatrustLocked=!!next.notifications_locked;window.__whatrustNotifyWhenLocked=!!next.notify_when_locked;draw();};
   function create(){
     host=document.createElement("span");host.id="__zeph_controls";host.setAttribute("data-whatrust","controls");
     host.style.cssText="display:inline-flex;align-items:center;flex:0 0 auto;min-width:84px;max-width:200px;margin-inline-start:8px;align-self:center";
@@ -39,13 +46,13 @@
     var style=document.createElement("style");style.textContent=`
       :host{color:inherit;font:13px system-ui}*{box-sizing:border-box}
       button{font:inherit;cursor:pointer;border:0;background:transparent;color:inherit}
-      button:hover{background:light-dark(#0a0a0a0a,#ffffff14)}button:focus-visible{outline:2px solid #06b6d4;outline-offset:2px}
+      button:hover{background:light-dark(#0a0a0a0a,#ffffff14)}button:focus-visible{outline:2px solid var(--zeph-accent,#06b6d4);outline-offset:2px}
       .bar{display:flex;align-items:center;gap:4px;flex:none;height:40px}
       .bar>button{display:inline-flex;align-items:center;justify-content:center;flex:none;height:40px;min-width:40px;padding:8px;border-radius:50%}
       .bar>.account{position:relative;gap:6px;border-radius:20px}
       .account-name{max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
       :host([data-compact="true"]) .account-name{display:none}
-      .badge{flex:none;min-width:16px;height:16px;padding:0 4px;border-radius:9px;background:#06b6d4;color:#0a0a0a;font:10px/16px system-ui;text-align:center}
+      .badge{flex:none;min-width:16px;height:16px;padding:0 4px;border-radius:9px;background:var(--zeph-accent,#06b6d4);color:#0a0a0a;font:10px/16px system-ui;text-align:center}
       :host([data-compact="true"]) .badge{position:absolute;inset-inline-end:0;top:0}
       [hidden]{display:none!important}svg{width:24px;height:24px;flex:none;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
       dialog{color-scheme:light dark;color:light-dark(#0a0a0a,#fafafa);background:light-dark(#fff,#232626);border:1px solid #8882;border-radius:8px;box-shadow:0 2px 12px #0005;width:320px;max-width:calc(100vw - 24px);max-height:calc(100vh - 24px);overflow:auto;overscroll-behavior:contain;padding:12px 8px;inset:auto;margin:0;scrollbar-width:thin;scrollbar-color:rgba(134,150,160,.45) transparent}

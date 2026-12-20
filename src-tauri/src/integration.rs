@@ -85,8 +85,10 @@ pub struct BridgeState {
     pub notifications_locked: bool,
     pub notify_when_locked: bool,
     pub windows: bool,
+    pub accent: String,
 }
 fn bridge_state(app: &AppHandle, label: &str) -> BridgeState {
+    let settings = crate::settings::load(app);
     BridgeState {
         accounts: if crate::lock::is_unlocked(app) {
             display_accounts(app)
@@ -100,8 +102,9 @@ fn bridge_state(app: &AppHandle, label: &str) -> BridgeState {
         native_notifications: false,
         notification_epoch: app.state::<notify::Recent>().epoch(),
         notifications_locked: !crate::lock::is_unlocked(app),
-        notify_when_locked: crate::settings::load(app).notify_when_locked,
+        notify_when_locked: settings.notify_when_locked,
         windows: cfg!(windows),
+        accent: settings.accent,
     }
 }
 #[tauri::command]

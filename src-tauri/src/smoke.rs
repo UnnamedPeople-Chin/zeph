@@ -338,6 +338,18 @@ pub fn start(app: &AppHandle) {
             crate::settings::save(&app, &s).map_err(|e| e.to_string())?;
             crate::sessions::activate(&app, &label);
             result.push(json!({"test":"restored_document_is_visible","pass":wait_until(||eval(&app,&label,"!document.hidden").ok().as_deref()==Some("true"))}));
+            let mut tinted = crate::settings::load(&app);
+            tinted.accent = "iris".into();
+            crate::settings::save(&app, &tinted).map_err(|e| e.to_string())?;
+            let _ = crate::settings::apply(&app, &tinted);
+            let accent_is_iris = |view: &str| {
+                eval(&app, view, "document.documentElement.dataset.accent==='iris'&&getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()!==''")
+                    .ok()
+                    .as_deref()
+                    == Some("true")
+            };
+            result.push(json!({"test":"accent_reaches_shell_and_settings","pass":wait_until(||accent_is_iris("shell-main")&&accent_is_iris("settings"))}));
+            result.push(json!({"test":"accent_reaches_whatsapp_page","pass":wait_until(||eval(&app,&label,"document.documentElement.style.getPropertyValue('--zeph-accent')==='#a08bf5'").ok().as_deref()==Some("true"))}));
             for step in 0..12 {
                 eval(&app,&label,"window.__closeStress=new Notification('Teste de encerramento',{body:'Evento sintético para verificar a interface.'});window.__closeStress.close();window.__TAURI__.core.invoke('set_unread',{title:'WhatsApp',settled:true});true")?;
                 crate::sessions::activate(&app, &crate::accounts::window_label(&b.id));
@@ -398,6 +410,7 @@ pub fn start(app: &AppHandle) {
             }) {
                 return Err("lock UI not ready".into());
             }
+            result.push(json!({"test":"accent_reaches_lock_screen","pass":wait_until(||accent_is_iris("lock"))}));
             let lock_view = app.get_webview("lock").ok_or("missing lock view")?;
             result.push(json!({"test":"disabled_biometric_cannot_unlock","pass":crate::commands::unlock_biometric(lock_view,app.clone()).is_err()&&!crate::lock::is_unlocked(&app)}));
             result.push(json!({"test":"remote_cannot_unlock","pass":tauri::async_runtime::block_on(crate::commands::unlock_password(app.get_webview(&label).unwrap(),app.clone(),"smoke-new".into())).is_err()&&!crate::lock::is_unlocked(&app)}));

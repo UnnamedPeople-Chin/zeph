@@ -85,6 +85,9 @@ pub struct Settings {
     /// Accent colour of the settings page: `breeze` (default), `ember`, `iris` or
     /// `moss`. Applies immediately.
     pub accent: String,
+    /// Settings → Look: `accent` draws Zeph's logo in the accent colour,
+    /// `original` keeps the teal one. `custom_icon` wins over both.
+    pub logo: String,
     /// Linux: `auto` uses the GPU, except on GPUs too old for WebKit's GPU
     /// compositor; `software` always renders in software (issue #87). Read at
     /// startup, so a change applies after a restart. See `gpu`.
@@ -156,6 +159,7 @@ impl Default for Settings {
             title_bar: crate::decorations::AUTO.to_string(),
             theme: crate::theme::SYSTEM.to_string(),
             accent: ACCENTS[0].to_string(),
+            logo: crate::look::LOGO_ACCENT.to_string(),
             rendering: RENDERING_AUTO.to_string(),
             hide_app_banner: true,
             page_overlays: true,
@@ -185,7 +189,8 @@ pub fn sanitize_rendering(value: &str) -> String {
 }
 
 /// Settings → Look accent colours; the first one is the default. The colours
-/// themselves are in `settings-ui/style.css`.
+/// themselves are in `settings-ui/accent.css`; `resources/integration.js` has
+/// the one WhatsApp pages use and `icons/accents` the logos.
 pub const ACCENTS: [&str; 4] = ["breeze", "ember", "iris", "moss"];
 
 /// Unknown accents fall back to the default.
@@ -353,6 +358,7 @@ impl Settings {
         self.title_bar = crate::decorations::sanitize(&self.title_bar);
         self.theme = crate::theme::sanitize(&self.theme);
         self.accent = sanitize_accent(&self.accent);
+        self.logo = crate::look::sanitize_logo(&self.logo);
         self.rendering = sanitize_rendering(&self.rendering);
         self.nav_style = sanitize_nav_style(&self.nav_style, self.page_overlays);
         self.page_overlays = self.nav_style == NAV_STYLE_MINIMAL;
@@ -459,12 +465,7 @@ pub fn save(app: &AppHandle, s: &Settings) -> tauri::Result<()> {
 
 /// Redraw every place that shows an unread count after the setting flipped.
 fn refresh_unread_display(app: &AppHandle) {
-    let total = {
-        let state = app.state::<crate::accounts::UnreadMap>();
-        let map = crate::lock::guard(&state);
-        crate::accounts::aggregate_unread(&map)
-    };
-    crate::tray::update_badge(app, total);
+    crate::tray::refresh_badge(app);
     crate::tray::rebuild_menu(app);
     let ui = app.clone();
     let _ = app.run_on_main_thread(move || crate::sessions::refresh_titles(&ui));
@@ -487,7 +488,8 @@ pub fn apply(app: &AppHandle, s: &Settings) -> Option<String> {
         refresh_unread_display(app);
     }
     crate::window::apply_notification_sound(app, s.notification_sound);
-    crate::appicon::apply(app, s.custom_icon, false);
+    crate::appicon::apply(app, s, false);
+    crate::look::apply(app, &s.accent);
     crate::decorations::apply_all(app, &s.title_bar);
     crate::theme::apply(app, &s.theme);
     crate::sessions::apply_nav_style(app, &sanitize_nav_style(&s.nav_style, s.page_overlays));

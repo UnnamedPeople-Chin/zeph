@@ -1,0 +1,65 @@
+// The accent colours: readable in both themes, and the same set everywhere.
+import { readFileSync } from "node:fs";
+import assert from "node:assert/strict";
+
+const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
+let failures = 0;
+function check(name, fn) {
+  try { fn(); console.log("ok - " + name); } catch (e) { failures++; console.error("FAIL - " + name + "\n" + e.message); }
+}
+
+const css = read("./accent.css");
+const rust = read("../src-tauri/src/settings.rs");
+const names = JSON.parse(rust.match(/ACCENTS: \[&str; \d+\] = (\[[^\]]+\])/)[1]);
+
+function luminance(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+    .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+function contrast(a, b) {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+function colours(selector) {
+  const at = css.indexOf("\n" + selector + " {");
+  assert.notEqual(at, -1, "no rule for " + selector);
+  const rule = css.slice(at, css.indexOf("}", at));
+  return { fill: rule.match(/--accent: (#\w{6})/)[1], text: rule.match(/--accent-text: (#\w{6})/)[1] };
+}
+const suffix = (name) => (name === names[0] ? "" : `[data-accent="${name}"]`);
+const onAccent = css.match(/--on-accent: (#\w{6})/)[1];
+
+// Page and card backgrounds the accent is drawn on.
+const surfaces = { light: ["#edf2f9", "#ffffff", "#f7f8fa"], dark: ["#0b1220", "#131e31", "#161717", "#232626", "#2a2d2d"] };
+
+for (const name of names) {
+  for (const [theme, root] of [["light", ":root"], ["dark", ':root[data-theme="dark"]']]) {
+    check(`${name} is readable in the ${theme} theme`, () => {
+      const { fill, text } = colours(root + suffix(name));
+      assert.ok(contrast(fill, onAccent) >= 4.5, "text on a filled button");
+      for (const surface of surfaces[theme]) {
+        assert.ok(contrast(text, surface) >= 4.5, `text on ${surface}: ${contrast(text, surface).toFixed(2)}`);
+        assert.ok(contrast(fill, surface) >= 3, `shape on ${surface}: ${contrast(fill, surface).toFixed(2)}`);
+      }
+    });
+  }
+  check(`${name}: following the system uses the same dark colours`, () => {
+    const { fill, text } = colours(':root[data-theme="dark"]' + suffix(name));
+    assert.ok(css.includes(`  :root${suffix(name)}:not([data-theme="light"]) { --accent: ${fill}; --accent-text: ${text}; }`));
+  });
+  check(`${name} is offered in Settings and known to the WhatsApp page`, () => {
+    assert.ok(read("./index.html").includes(`id="accent_${name}"`));
+    assert.match(read("../src-tauri/resources/integration.js"), new RegExp(`ACCENTS=\\{[^}]*\\b${name}:"#`));
+  });
+}
+
+check("no page keeps its own accent colour", () => {
+  for (const f of ["index", "lock", "preview", "shell"]) assert.ok(read(`./${f}.html`).includes('href="accent.css"'), f);
+  for (const f of ["style.css", "lock.css", "preview.css", "dialog.css", "shell.html"]) {
+    assert.doesNotMatch(read("./" + f), /#(06b6d4|0891b2|0e7490|22d3ee)|6, ?182, ?212|8, ?145, ?178/i, f);
+  }
+});
+
+if (failures) { console.log(`\n${failures} accent test(s) failed`); process.exit(1); }
+console.log("\nall accent tests passed");
