@@ -31,7 +31,7 @@ const suffix = (name) => (name === names[0] ? "" : `[data-accent="${name}"]`);
 const onAccent = css.match(/--on-accent: (#\w{6})/)[1];
 
 // Page and card backgrounds the accent is drawn on.
-const surfaces = { light: ["#edf2f9", "#ffffff", "#f7f8fa"], dark: ["#0b1220", "#131e31", "#161717", "#232626", "#2a2d2d"] };
+const surfaces = { light: ["#edf2f9", "#ffffff", "#f5f8fc"], dark: ["#0b1220", "#131e31", "#0f192a", "#1b2940"] };
 
 for (const name of names) {
   for (const [theme, root] of [["light", ":root"], ["dark", ':root[data-theme="dark"]']]) {

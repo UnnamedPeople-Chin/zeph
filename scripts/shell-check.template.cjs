@@ -14,7 +14,7 @@ async(page)=>{
  check('settings_access_preserved',await page.evaluate(()=>window.calls.some(c=>c.cmd==='open_app_panel')));
  await page.setViewportSize({width:1000,height:800});
  check('full_window_empty_state',await page.getByRole('heading',{name:'Escolha uma conta para continuar'}).isVisible());
- check('neutral_dark_background',await page.evaluate(()=>getComputedStyle(document.body).backgroundColor==='rgb(22, 23, 23)'));
+ check('night_blue_background',await page.evaluate(()=>getComputedStyle(document.body).backgroundColor==='rgb(11, 18, 32)'));
  await page.setViewportSize({width:1280,height:48});
 
  await page.evaluate(()=>window.refresh('default'));

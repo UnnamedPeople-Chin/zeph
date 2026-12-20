@@ -148,6 +148,16 @@ function slideInk(ink, from) {
   );
 }
 
+// Also runs when the strip gets narrower: a smaller window, or the lock button
+// appearing beside it.
+function showActiveTab() {
+  const tab = topTabs.querySelector('.tab-btn[aria-current="page"]');
+  if (tab && typeof tab.scrollIntoView === "function") {
+    tab.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+}
+if (typeof ResizeObserver === "function") new ResizeObserver(showActiveTab).observe(topTabs);
+
 function drawTopTabs(list, current) {
   const from = topTabs.querySelector(".tab-ink")?.getBoundingClientRect();
   topTabs.replaceChildren();
@@ -175,9 +185,7 @@ function drawTopTabs(list, current) {
     topTabs.appendChild(b);
   }
   syncRoving(topTabs, ".tab-btn");
-  if (activeBtn && typeof activeBtn.scrollIntoView === "function") {
-    activeBtn.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }
+  showActiveTab();
   slideInk(topTabs.querySelector(".tab-ink"), from);
 }
 

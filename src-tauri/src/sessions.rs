@@ -210,7 +210,7 @@ pub fn initialize(app: &AppHandle, hidden: bool) -> tauri::Result<Window> {
     let icon = crate::appicon::current(app);
     let w = WindowBuilder::new(app, "main")
         .title("Zeph")
-        .background_color(tauri::utils::config::Color(22, 23, 23, 255))
+        .background_color(tauri::utils::config::Color(11, 18, 32, 255))
         .inner_size(1100., 800.)
         .min_inner_size(560., 480.)
         .decorations(crate::decorations::show(app))
@@ -965,7 +965,7 @@ pub fn detach(app: &AppHandle, id: &str) -> Result<(), String> {
     let icon = crate::appicon::for_account(app, id);
     let w = WindowBuilder::new(app, &parent_label)
         .title(tr("Zeph — Conta destacada"))
-        .background_color(tauri::utils::config::Color(22, 23, 23, 255))
+        .background_color(tauri::utils::config::Color(11, 18, 32, 255))
         .inner_size(1000., 760.)
         .min_inner_size(560., 480.)
         .decorations(crate::decorations::show(app))
