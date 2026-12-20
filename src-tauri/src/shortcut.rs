@@ -79,7 +79,8 @@ mod win {
         COINIT_APARTMENTTHREADED, STGM_READWRITE,
     };
     use windows::Win32::UI::Shell::{
-        IShellLinkW, SHChangeNotify, ShellLink, SHCNE_UPDATEITEM, SHCNF_PATHW, SLGP_RAWPATH,
+        IShellLinkW, SHChangeNotify, ShellLink, SHCNE_ASSOCCHANGED, SHCNE_UPDATEITEM, SHCNF_IDLIST,
+        SHCNF_PATHW, SLGP_RAWPATH,
     };
 
     const PREFIX: &str = "shortcut-";
@@ -100,10 +101,15 @@ mod win {
             Ok(())
         } else {
             icon_file(app, &exe, &data).map(|icon| {
+                let mut changed = false;
                 for link in ours {
-                    if let Err(e) = set_icon(&link, &icon) {
-                        crate::dlog::log(&format!("shortcut: {}: {e}", link.display()));
+                    match set_icon(&link, &icon) {
+                        Ok(new) => changed |= new,
+                        Err(e) => crate::dlog::log(&format!("shortcut: {}: {e}", link.display())),
                     }
+                }
+                if changed {
+                    redraw_icons();
                 }
             })
         };
@@ -184,7 +190,15 @@ mod win {
         read.is_ok() && super::is_ours(&text(&target), &text(&icon), exe, data)
     }
 
-    fn set_icon(link: &Path, icon: &Path) -> Result<()> {
+    /// The taskbar keeps the old picture of a pinned shortcut when told only
+    /// that the file changed; this makes it read its icons again.
+    fn redraw_icons() {
+        // SAFETY: this event takes no arguments.
+        unsafe { SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, None, None) };
+    }
+
+    /// Whether the shortcut had another icon before.
+    fn set_icon(link: &Path, icon: &Path) -> Result<bool> {
         let (shell, file) = open(link)?;
         let (mut now, mut index) = ([0u16; 1024], 0);
         // SAFETY: as above; the path handed to SHChangeNotify is NUL-terminated
@@ -192,7 +206,7 @@ mod win {
         unsafe {
             shell.GetIconLocation(&mut now, &mut index)?;
             if super::same(&text(&now), icon) && index == 0 {
-                return Ok(());
+                return Ok(false);
             }
             shell.SetIconLocation(&HSTRING::from(icon), 0)?;
             file.Save(None, true)?;
@@ -205,7 +219,7 @@ mod win {
             );
         }
         crate::dlog::log("shortcut: icon updated");
-        Ok(())
+        Ok(true)
     }
 
     #[cfg(test)]
@@ -252,7 +266,8 @@ mod win {
         }
         assert!(wants_our_icon(&link, &exe, &dir));
         assert!(!wants_our_icon(&link, Path::new(r"C:\other.exe"), &dir));
-        set_icon(&link, &icon).unwrap();
+        assert!(set_icon(&link, &icon).unwrap());
+        assert!(!set_icon(&link, &icon).unwrap(), "nothing left to change");
         assert!(wants_our_icon(&link, &exe, &dir), "ours again next time");
         let (shell, _file) = open(&link).unwrap();
         let (mut now, mut arguments, mut index) = ([0u16; 1024], [0u16; 64], 9);

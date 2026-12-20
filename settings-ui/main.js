@@ -470,7 +470,7 @@ function accountMenu(a, accounts, anchor) {
   const actions = [
     ["Abrir conta", () => accountAction(() => invoke("open_account", {id:a.id}))],
     ...( /Win/.test(navigator.platform || navigator.userAgent) ? [[a.detached ? "Reintegrar à janela" : "Abrir em janela separada", () => accountAction(() => invoke(a.detached?"attach_account":"detach_account",{id:a.id}))]] : []),
-    ["Usar ao iniciar",()=>accountAction(()=>invoke("set_default_account",{id:a.id}))],
+    ...(a.is_default?[]:[["Usar ao iniciar",()=>accountAction(()=>invoke("set_default_account",{id:a.id}))]]),
     [a.notifications===false?"Ativar notificações desta conta":"Desativar notificações desta conta",()=>accountAction(()=>invoke("set_account_notifications",{id:a.id,on:a.notifications===false}))],
     ["Alterar foto",()=>pickAccountPhoto(a.id)],
     ...(a.photo?[["Remover foto",()=>accountAction(()=>invoke("remove_account_photo",{id:a.id}))]]:[]),
@@ -556,6 +556,20 @@ function svgIcon(paths) {
   return svg;
 }
 
+// Pressing the button of an open menu closes it. The press itself already
+// dismisses the popover, so the click that follows must not open it again.
+function wireMenuButton(button, open) {
+  let wasOpen = false;
+  button.addEventListener("pointerdown", () => { wasOpen = button.getAttribute("aria-expanded") === "true"; });
+  button.addEventListener("click", () => {
+    const close = wasOpen;
+    wasOpen = false;
+    if (!close) return open();
+    const menu = document.getElementById("account-actions");
+    if (menu) menu.hidePopover();
+  });
+}
+
 function renderAccounts(accounts) {
   const list=document.getElementById("accounts-list"),startup=document.getElementById("startup_account");
   if(document.getElementById("account-actions")?.dataset.open==="true")return;
@@ -570,7 +584,7 @@ function renderAccounts(accounts) {
     row.append(avatar,open);
     if(a.unread){const badge=document.createElement("span");badge.className="acct-unread";badge.textContent=a.unread;badge.title=t("{0} conversas não lidas",[a.unread]);row.appendChild(badge);}
     if(a.notifications===false){const off=document.createElement("span");off.className="acct-muted";off.title=t("Notificações desativadas para esta conta");off.setAttribute("role","img");off.setAttribute("aria-label",off.title);off.appendChild(svgIcon(["M8.7 3A6 6 0 0 1 18 8a21.3 21.3 0 0 0 .6 5","M17 17H3s3-2 3-9a4.67 4.67 0 0 1 .3-1.7","M10.3 21a1.94 1.94 0 0 0 3.4 0","M2 2l20 20"]));row.appendChild(off);}
-    const more=document.createElement("button");more.type="button";more.className="account-more";more.setAttribute("aria-label",t("Opções de {0}",[a.name]));more.setAttribute("aria-haspopup","menu");more.appendChild(svgIcon(["M12 5h.01","M12 12h.01","M12 19h.01"]));more.onclick=()=>accountMenu(a,accounts,more);row.appendChild(more);list.appendChild(row);
+    const more=document.createElement("button");more.type="button";more.className="account-more";more.setAttribute("aria-label",t("Opções de {0}",[a.name]));more.setAttribute("aria-haspopup","menu");more.setAttribute("aria-expanded","false");more.appendChild(svgIcon(["M12 5h.01","M12 12h.01","M12 19h.01"]));wireMenuButton(more,()=>accountMenu(a,accounts,more));row.appendChild(more);list.appendChild(row);
   }
 }
 

@@ -395,7 +395,7 @@ fn show_lock_window_inner(app: &AppHandle) {
         );
 
     #[cfg(not(windows))]
-    let builder = builder.background_color(tauri::utils::config::Color(22, 23, 23, 255));
+    let builder = builder.background_color(tauri::utils::config::Color(11, 18, 32, 255));
 
     let built = builder.build();
 

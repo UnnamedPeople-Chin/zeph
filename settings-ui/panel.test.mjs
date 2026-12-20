@@ -481,4 +481,24 @@ await scenario("a chosen image is selected, and picking a Zeph logo drops it", {
   assert.equal(h.stored().logo, "accent");
 });
 
+// The press on an open menu's button dismisses the popover before the click.
+await scenario("the three-dot button opens its menu and closes it again", {}, async () => {
+  const source = mainSrc.match(/function wireMenuButton[\s\S]*?\n}\n/)[0];
+  let opened = 0, hidden = 0, expanded = "false";
+  const document = { getElementById: () => ({ hidePopover: () => { hidden++; expanded = "false"; } }) };
+  const on = {};
+  const button = { getAttribute: () => expanded, addEventListener: (type, fn) => { on[type] = fn; } };
+  vm.runInNewContext(source + "wireMenuButton(button, open)", { button, document, open: () => { opened++; expanded = "true"; } });
+  const press = () => { on.pointerdown(); if (expanded === "true") expanded = "false"; on.click(); };
+  press();
+  assert.equal(opened, 1);
+  press();
+  assert.equal(opened, 1, "the second press only closes");
+  assert.equal(hidden, 1);
+  press();
+  assert.equal(opened, 2);
+  on.click();
+  assert.equal(opened, 3, "a keyboard click has no press before it");
+});
+
 if (failures) process.exit(1);

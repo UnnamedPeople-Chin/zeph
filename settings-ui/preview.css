@@ -1,20 +1,20 @@
 /* Isolated preview window UI, aligned with Zeph design tokens and logical properties. */
 :root {
   color-scheme: light dark;
-  --bg: #fff;
+  --bg: #edf2f9;
   --card: #fff;
-  --panel: #f7f8fa;
-  --fg: #0a0a0a;
-  --dim: #626262;
+  --panel: #e6edf7;
+  --fg: #101b2d;
+  --dim: #51617a;
   --green: var(--accent);
   --green-text: var(--accent-text);
   --on-green: var(--on-accent);
-  --border: #e9ebeb;
-  --input-border: #848a8a;
-  --hover: #f1f2f2;
+  --border: #d3deec;
+  --input-border: #71829b;
+  --hover: #e2eaf5;
   --control-hover: #00000014;
-  --danger: #c52c3a;
-  --warn: #996600;
+  --danger: #b3261e;
+  --warn: #855300;
   --code-bg: #f1f3f5;
   --checker-a: #f0f2f4;
   --checker-b: #ffffff;
@@ -22,38 +22,38 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --bg: #161717;
-    --card: #232626;
-    --panel: #1d1f1f;
-    --fg: #fafafa;
-    --dim: #a1a5a5;
-    --border: #2c3030;
-    --input-border: #727878;
-    --hover: #2a2d2d;
+    --bg: #0b1220;
+    --card: #131e31;
+    --panel: #0f192a;
+    --fg: #e8eef8;
+    --dim: #a3b3cb;
+    --border: #24344e;
+    --input-border: #6b7f9e;
+    --hover: #1b2940;
     --control-hover: #ffffff14;
-    --danger: #ff707a;
-    --warn: #e3b341;
-    --code-bg: #121414;
-    --checker-a: #1c1f1f;
-    --checker-b: #232626;
+    --danger: #ff8a8f;
+    --warn: #f0c060;
+    --code-bg: #080e19;
+    --checker-a: #101a2b;
+    --checker-b: #17233a;
   }
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #161717;
-  --card: #232626;
-  --panel: #1d1f1f;
-  --fg: #fafafa;
-  --dim: #a1a5a5;
-  --border: #2c3030;
-  --input-border: #727878;
-  --hover: #2a2d2d;
+  --bg: #0b1220;
+  --card: #131e31;
+  --panel: #0f192a;
+  --fg: #e8eef8;
+  --dim: #a3b3cb;
+  --border: #24344e;
+  --input-border: #6b7f9e;
+  --hover: #1b2940;
   --control-hover: #ffffff14;
-  --danger: #ff707a;
-  --warn: #e3b341;
-  --code-bg: #121414;
-  --checker-a: #1c1f1f;
-  --checker-b: #232626;
+  --danger: #ff8a8f;
+  --warn: #f0c060;
+  --code-bg: #080e19;
+  --checker-a: #101a2b;
+  --checker-b: #17233a;
 }
 :root[data-theme="light"] {
   color-scheme: light;
