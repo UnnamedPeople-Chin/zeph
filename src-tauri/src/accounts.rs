@@ -34,6 +34,11 @@ pub struct Account {
     /// On by default; files written before it existed read as on.
     #[serde(default = "default_true")]
     pub notifications: bool,
+    /// Colour picked for this account, an index into the six account colours.
+    /// `None` until one is picked or the account list changes: it then follows
+    /// the account's place in the order.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<u8>,
 }
 
 fn default_true() -> bool {
@@ -61,6 +66,7 @@ impl Default for AccountsFile {
                 order: 0,
                 store_uuid: None,
                 notifications: true,
+                color: None,
             }],
             next_seq: 1,
             startup_account: None,
@@ -75,6 +81,7 @@ impl Default for AccountsFile {
 /// Append a new account. Allocates `acct-{next_seq}`, bumps `next_seq`, places it
 /// after the current highest `order`, and gives it a fresh persisted store UUID.
 pub fn add(f: &mut AccountsFile, name: &str) -> Account {
+    fix_colours(f);
     let id = format!("acct-{}", f.next_seq);
     f.next_seq += 1;
     let order = f
@@ -89,6 +96,7 @@ pub fn add(f: &mut AccountsFile, name: &str) -> Account {
         order,
         store_uuid: Some(gen_store_uuid()),
         notifications: true,
+        color: Some(least_used_colour(f)),
     };
     f.accounts.push(acct.clone());
     acct
@@ -103,6 +111,7 @@ pub fn remove(f: &mut AccountsFile, id: &str) -> Result<Account, String> {
     let Some(pos) = f.accounts.iter().position(|a| a.id == id) else {
         return Err(trf("Conta não encontrada: {0}", &[&id]));
     };
+    fix_colours(f);
     let removed = f.accounts.remove(pos);
     if f.startup_account.as_deref() == Some(id) {
         f.startup_account = None;
@@ -144,6 +153,53 @@ pub fn set_notifications(f: &mut AccountsFile, id: &str, on: bool) -> Result<(),
     Ok(())
 }
 
+/// Number of account colours: green, blue, amber, purple, teal and red, in the
+/// order of [`TITLE_MARKERS`] and the window border palette.
+pub const COLOURS: u8 = 6;
+
+/// Pick a colour for one account, or `None` to follow its place in the order.
+pub fn set_colour(f: &mut AccountsFile, id: &str, color: Option<u8>) -> Result<(), String> {
+    if color.is_some_and(|c| c >= COLOURS) {
+        return Err("Cor inválida.".into());
+    }
+    if !f.accounts.iter().any(|a| a.id == id) {
+        return Err(trf("Conta não encontrada: {0}", &[&id]));
+    }
+    fix_colours(f);
+    if let Some(acct) = f.accounts.iter_mut().find(|a| a.id == id) {
+        acct.color = color;
+    }
+    Ok(())
+}
+
+/// The colour `id` shows: the picked one, else its place in the order.
+pub fn colour_of(f: &AccountsFile, id: &str) -> Option<u8> {
+    let mut ordered: Vec<&Account> = f.accounts.iter().collect();
+    ordered.sort_by_key(|a| a.order);
+    let pos = ordered.iter().position(|a| a.id == id)?;
+    Some(ordered[pos].color.unwrap_or(pos as u8 % COLOURS) % COLOURS)
+}
+
+/// Freeze every account's shown colour, so adding or moving accounts never
+/// changes the colour of the others.
+fn fix_colours(f: &mut AccountsFile) {
+    let shown: Vec<Option<u8>> = f.accounts.iter().map(|a| colour_of(f, &a.id)).collect();
+    for (acct, c) in f.accounts.iter_mut().zip(shown) {
+        acct.color = c;
+    }
+}
+
+/// The colour the fewest accounts show, the first one on a tie.
+fn least_used_colour(f: &AccountsFile) -> u8 {
+    let mut count = [0usize; COLOURS as usize];
+    for a in &f.accounts {
+        if let Some(c) = colour_of(f, &a.id) {
+            count[c as usize] += 1;
+        }
+    }
+    (0..COLOURS).min_by_key(|&c| count[c as usize]).unwrap_or(0)
+}
+
 /// Whether the account behind a window label may notify. Unknown accounts
 /// count as on, so a stale label never swallows a message.
 pub fn notifications_on(f: &AccountsFile, label: &str) -> bool {
@@ -161,6 +217,7 @@ pub fn reorder(f: &mut AccountsFile, ids: &[String]) -> Result<(), String> {
     {
         return Err(tr("A ordem deve conter todas as contas uma única vez").into());
     }
+    fix_colours(f);
     for a in &mut f.accounts {
         a.order = ids.iter().position(|id| id == &a.id).unwrap() as u32;
     }
@@ -339,13 +396,8 @@ pub fn title_prefix(position: Option<usize>, count: usize) -> &'static str {
 
 /// Colour marker prefix for `id` within `file`, ordered by `Account::order`.
 pub fn account_title_prefix(file: &AccountsFile, id: &str) -> &'static str {
-    if file.accounts.len() <= 1 {
-        return "";
-    }
-    let mut ordered: Vec<&Account> = file.accounts.iter().collect();
-    ordered.sort_by_key(|a| a.order);
-    let pos = ordered.iter().position(|a| a.id == id);
-    title_prefix(pos, ordered.len())
+    let colour = colour_of(file, id).map(usize::from);
+    title_prefix(colour, file.accounts.len())
 }
 
 #[cfg(test)]
@@ -626,18 +678,48 @@ mod tests {
         assert_eq!(account_title_prefix(&f, &f.accounts[6].id), "🟢 ");
         assert_eq!(account_title_prefix(&f, "unknown"), "");
 
-        // Reversed `order` values determine marker, not Vec insertion index.
+        // The colour stays with the account when the order changes.
         let mut reordered = f.clone();
         reordered.accounts.truncate(2);
         reordered.accounts[0].order = 10;
         reordered.accounts[1].order = 2;
         assert_eq!(
             account_title_prefix(&reordered, &reordered.accounts[1].id),
-            "🟢 "
+            "🔵 "
         );
         assert_eq!(
             account_title_prefix(&reordered, &reordered.accounts[0].id),
-            "🔵 "
+            "🟢 "
         );
+    }
+
+    #[test]
+    fn old_files_follow_the_order_until_the_list_changes() {
+        let mut f: AccountsFile = serde_json::from_str(
+            r#"{"accounts":[{"id":"default","name":"A","order":0},{"id":"acct-1","name":"B","order":1}],"next_seq":2}"#,
+        )
+        .unwrap();
+        assert_eq!(colour_of(&f, "default"), Some(0));
+        assert_eq!(colour_of(&f, "acct-1"), Some(1));
+        assert!(!serde_json::to_string(&f).unwrap().contains("color"));
+        reorder(&mut f, &["acct-1".to_string(), "default".to_string()]).unwrap();
+        assert_eq!(colour_of(&f, "default"), Some(0));
+        assert_eq!(colour_of(&f, "acct-1"), Some(1));
+    }
+
+    #[test]
+    fn a_picked_colour_sticks_and_new_accounts_take_a_free_one() {
+        let mut f = AccountsFile::default();
+        let b = add(&mut f, "B");
+        assert_eq!(colour_of(&f, &b.id), Some(1));
+        set_colour(&mut f, "default", Some(2)).unwrap();
+        let c = add(&mut f, "C");
+        assert_eq!(colour_of(&f, &c.id), Some(0));
+        assert_eq!(colour_of(&f, "default"), Some(2));
+        set_colour(&mut f, &b.id, Some(2)).unwrap();
+        assert_eq!(account_title_prefix(&f, &b.id), "🟠 ");
+        assert!(set_colour(&mut f, &b.id, Some(COLOURS)).is_err());
+        assert!(set_colour(&mut f, "missing", Some(0)).is_err());
+        assert_eq!(colour_of(&f, "missing"), None);
     }
 }

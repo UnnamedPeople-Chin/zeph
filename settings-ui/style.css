@@ -183,6 +183,20 @@ button.result:focus-visible { outline-offset: -3px; }
 .account-actions button { display: block; width: 100%; border-radius: 8px; background: transparent; color: inherit; text-align: start; font-weight: 400; padding: 10px 14px; }
 .account-actions button:focus-visible { background: var(--hover); outline-offset: -2px; }
 .account-actions .danger { color: var(--danger); }
+[data-tint="0"] { --tint-bg: var(--t0-bg); --tint-fg: var(--t0-fg); }
+[data-tint="1"] { --tint-bg: var(--t1-bg); --tint-fg: var(--t1-fg); }
+[data-tint="2"] { --tint-bg: var(--t2-bg); --tint-fg: var(--t2-fg); }
+[data-tint="3"] { --tint-bg: var(--t3-bg); --tint-fg: var(--t3-fg); }
+[data-tint="4"] { --tint-bg: var(--t4-bg); --tint-fg: var(--t4-fg); }
+[data-tint="5"] { --tint-bg: var(--t5-bg); --tint-fg: var(--t5-fg); }
+.account-avatar[data-tint] { background: var(--tint-bg); color: var(--tint-fg); }
+.account-colours { padding: 6px 14px 8px; }
+.account-colours-label { display: block; color: var(--dim); font-size: 12px; margin-block-end: 6px; }
+.account-colours-row { display: flex; flex-wrap: wrap; gap: 4px; }
+.account-actions .account-colours-row button { display: block; flex: none; width: 28px; height: 28px; min-height: 0; padding: 0; border-radius: 50%; border: 1px solid transparent; background: var(--tint-bg); color: var(--tint-fg); position: relative; }
+.account-actions .account-colours-row button::after { content: ""; position: absolute; inset: 8px; border-radius: 50%; background: currentColor; }
+.account-actions .account-colours-row button[aria-checked="true"] { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--tint-fg); }
+.account-actions .account-colours-row button:focus-visible { background: var(--tint-bg); outline-offset: 5px; }
 .add-row { display: flex; gap: 10px; margin-top: 16px; }
 .add-row input { min-width: 0; flex: 1; background: var(--card); }
 
@@ -257,6 +271,8 @@ button.result:focus-visible { outline-offset: -3px; }
   button.secondary:hover:not(:disabled), .account-more:hover:not(:disabled), .account-open:hover:not(:disabled) { background: var(--control-hover); filter: none; }
   .settings-nav a:hover:not([aria-current=page]), .tile:hover, button.result:hover:not(:disabled), label.row:hover,
   .account-actions button:hover:not(:disabled), .contributors a:hover { background: var(--hover); filter: none; }
+  .account-actions .account-colours-row button:hover:not(:disabled) { background: var(--tint-bg); }
+  .account-actions .account-colours-row button:hover:not(:disabled):not([aria-checked="true"]) { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--line); }
   .settings-nav a:hover:not([aria-current=page]), .sub-nav a:hover { color: var(--fg); }
   :is(.accent-card, .nav-style-card):hover { background: var(--hover); }
 }

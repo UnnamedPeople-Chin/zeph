@@ -714,6 +714,8 @@ pub struct AccountView {
     pub photo: Option<String>,
     /// Whether this account may raise OS notifications and play alert tones.
     pub notifications: bool,
+    /// The account's colour, an index into the six account colours.
+    pub color: u8,
 }
 
 fn account_views(app: &tauri::AppHandle) -> Vec<AccountView> {
@@ -736,6 +738,7 @@ fn account_views(app: &tauri::AppHandle) -> Vec<AccountView> {
             is_default: accounts::startup_account(&f).is_some_and(|startup| startup.id == a.id),
             photo: crate::accountphoto::data_url(app, &a.id),
             notifications: a.notifications,
+            color: accounts::colour_of(&f, &a.id).unwrap_or(0),
         })
         .collect();
     views.sort_by_key(|v| v.order);
@@ -902,6 +905,7 @@ pub async fn add_account(
         detached: false,
         photo: None,
         notifications: true,
+        color: acct.color.unwrap_or(0),
     })
 }
 
@@ -1012,19 +1016,45 @@ pub async fn rename_account(
     let mut f = accounts::load(&app);
     accounts::rename(&mut f, &id, name)?;
     accounts::save(&app, &f).map_err(|e| e.to_string())?;
+    refresh_account_title(&app, &id);
+    crate::tray::rebuild_menu(&app);
+    crate::integration::broadcast(&app);
+    Ok(())
+}
 
-    if let Some(w) = app.get_webview(&accounts::window_label(&id)) {
+/// Redraw the title (and on Windows the border) of the window showing `id`.
+fn refresh_account_title(app: &tauri::AppHandle, id: &str) {
+    if let Some(w) = app.get_webview(&accounts::window_label(id)) {
         #[cfg(windows)]
         let visible_account =
-            crate::sessions::selected(&app, w.window().label()).as_deref() == Some(w.label());
+            crate::sessions::selected(app, w.window().label()).as_deref() == Some(w.label());
         #[cfg(not(windows))]
         let visible_account = !crate::sessions::enabled()
-            || crate::sessions::selected(&app, w.window().label()).as_deref() == Some(w.label());
+            || crate::sessions::selected(app, w.window().label()).as_deref() == Some(w.label());
         if visible_account {
-            crate::sessions::refresh_title(&app, &w.window(), w.label());
+            crate::sessions::refresh_title(app, &w.window(), w.label());
         }
     }
-    crate::tray::rebuild_menu(&app);
+}
+
+/// Pick the colour one account shows in the account bar, its window title and
+/// its window border. `None` lets it follow its place in the order.
+#[tauri::command]
+pub async fn set_account_color(
+    window: tauri::Webview,
+    app: tauri::AppHandle,
+    id: String,
+    color: Option<u8>,
+) -> Result<(), String> {
+    if is_remote(&window) {
+        return Err("forbidden".into());
+    }
+    lock::require_unlocked(&app)?;
+    let _guard = accounts::lock_mutations();
+    let mut f = accounts::load(&app);
+    accounts::set_colour(&mut f, &id, color)?;
+    accounts::save(&app, &f).map_err(|e| e.to_string())?;
+    refresh_account_title(&app, &id);
     crate::integration::broadcast(&app);
     Ok(())
 }

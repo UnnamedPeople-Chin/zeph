@@ -16,3 +16,14 @@
 :root[data-theme="dark"][data-accent="ember"] { --accent: #ff9678; --accent-text: #ff9678; }
 :root[data-theme="dark"][data-accent="iris"] { --accent: #b7a4ff; --accent-text: #b7a4ff; }
 :root[data-theme="dark"][data-accent="moss"] { --accent: #a9d65c; --accent-text: #a9d65c; }
+/* Account colours, in the order of accounts::COLOURS in Rust: green, blue,
+   amber, purple, teal, red. The window border and title marker use the same
+   order. `-bg` fills an account's avatar and `-fg` draws its letter. */
+:root {
+  --t0-bg: light-dark(#d6f3e3, #183b29); --t0-fg: light-dark(#135d37, #6ee7a8);
+  --t1-bg: light-dark(#dbe7fd, #172a4d); --t1-fg: light-dark(#1d4ab3, #93b8fb);
+  --t2-bg: light-dark(#f8ecd2, #3b2f16); --t2-fg: light-dark(#684708, #f0c469);
+  --t3-bg: light-dark(#efe1fd, #31204a); --t3-fg: light-dark(#6b21a8, #d3a8fb);
+  --t4-bg: light-dark(#d5eff2, #17373c); --t4-fg: light-dark(#11555c, #67d9e3);
+  --t5-bg: light-dark(#fae3de, #42211c); --t5-fg: light-dark(#7d281c, #f59d8e);
+}

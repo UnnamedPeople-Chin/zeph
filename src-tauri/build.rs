@@ -62,6 +62,7 @@ fn main() {
             "remove_account",
             "rename_account",
             "set_account_notifications",
+            "set_account_color",
             "open_account",
             "set_default_account",
             "set_app_lock_password",

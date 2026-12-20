@@ -25,13 +25,6 @@ function plusIcon() {
   return svg;
 }
 
-function accountTint(id) {
-  let h = 0;
-  const s = String(id || "");
-  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
-  return String(h % 6);
-}
-
 function buildAvatar(a, cls) {
   const box = el("span", cls);
   box.setAttribute("aria-hidden", "true");
@@ -42,7 +35,7 @@ function buildAvatar(a, cls) {
     img.alt = "";
     box.appendChild(img);
   } else {
-    box.dataset.tint = accountTint(a.id);
+    box.dataset.tint = String(a.color ?? 0);
     box.textContent = Profiles.initial(a.name);
   }
   return box;

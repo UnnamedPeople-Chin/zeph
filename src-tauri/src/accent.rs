@@ -6,7 +6,7 @@ use crate::accounts;
 use tauri::{AppHandle, Window};
 use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_BORDER_COLOR};
 
-/// Muted, distinct colours as COLORREF (0x00BBGGRR), one per account by order.
+/// The account colours as COLORREF (0x00BBGGRR), in [`accounts::COLOURS`] order.
 const PALETTE: [u32; 6] = [
     0x0061AA1D, // green  #1DAA61
     0x00F6823B, // blue   #3B82F6
@@ -18,20 +18,18 @@ const PALETTE: [u32; 6] = [
 /// DWMWA_COLOR_DEFAULT: hand the border back to the system.
 const SYSTEM: u32 = 0xFFFF_FFFF;
 
-/// Colour for the account at `position` (by order) among `count` accounts.
-fn colour(position: Option<usize>, count: usize) -> u32 {
-    match position {
-        Some(i) if count > 1 => PALETTE[i % PALETTE.len()],
+/// Border for a window showing the account with `colour` among `count`.
+fn colour(colour: Option<u8>, count: usize) -> u32 {
+    match colour {
+        Some(i) if count > 1 => PALETTE[usize::from(i) % PALETTE.len()],
         _ => SYSTEM,
     }
 }
 
 pub fn apply(app: &AppHandle, window: &Window, label: &str) {
-    let mut list = accounts::load(app).accounts;
-    list.sort_by_key(|a| a.order);
-    let shown = accounts::id_from_label(label);
-    let position = list.iter().position(|a| Some(a.id.as_str()) == shown);
-    let value = colour(position, list.len());
+    let file = accounts::load(app);
+    let shown = accounts::id_from_label(label).and_then(|id| accounts::colour_of(&file, id));
+    let value = colour(shown, file.accounts.len());
     let Ok(hwnd) = window.hwnd() else { return };
     // SAFETY: a valid top-level HWND and a u32 COLORREF of the size passed.
     unsafe {

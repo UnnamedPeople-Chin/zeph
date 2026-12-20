@@ -494,7 +494,9 @@ function accountMenu(a, accounts, anchor) {
     actions.push([label,()=>accountAction(()=>{const ids=accounts.map(x=>x.id);[ids[index],ids[index+delta]]=[ids[index+delta],ids[index]];return invoke("reorder_accounts",{ids});})]);
   }
   if(accounts.length>1)actions.push(["Remover conta",async()=>{if(await Dlg.confirm("A sessão local desta conta será apagada. Para usá-la novamente, você precisará ler o QR code.",{title:t('Remover "{0}"?',[a.name]),okLabel:"Remover",danger:true}))await accountAction(()=>invoke("remove_account",{id:a.id}));}]);
-  for(const [label,action] of actions){const button=document.createElement("button");button.type="button";button.textContent=label;button.setAttribute("role","menuitem");if(label==="Remover conta")button.className="danger";button.onclick=()=>{menu.hidePopover();menu.dataset.open="false";action();};menu.appendChild(button);}
+  let photoEnd=null;
+  for(const [label,action] of actions){const button=document.createElement("button");button.type="button";button.textContent=label;button.setAttribute("role","menuitem");if(label==="Remover conta")button.className="danger";button.onclick=()=>{menu.hidePopover();menu.dataset.open="false";action();};menu.appendChild(button);if(label==="Alterar foto"||label==="Remover foto")photoEnd=button;}
+  photoEnd.after(accountColours(a,menu));
   const lifecycle=new AbortController();
   const originalHide=menu.hidePopover.bind(menu);
   function afterClose(){menu.dataset.open="false";anchor.setAttribute("aria-expanded","false");lifecycle.abort();if(menu.isConnected)menu.remove();if(anchor.isConnected&&!document.querySelector('.dlg-backdrop,.account-actions[data-open="true"]'))anchor.focus({preventScroll:true});}
@@ -516,6 +518,8 @@ function accountMenu(a, accounts, anchor) {
   menu.addEventListener("keydown",e=>{
     if(e.key==="Escape"){e.preventDefault();menu.hidePopover();return;}
     const buttons=[...menu.querySelectorAll("button")],at=buttons.indexOf(document.activeElement);
+    const swatches=[...menu.querySelectorAll(".account-colours button")],on=swatches.indexOf(document.activeElement);
+    if(on>=0&&(e.key==="ArrowLeft"||e.key==="ArrowRight")){e.preventDefault();const step=(e.key==="ArrowRight")===(document.documentElement.dir!=="rtl")?1:-1;swatches[(on+step+swatches.length)%swatches.length].focus();return;}
     if(["ArrowDown","ArrowUp","Home","End"].includes(e.key)){e.preventDefault();const next=e.key==="Home"?0:e.key==="End"?buttons.length-1:(at+(e.key==="ArrowDown"?1:-1)+buttons.length)%buttons.length;buttons[next].focus();}
   });
   window.addEventListener("resize",place,{signal:lifecycle.signal});
@@ -523,6 +527,21 @@ function accountMenu(a, accounts, anchor) {
   if(!nativePopover)document.addEventListener("pointerdown",e=>{if(!menu.contains(e.target)&&!anchor.contains(e.target))menu.hidePopover();},{signal:lifecycle.signal});
   document.body.appendChild(menu);menu.showPopover();menu.dataset.open="true";anchor.setAttribute("aria-expanded","true");place();menu.querySelector("button").focus();
 
+}
+// One swatch per account colour, in the order of accounts::COLOURS in Rust.
+function accountColours(a,menu){
+  const names=[t("Verde"),t("Azul"),t("Âmbar"),t("Roxo"),t("Turquesa"),t("Vermelho")];
+  const group=document.createElement("div");group.className="account-colours";group.setAttribute("role","group");group.setAttribute("aria-label",t("Cor da conta"));
+  const label=document.createElement("span");label.className="account-colours-label";label.textContent=t("Cor da conta");label.setAttribute("aria-hidden","true");
+  const row=document.createElement("div");row.className="account-colours-row";
+  names.forEach((name,i)=>{
+    const b=document.createElement("button");b.type="button";b.dataset.tint=String(i);b.title=name;
+    b.setAttribute("role","menuitemradio");b.setAttribute("aria-label",name);b.setAttribute("aria-checked",String((a.color??0)===i));
+    b.onclick=()=>{menu.hidePopover();if((a.color??0)!==i)accountAction(()=>invoke("set_account_color",{id:a.id,color:i}));};
+    row.appendChild(b);
+  });
+  group.append(label,row);
+  return group;
 }
 const PHOTO_MAX_BYTES = 5 * 1024 * 1024, PHOTO_SIZE = 96;
 
@@ -589,7 +608,7 @@ function renderAccounts(accounts) {
   for(const a of accounts){
     const option=document.createElement("option");option.value=a.id;option.textContent=a.name;option.selected=a.is_default;startup.appendChild(option);
     const row=document.createElement("div");row.className="account-row";
-    const avatar=document.createElement("span");avatar.className="account-avatar";avatar.setAttribute("aria-hidden","true");if(a.photo){const img=document.createElement("img");img.src=a.photo;img.alt="";avatar.classList.add("has-photo");avatar.appendChild(img);}else avatar.textContent=a.name.trim().split(/\s+/).slice(0,2).map(x=>x[0]).join("").toUpperCase();
+    const avatar=document.createElement("span");avatar.className="account-avatar";avatar.setAttribute("aria-hidden","true");if(a.photo){const img=document.createElement("img");img.src=a.photo;img.alt="";avatar.classList.add("has-photo");avatar.appendChild(img);}else {avatar.dataset.tint=String(a.color??0);avatar.textContent=a.name.trim().split(/\s+/).slice(0,2).map(x=>x[0]).join("").toUpperCase();}
     const open=document.createElement("button");open.type="button";open.className="account-open";open.setAttribute("aria-label",t("Abrir {0}",[a.name]));
     const name=document.createElement("span");name.className="acct-name";name.textContent=a.name;
     const info=document.createElement("span");info.className="acct-subtitle";info.textContent=a.detached?"Em janela separada":a.is_default?"Conta ao iniciar":"WhatsApp";open.append(name,info);open.onclick=()=>accountAction(()=>invoke("open_account",{id:a.id}));

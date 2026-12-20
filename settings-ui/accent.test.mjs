@@ -61,5 +61,19 @@ check("no page keeps its own accent colour", () => {
   }
 });
 
+check("account colours: six, readable letters in both themes, kept in one place", () => {
+  const rows = [...css.matchAll(/--t(\d)-bg: light-dark\((#\w{6}), (#\w{6})\); --t\1-fg: light-dark\((#\w{6}), (#\w{6})\)/g)];
+  const count = Number(read("../src-tauri/src/accounts.rs").match(/pub const COLOURS: u8 = (\d+);/)[1]);
+  assert.equal(rows.length, count);
+  rows.forEach((r, i) => {
+    assert.equal(Number(r[1]), i);
+    assert.ok(contrast(r[4], r[2]) >= 4.5, `t${i} light: ${contrast(r[4], r[2]).toFixed(2)}`);
+    assert.ok(contrast(r[5], r[3]) >= 4.5, `t${i} dark: ${contrast(r[5], r[3]).toFixed(2)}`);
+  });
+  for (const f of ["shell.html", "style.css"]) assert.doesNotMatch(read("./" + f), /--t\d-(bg|fg):/, f);
+  const names = read("./main.js").match(/function accountColours[\s\S]*?const names=\[([^\]]+)\]/)[1].split(",");
+  assert.equal(names.length, count, "one swatch per account colour in Settings");
+});
+
 if (failures) { console.log(`\n${failures} accent test(s) failed`); process.exit(1); }
 console.log("\nall accent tests passed");
