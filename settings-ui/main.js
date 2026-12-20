@@ -23,6 +23,24 @@ function getNavStyleUI() {
   }
   return "minimal";
 }
+
+// Accent of the settings page. Unknown values fall back to the first one, as in
+// settings.rs.
+const ACCENTS = ["breeze", "ember", "iris", "moss"];
+
+function setAccentUI(accent) {
+  const value = ACCENTS.includes(accent) ? accent : ACCENTS[0];
+  for (const key of ACCENTS) document.getElementById("accent_" + key).checked = key === value;
+  document.documentElement.dataset.accent = value;
+}
+
+function getAccentUI() {
+  return ACCENTS.find((key) => document.getElementById("accent_" + key).checked) || ACCENTS[0];
+}
+
+// Controls that a change does not save through set_settings: they have their own
+// command, or (proxy) wait for Apply so a half-typed address is never stored.
+const OWN_SAVE = new Set(["new_account_name", "activity-recording", "startup_account", "lock_pw1", "lock_pw2", "biometric_enabled", "lock_on_launch", "lock_on_hide", "idle_min", "proxy_mode", "proxy_host", "proxy_port"]);
 const ZOOM_DEFAULT = 1;
 const SINGLE_WINDOW_SUBTITLE = "Uma janela com um seletor de contas; as contas ocultas continuam conectadas. Requer reiniciar o Zeph.";
 
@@ -192,7 +210,8 @@ async function importBackup() {
   } catch (e) { flash(String(e), 6000, "error"); }
 }
 
-async function load() {
+// `keepProxy` leaves proxy fields that are still being edited alone.
+async function load({ keepProxy = false } = {}) {
   const s = await invoke("get_settings");
   setMacRows(s.platform === "macos");
   // Title bar (Linux): auto hides it on tiling window managers like Hyprland.
@@ -220,6 +239,7 @@ async function load() {
   }
   const navStyle = NAV_STYLES.includes(s.nav_style) ? s.nav_style : (s.page_overlays === false ? "top" : "minimal");
   setNavStyleUI(navStyle);
+  setAccentUI(s.accent);
   const sleep = document.getElementById("sleep_idle_hours");
   sleep.value = String(s.sleep_idle_hours || 0);
   if (sleep.value === "") sleep.value = "0";
@@ -260,7 +280,7 @@ async function load() {
   notificationSoundFile = s.notification_sound_file || null;
   showNotificationSound();
   showIcon(!!s.custom_icon);
-  loadProxy(s);
+  if (!keepProxy) loadProxy(s);
 }
 
 // --- Proxy (issue #52) ---
@@ -277,6 +297,18 @@ function proxyUrl(mode, host, port) {
 function syncProxyRows() {
   const off = document.getElementById("proxy_mode").value === "off";
   document.querySelectorAll(".proxy-field").forEach((el) => (el.hidden = off));
+  document.getElementById("proxy_actions").hidden = !proxyDirty();
+}
+
+// Do the proxy fields differ from what is saved? With the proxy off, the hidden
+// server and port do not count.
+function proxyDirty() {
+  if (!proxySupported) return false;
+  const mode = document.getElementById("proxy_mode").value;
+  if (mode !== (proxySaved.proxy_mode || "off")) return true;
+  if (mode === "off") return false;
+  return document.getElementById("proxy_host").value.trim() !== (proxySaved.proxy_host || "")
+    || document.getElementById("proxy_port").value.trim() !== (proxySaved.proxy_port ? String(proxySaved.proxy_port) : "");
 }
 
 // The restart hint shows while the saved proxy differs from the one the open
@@ -303,16 +335,67 @@ function loadProxy(s) {
   syncProxyRestart();
 }
 
-async function save() {
-  const s = await invoke("get_settings");
+// Every change saves at once. Saves run one after another: each one reads the
+// stored settings, fills in the page's values and writes them back, so two at the
+// same time could undo each other.
+let saveQueue = Promise.resolve(true);
+let savesPending = 0;
+
+function save({ proxy = false } = {}) {
+  savesPending += 1;
+  saveQueue = saveQueue.then(() => saveNow(proxy));
+  return saveQueue;
+}
+
+// Finish an edit that is still in a text field and wait for running saves.
+// False means one of them failed (the note says why).
+function settleSaves() {
+  const before = saveQueue;
+  const active = document.activeElement;
+  if (active && active.blur) active.blur();
+  return savesPending || saveQueue !== before ? saveQueue : Promise.resolve(true);
+}
+
+async function saveNow(proxy) {
+  let ok = false;
+  try {
+    const s = await invoke("get_settings");
+    readPage(s, proxy);
+    const warn = await invoke("set_settings", { settings: s });
+    const saved = await invoke("get_settings");
+    document.getElementById("hotkey").value = window.HotkeyFmt.toDisplay(saved.hotkey);
+    document.getElementById("blur_hotkey").value = window.HotkeyFmt.toDisplay(saved.blur_hotkey);
+    if (proxy) {
+      loadProxy(saved);
+    }
+    if (warn) {
+      flash(t("Salvo com observação: {0}", [warn]), 6000, "warn");
+    } else {
+      flash("Alterações salvas ✓", 1500);
+    }
+    ok = true;
+    window.dispatchEvent(new Event("zeph:settings-saved"));
+  } catch (e) {
+    flash(String(e), 6000, "error");
+  }
+  savesPending -= 1;
+  // A refused change must not stay on screen as if it were on. A refused proxy
+  // stays in its fields to be corrected.
+  if (!ok && !proxy && savesPending === 0) {
+    try { await load({ keepProxy: true }); } catch (e) { /* the note already shows the failure */ }
+  }
+  return ok;
+}
+
+function readPage(s, proxy) {
   for (const f of BOOLS) {
     const el = document.getElementById(f);
     if (el) s[f] = el.checked;
   }
   s.nav_style = getNavStyleUI();
   s.page_overlays = s.nav_style === "minimal";
-  const hk = window.HotkeyFmt.fromDisplay(document.getElementById("hotkey").value.trim());
-  s.hotkey = hk || "CmdOrCtrl+Shift+W";
+  s.accent = getAccentUI();
+  s.hotkey = window.HotkeyFmt.fromDisplay(document.getElementById("hotkey").value.trim()) || "CmdOrCtrl+Shift+W";
   s.blur_hotkey = window.HotkeyFmt.fromDisplay(document.getElementById("blur_hotkey").value.trim()) || "CmdOrCtrl+Shift+B";
   s.zoom = parseFloat(document.getElementById("zoom").value) || ZOOM_DEFAULT;
   s.theme = document.getElementById("theme").value || "system";
@@ -324,29 +407,12 @@ async function save() {
   s.sleep_idle_hours = parseInt(document.getElementById("sleep_idle_hours").value, 10) || 0;
   s.quiet_start = document.getElementById("quiet_start").value || "22:00";
   s.quiet_end = document.getElementById("quiet_end").value || "08:00";
-  if (proxySupported) {
+  if (proxy && proxySupported) {
     s.proxy_mode = document.getElementById("proxy_mode").value;
     s.proxy_host = document.getElementById("proxy_host").value.trim();
     const port = document.getElementById("proxy_port").value.trim();
     // Anything but plain digits becomes 0, which the backend rejects.
     s.proxy_port = /^[0-9]{1,5}$/.test(port) ? parseInt(port, 10) : 0;
-  }
-  try {
-    const warn = await invoke("set_settings", { settings: s });
-    const saved = await invoke("get_settings");
-    proxySaved = { proxy_mode: saved.proxy_mode, proxy_host: saved.proxy_host, proxy_port: saved.proxy_port };
-    document.getElementById("proxy_host").value = saved.proxy_host;
-    syncProxyRestart();
-    if (warn) {
-      flash(t("Salvo com observação: {0}", [warn]), 6000, "warn");
-    } else {
-      flash("Alterações salvas ✓", 1500);
-    }
-    window.dispatchEvent(new Event("zeph:settings-saved"));
-    return true;
-  } catch (e) {
-    flash(String(e), 6000, "error");
-    return false;
   }
 }
 
@@ -534,15 +600,20 @@ window.addEventListener("DOMContentLoaded", () => {
   loadAccounts();
   loadLock();
   wireLock();
-  document.getElementById("save").addEventListener("click", save);
+  document.querySelector(".prefs").addEventListener("change", (e) => {
+    if (!OWN_SAVE.has(e.target.id)) save();
+  });
   document.getElementById("relaunch").addEventListener("click", async () => {
     try { await invoke("restart_app"); } catch (e) { flash(String(e), 6000, "error"); }
   });
-  // The update switches apply at once, like zoom and language.
-  for (const id of ["auto_update_check", "auto_update_install"]) {
-    document.getElementById(id).addEventListener("change", save);
-  }
   document.getElementById("proxy_mode").addEventListener("change", syncProxyRows);
+  for (const id of ["proxy_host", "proxy_port"]) {
+    document.getElementById(id).addEventListener("input", syncProxyRows);
+  }
+  document.getElementById("proxy_apply").addEventListener("click", () => save({ proxy: true }));
+  document.getElementById("proxy_discard").addEventListener("click", async () => {
+    try { loadProxy(await invoke("get_settings")); } catch (e) { flash(String(e), 6000, "error"); }
+  });
   document.getElementById("proxy_restart_btn").addEventListener("click", async () => {
     try {
       await invoke("restart_app");
@@ -567,18 +638,13 @@ window.addEventListener("DOMContentLoaded", () => {
   document.getElementById("reset_notification_sound").addEventListener("click", resetNotificationSound);
   document.getElementById("choose_icon").addEventListener("click", chooseIcon);
   document.getElementById("reset_icon").addEventListener("click", resetIcon);
-  // Zoom saves on change rather than on Save: picking a size you cannot see the
-  // effect of is guesswork, and the webview applies it immediately.
-  document.getElementById("zoom").addEventListener("change", save);
-  document.getElementById("theme").addEventListener("change", save);
+  // These show their effect at once; the change then saves like any other.
   for (const key of NAV_STYLES) {
-    document.getElementById("nav_style_" + key).addEventListener("change", () => {
-      setNavStyleUI(key);
-      save();
-    });
+    document.getElementById("nav_style_" + key).addEventListener("change", () => setNavStyleUI(key));
   }
-  document.getElementById("title_bar").addEventListener("change", save);
-  document.getElementById("rendering").addEventListener("change", save);
+  for (const key of ACCENTS) {
+    document.getElementById("accent_" + key).addEventListener("change", () => setAccentUI(key));
+  }
   document.getElementById("quiet_hours").addEventListener("change", syncQuietRow);
   document.getElementById("export_backup").addEventListener("click", exportBackup);
   document.getElementById("import_backup").addEventListener("click", importBackup);
@@ -588,10 +654,8 @@ window.addEventListener("DOMContentLoaded", () => {
       if (Number.isFinite(s.zoom)) selectNearestZoom(s.zoom);
     }).catch(() => {});
   });
-  // Language applies at once, like zoom.
-  document.getElementById("language").addEventListener("change", async () => {
+  document.getElementById("language").addEventListener("change", () => {
     I18n.setLang(document.getElementById("language").value);
-    await save();
   });
 });
 
@@ -745,7 +809,7 @@ function onRecordKeydown(e) {
   }
   const targetInput = document.getElementById(recordInputId);
   targetInput.value = window.HotkeyFmt.toDisplay(accel);
-  targetInput.dispatchEvent(new Event("input", { bubbles: true }));
+  targetInput.dispatchEvent(new Event("change", { bubbles: true }));
   setHotkeyHint("");
   stopRecording(false);
 }

@@ -2,13 +2,16 @@
 (function(){
   const invoke=window.__TAURI__.core.invoke, isWindows=/Win/.test(navigator.platform||navigator.userAgent);
   const back=document.getElementById("back-to-chat");const single=isWindows||!!window.__WHATRUST_SINGLE__;back.hidden=!single;
-  const NON_DIRTY_IDS=new Set(["new_account_name","activity-recording","startup_account","lock_pw1","lock_pw2","biometric_enabled","lock_on_launch","lock_on_hide","idle_min"]);
-  const MANUAL_SAVE_SECTIONS=new Set(["sec-notificacoes","sec-aparencia","sec-sistema","sec-rede","sec-atalhos"]);
-  let dirty=false, diagnosticsBusy=false, timer, currentSection="sec-contas";
-  function syncSaveButton(){const saveBtn=document.getElementById("save");if(saveBtn)saveBtn.hidden=!dirty&&!MANUAL_SAVE_SECTIONS.has(currentSection);}
-  document.querySelector(".prefs").addEventListener("input",e=>{if(!NON_DIRTY_IDS.has(e.target.id)){dirty=true;syncSaveButton();}});
-  window.addEventListener("zeph:settings-saved",()=>{dirty=false;syncSaveButton();});
-  async function close(){if(dirty && !await Dlg.confirm("As alterações ainda não foram salvas.",{title:"Voltar sem salvar?",okLabel:"Voltar"}))return;await invoke("close_app_panel");}
+  let diagnosticsBusy=false, timer, closing=false;
+  // Everything saves by itself except the proxy, which waits for Apply.
+  async function close(){
+    if(closing)return;closing=true;
+    try{
+      if(!await settleSaves())return;
+      if(proxyDirty() && !await Dlg.confirm("As alterações do proxy ainda não foram aplicadas.",{title:"Voltar sem aplicar?",okLabel:"Voltar"}))return;
+      await invoke("close_app_panel");
+    }finally{closing=false;}
+  }
   back.onclick=close;
   document.addEventListener("keydown",e=>{if(e.key==="Escape" && !document.querySelector('.dlg-backdrop,dialog[open],.account-actions[data-open=true]') && !e.defaultPrevented){e.preventDefault();close();}});
   const names={pending:"Aguardando envio",submitted:"Enviada ao Windows; exibição não confirmada",failed:"Falha no envio",suppressed:"Não enviada",activated:"Aviso aberto",dismissed:"Aviso encerrado"};
@@ -31,9 +34,49 @@
   document.getElementById("test-notification").onclick=async()=>{try{document.getElementById("diagnostic-note").textContent=await invoke("test_notification");await diagnostics();}catch(e){document.getElementById("diagnostic-note").textContent=String(e);}};
   document.getElementById("windows-notifications").onclick=()=>invoke("open_notification_settings").catch(e=>{document.getElementById("diagnostic-note").textContent=String(e);});
   if(!isWindows){document.getElementById("windows-notifications").hidden=true;}
-  const paths={contas:'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2 M17 3a4 4 0 0 1 0 8 M23 21v-2a4 4 0 0 0-3-3.87 M13 7a4 4 0 1 1-8 0a4 4 0 0 1 8 0',notificacoes:'M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9 M10 21h4',aparencia:'M12 22a1 1 0 0 1 0-20a10 9 0 0 1 10 9a5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z M13.5 5.9a.6.6 0 1 0 0 1.2a.6.6 0 1 0 0-1.2 M17.5 9.9a.6.6 0 1 0 0 1.2a.6.6 0 1 0 0-1.2 M6.5 11.9a.6.6 0 1 0 0 1.2a.6.6 0 1 0 0-1.2 M8.5 6.9a.6.6 0 1 0 0 1.2a.6.6 0 1 0 0-1.2',seguranca:'M12 3l8 4v6c0 5-8 8-8 8s-8-3-8-8V7z M9 12l2 2l4-4',sistema:'M12 2v10 M6 5a9 9 0 1 0 12 0',atalhos:'M3 5h18v14H3z M6 9h1 M10 9h1 M14 9h1 M18 9h1 M6 13h1 M10 13h1 M14 13h4',atualizacoes:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M12 11v5 M12 8h.01',rede:'M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20 M12 2a14.5 14.5 0 0 0 0 20a14.5 14.5 0 0 0 0-20 M2 12h20',diagnostico:'M3 12h4l3-8l4 16l3-8h4'};
-  function showSection(id){if(!document.getElementById(id))id='sec-contas';currentSection=id;for(const group of document.querySelectorAll('.prefs>.group'))group.hidden=group.id!==id;for(const link of document.querySelectorAll('.settings-nav a'))link.setAttribute('aria-current',link.hash==='#'+id?'page':'false');document.querySelector('.prefs').scrollTop=0;syncSaveButton();}
-  for(const link of document.querySelectorAll('.settings-nav a')){const key=link.hash.replace('#sec-',''),svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),path=document.createElementNS('http://www.w3.org/2000/svg','path');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');path.setAttribute('d',paths[key]);svg.appendChild(path);link.prepend(svg);link.onclick=e=>{e.preventDefault();history.replaceState(null,'',link.hash);showSection(link.hash.slice(1));};}
-  showSection(location.hash.slice(1)||'sec-contas');
+  const paths={
+    inicio:'M4 4h7v9H4z M13 4h7v5h-7z M13 11h7v9h-7z M4 15h7v5H4z',
+    contas:'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M2 21c0-4 3-7 7-7s7 3 7 7 M16 4a4 4 0 0 1 0 7 M18 14c2.500 1 4 3.500 4 7',
+    avisos:'M6 16V10a6 6 0 0 1 12 0v6l2 2H4z M10 21h4',
+    visual:'M3 8c4-3 7 3 11 0s5-1 7-2 M3 13c4-3 7 3 11 0s5-1 7-2 M3 18c4-3 7 3 11 0s5-1 7-2',
+    privacidade:'M5 11h14v10H5z M8 11V7a4 4 0 0 1 8 0v4 M12 15v2',
+    sistema:'M4 7h9 M17 7h3 M4 17h3 M11 17h9 M15 5v4 M9 15v4',
+    atualizacoes:'M12 4v11 M7 10l5 5 5-5 M4 20h16'
+  };
+  // Pages of the top bar and the sections each one holds, in sub-nav order.
+  const PAGES={
+    "sec-inicio":["sec-inicio"],
+    "sec-contas":["sec-contas"],
+    "sec-notificacoes":["sec-notificacoes","sec-diagnostico"],
+    "sec-aparencia":["sec-aparencia"],
+    "sec-seguranca":["sec-seguranca"],
+    "sec-sistema":["sec-sistema","sec-rede","sec-atalhos","sec-atualizacoes"]
+  };
+  const HOME="sec-inicio", SEARCH="search-results";
+  const pageOf=id=>Object.keys(PAGES).find(page=>PAGES[page].includes(id));
+  let currentSection=HOME;
+  function display(id){
+    const page=pageOf(id);
+    for(const group of document.querySelectorAll('.prefs>.group'))group.hidden=group.id!==id;
+    for(const sub of document.querySelectorAll('.sub-nav'))sub.hidden=sub.dataset.page!==page;
+    const mark=(link,on)=>on?link.setAttribute('aria-current','page'):link.removeAttribute('aria-current');
+    for(const link of document.querySelectorAll('.settings-nav a'))mark(link,link.hash==='#'+page);
+    for(const link of document.querySelectorAll('.sub-nav a'))mark(link,link.hash==='#'+id);
+    document.querySelector('.prefs').scrollTop=0;
+  }
+  function showSection(id){
+    currentSection=pageOf(id)?id:HOME;
+    display(currentSection);
+    history.replaceState(null,'','#'+currentSection);
+    window.dispatchEvent(new Event("zeph:section"));
+  }
+  // Search (search.js) borrows the page area and gives it back.
+  window.ZephNav={show:showSection,current:()=>currentSection,search:on=>display(on?SEARCH:currentSection)};
+  for(const el of document.querySelectorAll('[data-icon]')){
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),path=document.createElementNS('http://www.w3.org/2000/svg','path');
+    svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');path.setAttribute('d',paths[el.dataset.icon]);svg.appendChild(path);el.prepend(svg);
+  }
+  for(const link of document.querySelectorAll('a[href^="#sec-"]'))link.onclick=e=>{e.preventDefault();showSection(link.hash.slice(1));};
+  showSection(location.hash.slice(1));
   diagnostics();timer=setInterval(diagnostics,3000);window.addEventListener("pagehide",()=>clearInterval(timer));
 })();

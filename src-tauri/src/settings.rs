@@ -82,6 +82,9 @@ pub struct Settings {
     /// Theme: `system` (default, follows WhatsApp and the OS), `light` or
     /// `dark`. Applies immediately. See `theme`.
     pub theme: String,
+    /// Accent colour of the settings page: `breeze` (default), `ember`, `iris` or
+    /// `moss`. Applies immediately.
+    pub accent: String,
     /// Linux: `auto` uses the GPU, except on GPUs too old for WebKit's GPU
     /// compositor; `software` always renders in software (issue #87). Read at
     /// startup, so a change applies after a restart. See `gpu`.
@@ -152,6 +155,7 @@ impl Default for Settings {
             auto_update_install: true,
             title_bar: crate::decorations::AUTO.to_string(),
             theme: crate::theme::SYSTEM.to_string(),
+            accent: ACCENTS[0].to_string(),
             rendering: RENDERING_AUTO.to_string(),
             hide_app_banner: true,
             page_overlays: true,
@@ -178,6 +182,16 @@ pub fn sanitize_rendering(value: &str) -> String {
         RENDERING_SOFTWARE => value.to_string(),
         _ => RENDERING_AUTO.to_string(),
     }
+}
+
+/// Settings → Look accent colours; the first one is the default. The colours
+/// themselves are in `settings-ui/style.css`.
+pub const ACCENTS: [&str; 4] = ["breeze", "ember", "iris", "moss"];
+
+/// Unknown accents fall back to the default.
+pub fn sanitize_accent(value: &str) -> String {
+    let known = ACCENTS.iter().find(|a| **a == value);
+    known.unwrap_or(&ACCENTS[0]).to_string()
 }
 
 /// Settings → Appearance navigation bar layout (`minimal` | `top` | `rail`).
@@ -338,6 +352,7 @@ impl Settings {
             .filter(|f| !f.trim().is_empty());
         self.title_bar = crate::decorations::sanitize(&self.title_bar);
         self.theme = crate::theme::sanitize(&self.theme);
+        self.accent = sanitize_accent(&self.accent);
         self.rendering = sanitize_rendering(&self.rendering);
         self.nav_style = sanitize_nav_style(&self.nav_style, self.page_overlays);
         self.page_overlays = self.nav_style == NAV_STYLE_MINIMAL;
@@ -893,6 +908,19 @@ mod blur_shortcut_tests {
             (s.quiet_start.as_str(), s.quiet_end.as_str()),
             ("22:00", "08:00")
         );
+    }
+
+    #[test]
+    fn accent_defaults_and_rejects_unknown_values() {
+        let accent = |json: &str| {
+            serde_json::from_str::<Settings>(json)
+                .unwrap()
+                .sanitized()
+                .accent
+        };
+        assert_eq!(accent("{}"), "breeze");
+        assert_eq!(accent(r#"{"accent":"moss"}"#), "moss");
+        assert_eq!(accent(r#"{"accent":"red;}"}"#), "breeze");
     }
 
     #[test]

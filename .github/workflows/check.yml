@@ -73,7 +73,7 @@ jobs:
       - name: settings-ui language tests (every UI string has an English entry)
         run: node settings-ui/i18n.test.mjs
 
-      - name: settings-ui panel dirty-state tests
+      - name: settings-ui panel automatic-save tests
         run: node settings-ui/panel.test.mjs
 
       - name: notification tests

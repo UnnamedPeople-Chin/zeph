@@ -1,5 +1,5 @@
 // Zero-dependency behavioral tests for settings-ui/panel.js + main.js
-// dirty-state tracking across languages and instant-save controls (Refs #138).
+// automatic saving, and the proxy fields that wait for Apply.
 // Run: node settings-ui/panel.test.mjs
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -148,7 +148,7 @@ function createHarness(opts = {}) {
   const getEl = (id) => {
     if (!elements.has(id)) {
       const el = new FakeEl(id);
-      if (["close_to_tray", "language", "zoom", "theme", "nav_style_minimal", "nav_style_top", "nav_style_rail", "title_bar", "rendering", "sleep_idle_hours", "quiet_hours", "quiet_start", "quiet_end", "proxy_mode", "proxy_host", "proxy_port", "hotkey", "blur_hotkey", "auto_update_check", "auto_update_install", "startup_account", "lock_pw1", "lock_on_launch", "idle_min"].includes(id)) {
+      if (["close_to_tray", "language", "zoom", "theme", "nav_style_minimal", "nav_style_top", "nav_style_rail", "title_bar", "rendering", "sleep_idle_hours", "quiet_hours", "quiet_start", "quiet_end", "proxy_mode", "proxy_host", "proxy_port", "hotkey", "blur_hotkey", "auto_update_check", "auto_update_install", "startup_account", "lock_pw1", "lock_on_launch", "idle_min", "accent_breeze", "accent_ember"].includes(id)) {
         el.parent = prefsEl;
       }
       if (id === "zoom") {
@@ -267,13 +267,13 @@ function createHarness(opts = {}) {
       el.dispatchEvent(new ctx.Event("change", { bubbles: true }));
       await flush();
     },
-    async clickSave() {
-      const btn = getEl("save");
-      btn.dispatchEvent(new ctx.Event("click"));
+    async click(id) {
+      getEl(id).dispatchEvent(new ctx.Event("click"));
       await flush();
-      // Give the legacy 400ms timer a chance to run if present.
-      await new Promise((r) => setTimeout(r, 420));
     },
+    stored: () => storedSettings,
+    saves: () => invokeCalls.filter((c) => c.cmd === "set_settings"),
+    closed: () => invokeCalls.some((c) => c.cmd === "close_app_panel"),
     async clickBack() {
       await getEl("back-to-chat").onclick();
     },
@@ -291,151 +291,160 @@ async function check(name, fn) {
   }
 }
 
-for (const lang of ["id", "es", "ar", "en", "pt-BR"]) {
-  await check(`saving after switching language to ${lang} clears dirty so Back does not prompt`, async () => {
-    const h = createHarness({ initialLang: "en" });
+async function scenario(name, opts, fn) {
+  await check(name, async () => {
+    const h = createHarness({ initialLang: "en", ...opts });
     try {
       await flush();
-      await h.changeControl("language", lang);
-      await h.clickSave();
-      await h.clickBack();
-      assert.equal(h.confirmCalls.length, 0, "expected no 'Leave without saving?' prompt");
-      assert.ok(h.invokeCalls.some((c) => c.cmd === "close_app_panel"), "expected panel to close");
+      await fn(h);
     } finally {
       h.cleanup();
     }
   });
 }
 
-await check("instant-save control (language) clears dirty without clicking Save button", async () => {
-  const h = createHarness({ initialLang: "en" });
-  try {
-    await flush();
-    await h.changeControl("language", "id");
-    await h.clickBack();
-    assert.equal(h.confirmCalls.length, 0, "expected no prompt after instant-save");
-    assert.ok(h.invokeCalls.some((c) => c.cmd === "close_app_panel"));
-  } finally {
-    h.cleanup();
-  }
-});
-
-await check("save returning a warning still clears dirty", async () => {
-  const h = createHarness({ initialLang: "id", saveWarning: "restart needed" });
-  try {
-    await flush();
-    await h.fireInput("close_to_tray");
-    await h.clickSave();
+for (const lang of ["id", "es", "ar", "en", "pt-BR"]) {
+  await scenario(`changing the language to ${lang} saves it and Back does not prompt`, {}, async (h) => {
+    await h.changeControl("language", lang);
+    assert.equal(h.stored().language, lang);
     await h.clickBack();
     assert.equal(h.confirmCalls.length, 0);
-    assert.ok(h.invokeCalls.some((c) => c.cmd === "close_app_panel"));
-  } finally {
-    h.cleanup();
-  }
-});
-
-await check("failed save keeps dirty true and prompts before leaving", async () => {
-  const h = createHarness({
-    initialLang: "id",
-    onSetSettings: async () => { throw new Error("invalid proxy"); },
+    assert.ok(h.closed());
   });
-  try {
-    await flush();
-    await h.fireInput("proxy_port", "bad");
-    await h.clickSave();
-    await h.clickBack();
-    assert.equal(h.confirmCalls.length, 1, "expected confirm prompt when save failed");
-    assert.ok(!h.invokeCalls.some((c) => c.cmd === "close_app_panel"));
-  } finally {
-    h.cleanup();
-  }
+}
+
+await scenario("a switch saves as soon as it changes", {}, async (h) => {
+  await h.changeControl("close_to_tray", false);
+  assert.equal(h.saves().length, 1);
+  assert.equal(h.stored().close_to_tray, false);
+  await h.clickBack();
+  assert.equal(h.confirmCalls.length, 0);
+  assert.ok(h.closed());
 });
 
-await check("unsaved edit prompts before closing panel", async () => {
-  const h = createHarness({ initialLang: "id" });
-  try {
-    await flush();
-    await h.fireInput("close_to_tray");
-    await h.clickBack();
-    assert.equal(h.confirmCalls.length, 1, "expected confirm prompt for unsaved edit");
-    assert.ok(!h.invokeCalls.some((c) => c.cmd === "close_app_panel"));
-  } finally {
-    h.cleanup();
-  }
+await scenario("a save with a warning shows it and does not block Back", { saveWarning: "restart needed" }, async (h) => {
+  await h.changeControl("close_to_tray", false);
+  assert.equal(h.getEl("note").dataset.tone, "warn");
+  await h.clickBack();
+  assert.ok(h.closed());
 });
 
-await check("auto-save and lock controls do not trigger bogus unsaved-changes prompt", async () => {
-  const h = createHarness({ initialLang: "id" });
-  try {
-    await flush();
-    await h.fireInput("startup_account", "acct-1");
-    await h.fireInput("lock_pw1", "secret123");
-    await h.fireInput("lock_on_launch");
-    await h.fireInput("idle_min", "5");
-    await h.clickBack();
-    assert.equal(h.confirmCalls.length, 0, "expected no confirm prompt for non-manual-save controls");
-    assert.ok(h.invokeCalls.some((c) => c.cmd === "close_app_panel"));
-  } finally {
-    h.cleanup();
-  }
+await scenario("a refused change goes back to the stored value and shows the error", {
+  onSetSettings: async () => { throw new Error("disk full"); },
+}, async (h) => {
+  await h.changeControl("close_to_tray", false);
+  assert.equal(h.getEl("close_to_tray").checked, true);
+  assert.equal(h.getEl("note").dataset.tone, "error");
+  await h.clickBack();
+  assert.ok(h.closed(), "an old failure must not trap the user in settings");
 });
 
-await check("recording a hotkey marks dirty so Back prompts before discarding it", async () => {
-  const h = createHarness({ initialLang: "en" });
-  try {
-    await flush();
-    h.getEl("record_hotkey").dispatchEvent(new h.ctx.Event("click"));
-    const keyEv = Object.assign(new h.ctx.Event("keydown"), {
-      key: "K", code: "KeyK", ctrlKey: true, shiftKey: true, altKey: false, metaKey: false,
-      stopPropagation() {},
-    });
-    h.ctx.dispatchEvent(keyEv);
-    await h.clickBack();
-    assert.equal(h.confirmCalls.length, 1, "expected confirm prompt after recording hotkey");
-    assert.ok(!h.invokeCalls.some((c) => c.cmd === "close_app_panel"));
-  } finally {
-    h.cleanup();
-  }
+let running = 0, overlapped = false;
+await scenario("quick changes are saved one after another and none is lost", {
+  onSetSettings: async (next, stored) => {
+    overlapped = overlapped || running > 0;
+    running++;
+    await new Promise((r) => setTimeout(r, 5));
+    Object.assign(stored, next);
+    running--;
+    return null;
+  },
+}, async (h) => {
+  h.changeControl("close_to_tray", false);
+  h.changeControl("nav_style_rail", true);
+  h.changeControl("zoom", "1");
+  await h.clickBack();
+  assert.equal(overlapped, false);
+  assert.equal(h.saves().length, 3);
+  assert.equal(h.stored().close_to_tray, false);
+  assert.equal(h.stored().nav_style, "rail");
+  assert.ok(h.closed(), "Back waits for the saves");
 });
 
-await check("save sets error and warn feedback tones on #note", async () => {
-  const errH = createHarness({
-    initialLang: "en",
-    onSetSettings: async () => { throw new Error("bad port"); },
-  });
-  try {
-    await flush();
-    await errH.clickSave();
-    assert.equal(errH.getEl("note").dataset.tone, "error");
-  } finally {
-    errH.cleanup();
-  }
-
-  const warnH = createHarness({ initialLang: "en", saveWarning: "restart needed" });
-  try {
-    await flush();
-    await warnH.clickSave();
-    assert.equal(warnH.getEl("note").dataset.tone, "warn");
-  } finally {
-    warnH.cleanup();
-  }
+await scenario("an edit still in a focused field is saved by Back", {}, async (h) => {
+  const field = h.getEl("hotkey");
+  field.value = "Ctrl+Shift+Z";
+  field.blur = () => field.dispatchEvent(new h.ctx.Event("change"));
+  h.ctx.document.activeElement = field;
+  await h.clickBack();
+  assert.match(h.stored().hotkey, /Shift\+Z$/);
+  assert.ok(h.closed());
 });
 
-await check("switching nav_style saves immediately with page_overlays synced and clears dirty", async () => {
-  const h = createHarness({ initialLang: "id" });
-  try {
-    await flush();
-    await h.changeControl("nav_style_rail", true);
-    await h.clickBack();
-    const saveCall = h.invokeCalls.filter((c) => c.cmd === "set_settings").pop();
-    assert.ok(saveCall, "expected instant set_settings invoke");
-    assert.equal(saveCall.payload.settings.nav_style, "rail");
-    assert.equal(saveCall.payload.settings.page_overlays, false);
-    assert.equal(h.confirmCalls.length, 0, "expected no prompt after instant-save nav_style");
-    assert.ok(h.invokeCalls.some((c) => c.cmd === "close_app_panel"));
-  } finally {
-    h.cleanup();
+await scenario("proxy fields wait for Apply, also while other settings save", {}, async (h) => {
+  await h.changeControl("proxy_mode", "socks5");
+  await h.fireInput("proxy_host", "10.0.0.1");
+  assert.equal(h.saves().length, 0);
+  assert.equal(h.getEl("proxy_actions").hidden, false);
+  await h.changeControl("close_to_tray", false);
+  assert.equal(h.stored().proxy_mode, "off");
+  assert.equal(h.getEl("proxy_host").value, "10.0.0.1", "the draft survives another save");
+  await h.clickBack();
+  assert.equal(h.confirmCalls.length, 1);
+  assert.ok(!h.closed());
+  await h.fireInput("proxy_port", "1080");
+  await h.click("proxy_apply");
+  assert.equal(h.stored().proxy_host, "10.0.0.1");
+  assert.equal(h.stored().proxy_port, 1080);
+  assert.equal(h.getEl("proxy_actions").hidden, true);
+  await h.clickBack();
+  assert.equal(h.confirmCalls.length, 1);
+  assert.ok(h.closed());
+});
+
+await scenario("a refused proxy stays in its fields to be corrected", {
+  onSetSettings: async () => { throw new Error("invalid proxy"); },
+}, async (h) => {
+  await h.changeControl("proxy_mode", "http");
+  await h.fireInput("proxy_port", "bad");
+  await h.click("proxy_apply");
+  assert.equal(h.getEl("proxy_port").value, "bad");
+  assert.equal(h.getEl("note").dataset.tone, "error");
+  await h.clickBack();
+  assert.equal(h.confirmCalls.length, 1);
+  assert.ok(!h.closed());
+});
+
+await scenario("discarding proxy edits restores the stored proxy", {}, async (h) => {
+  await h.changeControl("proxy_mode", "http");
+  await h.click("proxy_discard");
+  assert.equal(h.getEl("proxy_mode").value, "off");
+  await h.clickBack();
+  assert.equal(h.confirmCalls.length, 0);
+});
+
+await scenario("controls with their own command do not save the settings", {}, async (h) => {
+  for (const [id, value] of [["startup_account", "acct-1"], ["lock_pw1", "secret123"], ["lock_on_launch", true], ["idle_min", "5"]]) {
+    await h.changeControl(id, value);
   }
+  assert.equal(h.saves().length, 0);
+  await h.clickBack();
+  assert.equal(h.confirmCalls.length, 0);
+  assert.ok(h.closed());
+});
+
+await scenario("a recorded shortcut is saved at once", {}, async (h) => {
+  await h.click("record_hotkey");
+  h.ctx.dispatchEvent(Object.assign(new h.ctx.Event("keydown"), {
+    key: "K", code: "KeyK", ctrlKey: true, shiftKey: true, altKey: false, metaKey: false,
+    stopPropagation() {},
+  }));
+  await flush();
+  assert.match(h.stored().hotkey, /Shift\+K$/);
+});
+
+await scenario("switching nav_style keeps page_overlays in step", {}, async (h) => {
+  await h.changeControl("nav_style_rail", true);
+  assert.equal(h.stored().nav_style, "rail");
+  assert.equal(h.stored().page_overlays, false);
+});
+
+await scenario("the accent applies to the page and is saved", {}, async (h) => {
+  const page = h.ctx.document.documentElement;
+  assert.equal(page.dataset.accent, "breeze");
+  await h.changeControl("accent_ember", true);
+  assert.equal(page.dataset.accent, "ember");
+  assert.equal(h.stored().accent, "ember");
 });
 
 if (failures) process.exit(1);

@@ -10,12 +10,52 @@
     <link rel="stylesheet" href="dialog.css" />
   </head>
   <body>
-    <header class="app-header"><div><h1>Configurações</h1><span>Zeph</span></div><button id="back-to-chat" type="button" class="secondary back-button" aria-label="Voltar ao WhatsApp" title="Voltar ao WhatsApp" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5 M12 5l-7 7 7 7"/></svg><span>Voltar ao WhatsApp</span></button></header>
-    <div class="settings-layout"><nav class="settings-nav" aria-label="Configurações"><a href="#sec-contas" title="Contas">Contas</a><a href="#sec-notificacoes" title="Notificações">Notificações</a><a href="#sec-aparencia" title="Aparência">Aparência</a><a href="#sec-seguranca" title="Segurança">Segurança</a><a href="#sec-sistema" title="Comportamento">Comportamento</a><a href="#sec-rede" title="Rede">Rede</a><a href="#sec-atalhos" title="Atalhos">Atalhos</a><a href="#sec-diagnostico" title="Diagnóstico">Diagnóstico</a><a class="nav-about" href="#sec-atualizacoes" title="Sobre o Zeph"><span class="nav-about-text"><span>Sobre o Zeph</span><span class="nav-version" id="nav_version"></span></span></a></nav>
-    <!-- Local preferences use familiar WhatsApp rows: titled
-         groups of boxed-list rows, a title + subtitle on the left and the control
-         on the right. Element ids are what main.js uses; keep them stable. -->
+    <header class="app-header">
+      <svg class="brand-mark" viewBox="0 0 34 34" aria-hidden="true"><path d="M7 11c6-4 11 3 19-1 M6 18c6-4 13 3 21-1 M9 25c6-4 9 2 15-1"/></svg>
+      <h1>Zeph</h1>
+      <input type="search" id="settings_search" class="settings-search" placeholder="Buscar nas configurações" aria-label="Buscar nas configurações" autocomplete="off" spellcheck="false" />
+      <button id="back-to-chat" type="button" class="secondary back-button" aria-label="Voltar ao WhatsApp" title="Voltar ao WhatsApp" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5 M12 5l-7 7 7 7"/></svg><span>Voltar ao WhatsApp</span></button>
+    </header>
+    <nav class="settings-nav" aria-label="Configurações">
+      <a href="#sec-inicio" data-icon="inicio">Visão geral</a>
+      <a href="#sec-contas" data-icon="contas">Contas</a>
+      <a href="#sec-notificacoes" data-icon="avisos">Avisos</a>
+      <a href="#sec-aparencia" data-icon="visual">Visual</a>
+      <a href="#sec-seguranca" data-icon="privacidade">Privacidade</a>
+      <a href="#sec-sistema" data-icon="sistema">Sistema</a>
+    </nav>
+    <!-- Six pages in the top bar. A page with several sections shows a sub-nav and
+         one section at a time (see PAGES in panel.js). Section and element ids are
+         used by main.js and by the Rust side; keep them stable. -->
     <main class="prefs">
+      <nav class="sub-nav" data-page="sec-notificacoes" aria-label="Avisos" hidden>
+        <a href="#sec-notificacoes">Notificações</a><a href="#sec-diagnostico">Diagnóstico</a>
+      </nav>
+      <nav class="sub-nav" data-page="sec-sistema" aria-label="Sistema" hidden>
+        <a href="#sec-sistema">Comportamento</a><a href="#sec-rede">Rede</a><a href="#sec-atalhos">Atalhos</a><a href="#sec-atualizacoes">Sobre o Zeph</a>
+      </nav>
+
+      <section class="group" id="search-results" hidden>
+        <h2 class="group-title">Resultados da busca</h2>
+        <p id="search-status" class="group-note" role="status"></p>
+        <div id="search-list" class="boxed-list"></div>
+      </section>
+
+      <section class="group overview" id="sec-inicio">
+        <div class="overview-head">
+          <div><h2 class="group-title">Visão geral</h2><p class="group-note">O estado do Zeph agora. Escolha um cartão para ajustar.</p></div>
+          <svg class="overview-wave" viewBox="0 0 220 64" aria-hidden="true"><path d="M8 20c52-30 96 24 204-8"/><path d="M8 38c52-30 96 24 204-8"/><path d="M8 56c52-30 96 24 204-8"/></svg>
+        </div>
+        <div class="tiles">
+          <a class="tile" href="#sec-contas" data-icon="contas"><span class="tile-title" id="ov_accounts">Contas</span><span class="tile-sub" id="ov_accounts_sub"></span></a>
+          <a class="tile" href="#sec-notificacoes" data-icon="avisos"><span class="tile-title" id="ov_alerts">Avisos</span><span class="tile-sub" id="ov_alerts_sub"></span></a>
+          <a class="tile" href="#sec-seguranca" data-icon="privacidade"><span class="tile-title" id="ov_privacy">Privacidade</span><span class="tile-sub" id="ov_privacy_sub"></span></a>
+          <a class="tile" href="#sec-aparencia" data-icon="visual"><span class="tile-title" id="ov_look">Visual</span><span class="tile-sub" id="ov_look_sub"></span></a>
+          <a class="tile" href="#sec-sistema" data-icon="sistema"><span class="tile-title" id="ov_system">Sistema</span><span class="tile-sub" id="ov_system_sub"></span></a>
+          <a class="tile" href="#sec-atualizacoes" data-icon="atualizacoes"><span class="tile-title" id="ov_update">Atualizações</span><span class="tile-sub" id="ov_update_sub"></span></a>
+        </div>
+      </section>
+
       <section class="group" id="sec-contas">
         <h2 class="group-title">Contas</h2>
         <label class="row startup-row">
@@ -57,8 +97,35 @@
 </label><label class="row"><span class="row-text"><span class="row-title">Avisar com o aplicativo aberto</span><span class="row-subtitle">Receber avisos mesmo com a janela em primeiro plano.</span></span><input type="checkbox" class="switch" id="notify_when_focused"></label><label class="row"><span class="row-text"><span class="row-title">Avisar na conversa que estou lendo</span><span class="row-subtitle">Também avisar mensagens novas na conversa aberta.</span></span><input type="checkbox" class="switch" id="notify_active_chat"></label><label class="row"><span class="row-text"><span class="row-title">Avisar com o aplicativo bloqueado</span><span class="row-subtitle">Mostrar um aviso genérico sem remetente nem prévia da mensagem enquanto estiver bloqueado.</span></span><input type="checkbox" class="switch" id="notify_when_locked"></label><label class="row"><span class="row-text"><span class="row-title">Respeitar conversas silenciadas</span><span class="row-subtitle">Quando o silenciamento não puder ser confirmado, o detector adicional permanece silencioso.</span></span><input type="checkbox" class="switch" id="respect_muted"></label><label class="row"><span class="row-text"><span class="row-title">Não perturbe</span><span class="row-subtitle">Sem avisos do Zeph neste horário. As mensagens continuam chegando.</span></span><input type="checkbox" class="switch" id="quiet_hours"></label><div class="row" id="quiet_times_row"><span class="row-text"><span class="row-title">Horário do não perturbe</span><span class="row-subtitle">Pode passar da meia-noite, por exemplo 22:00 até 08:00.</span></span><div class="hotkey-row"><input type="time" id="quiet_start" aria-label="Início do não perturbe"><input type="time" id="quiet_end" aria-label="Fim do não perturbe"></div></div></div><p class="group-note">O detector adicional só usa mensagens novas identificáveis. Conversas silenciadas, histórico e estados desconhecidos não geram avisos adicionais.</p></section>
 
       <section class="group" id="sec-aparencia">
-        <h2 class="group-title">Aparência</h2>
+        <h2 class="group-title">Visual</h2>
         <div class="boxed-list">
+          <div class="row accent-row">
+            <div class="row-text"><span class="row-title">Cor de destaque</span>
+              <span class="row-subtitle">Vale para as configurações do Zeph.</span></div>
+            <fieldset class="accent-grid">
+              <legend class="sr-only">Cor de destaque</legend>
+              <label class="accent-card" data-swatch="breeze">
+                <input type="radio" name="accent" id="accent_breeze" value="breeze" class="sr-only" />
+                <svg viewBox="0 0 120 34" aria-hidden="true"><path d="M8 21c30-22 60 16 104-6"/></svg>
+                <span class="accent-name">Breeze</span>
+              </label>
+              <label class="accent-card" data-swatch="ember">
+                <input type="radio" name="accent" id="accent_ember" value="ember" class="sr-only" />
+                <svg viewBox="0 0 120 34" aria-hidden="true"><path d="M8 21c30-22 60 16 104-6"/></svg>
+                <span class="accent-name">Ember</span>
+              </label>
+              <label class="accent-card" data-swatch="iris">
+                <input type="radio" name="accent" id="accent_iris" value="iris" class="sr-only" />
+                <svg viewBox="0 0 120 34" aria-hidden="true"><path d="M8 21c30-22 60 16 104-6"/></svg>
+                <span class="accent-name">Iris</span>
+              </label>
+              <label class="accent-card" data-swatch="moss">
+                <input type="radio" name="accent" id="accent_moss" value="moss" class="sr-only" />
+                <svg viewBox="0 0 120 34" aria-hidden="true"><path d="M8 21c30-22 60 16 104-6"/></svg>
+                <span class="accent-name">Moss</span>
+              </label>
+            </fieldset>
+          </div>
           <label class="row">
             <span class="row-text"><span class="row-title">Tema</span>
               <span class="row-subtitle">O WhatsApp segue esta opção quando o tema dele está em "Padrão do sistema".</span></span>
@@ -171,7 +238,7 @@
       </section>
 
       <section class="group" id="sec-seguranca">
-        <h2 class="group-title">Segurança</h2>
+        <h2 class="group-title">Privacidade</h2>
 
         <div id="lock-disabled">
           <div class="boxed-list">
@@ -308,6 +375,10 @@
             <input type="text" id="proxy_port" inputmode="numeric" autocomplete="off" placeholder="1080" />
           </label>
         </div>
+        <div class="group-actions" id="proxy_actions" hidden>
+          <button type="button" id="proxy_apply">Aplicar proxy</button>
+          <button type="button" id="proxy_discard" class="secondary">Descartar</button>
+        </div>
         <p class="group-note">Proxy com usuário e senha não é suportado: os navegadores embutidos não aceitam credenciais por esse caminho. A alteração vale após reiniciar o Zeph.</p>
         <p id="proxy_restart" class="hotkey-hint" hidden><span>Reinicie o Zeph para aplicar o proxy.</span> <button type="button" id="proxy_restart_btn" class="secondary">Reiniciar agora</button></p>
       </section>
@@ -406,18 +477,20 @@
         <p class="group-note">Obrigado a todas as pessoas que contribuíram com código para o Zeph.</p>
         <ul id="contributors" class="contributors"></ul>
       </section>
-    </main></div>
+    </main>
 
     <footer class="footer">
-      <button id="relaunch" type="button" class="secondary" title="Fecha e abre o Zeph de novo">Reiniciar o app</button>
       <span id="note" class="note" role="status" aria-live="polite"></span>
-      <button id="save">Salvar</button>
+      <span class="save-hint">As alterações são salvas automaticamente</span>
+      <button id="relaunch" type="button" class="secondary" title="Fecha e abre o Zeph de novo">Reiniciar o app</button>
     </footer>
 
     <script src="dialog.js"></script>
     <script src="hotkey.js"></script>
     <script src="main.js"></script>
     <script src="panel.js"></script>
+    <script src="overview.js"></script>
+    <script src="search.js"></script>
     <script src="notes.js"></script>
     <script src="updates.js"></script>
   </body>
