@@ -163,6 +163,7 @@ macro_rules! account_webview {
                 "window.__whatrustSound={};",
                 sound_on($app, &$label)
             ))
+            .initialization_script(crate::look::page_script($app))
             .initialization_script(include_str!("../resources/integration.js"))
             .initialization_script(BRIDGE_JS)
             // Opt-in: block only automatic page chimes, not native OS notifications.

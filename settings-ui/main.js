@@ -257,6 +257,8 @@ async function load({ keepProxy = false } = {}) {
   setNavStyleUI(navStyle);
   setAccentUI(s.accent);
   setMotionUI(s.motion);
+  document.getElementById("page_colors").value = s.page_colors === "whatsapp" ? "whatsapp" : "zeph";
+  document.getElementById("wordmark").value = s.wordmark === "zeph" ? "zeph" : "whatsapp";
   const sleep = document.getElementById("sleep_idle_hours");
   sleep.value = String(s.sleep_idle_hours || 0);
   if (sleep.value === "") sleep.value = "0";
@@ -416,6 +418,8 @@ function readPage(s, proxy) {
   s.accent = getAccentUI();
   s.logo = logo;
   s.motion = document.getElementById("motion").value || "system";
+  s.page_colors = document.getElementById("page_colors").value || "zeph";
+  s.wordmark = document.getElementById("wordmark").value || "whatsapp";
   s.hotkey = window.HotkeyFmt.fromDisplay(document.getElementById("hotkey").value.trim()) || "CmdOrCtrl+Shift+W";
   s.blur_hotkey = window.HotkeyFmt.fromDisplay(document.getElementById("blur_hotkey").value.trim()) || "CmdOrCtrl+Shift+B";
   s.zoom = parseFloat(document.getElementById("zoom").value) || ZOOM_DEFAULT;

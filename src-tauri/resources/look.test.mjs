@@ -1,0 +1,114 @@
+// Run with: node --test src-tauri/resources/look.test.mjs
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+import { test } from 'node:test';
+
+const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+const source = read('./look.js');
+
+function page({ first, surface = '#161717', origin = 'https://web.whatsapp.com', rules = [] }) {
+  const state = { surface, timers: [], observers: [], props: {} };
+  class CSSStyleSheet {
+    text = '';
+    replaceSync(text) { this.text = text; }
+  }
+  const root = { style: { setProperty: (k, v) => { state.props[k] = v; } }, matches: (s) => s === '.page' };
+  const document = {
+    documentElement: root, body: {}, readyState: 'complete', adoptedStyleSheets: [], addEventListener() {},
+    styleSheets: [{ get cssRules() { throw new Error('another origin'); } }, { cssRules: rules }],
+  };
+  const window = { __zephLookFirst: first };
+  runInNewContext(source, {
+    window, document, CSSStyleSheet, location: { origin },
+    // WhatsApp's own value shows only while our sheet is empty.
+    getComputedStyle: () => ({ getPropertyValue: () => (document.adoptedStyleSheets[0]?.text ? '#0b1220' : state.surface) }),
+    MutationObserver: class { constructor(fn) { state.observers.push(fn); } observe() {} },
+    matchMedia: () => ({ addEventListener() {} }),
+    setTimeout: (fn) => state.timers.push(fn),
+  });
+  return {
+    state, window,
+    css: () => document.adoptedStyleSheets.map((s) => s.text).join(''),
+    tick: () => state.timers.splice(0).forEach((fn) => fn()),
+  };
+}
+const zeph = { accent: 'iris', page_colors: 'zeph', wordmark: 'whatsapp' };
+
+test('a dark page gets the night-blue surfaces and the accent', () => {
+  const css = page({ first: zeph }).css();
+  assert.match(css, /--WDS-surface-default:rgb\(11,18,32\)!important/);
+  assert.match(css, /--WDS-surface-default-RGB:11,18,32!important/);
+  assert.match(css, /--WDS-accent:rgb\(183,164,255\)/);
+  assert.doesNotMatch(css, /wordmark/);
+});
+
+test('a light page gets the light tones, also when the theme changes later', () => {
+  const p = page({ first: zeph });
+  p.state.surface = '#FFFFFF';
+  p.state.observers.forEach((fn) => fn());
+  p.tick();
+  assert.match(p.css(), /--WDS-background-wash-inset:rgb\(237,242,249\)/);
+  assert.doesNotMatch(p.css(), /11,18,32\)!important;--WDS-surface-default-RGB/);
+});
+
+test('it waits for WhatsApp\'s styles and changes nothing without them', () => {
+  const p = page({ first: zeph, surface: '' });
+  assert.equal(p.css(), '');
+  p.state.surface = '#161717';
+  p.tick();
+  assert.match(p.css(), /--WDS-surface-default/);
+});
+
+test('original colours and the Zeph name can be combined, and undone', () => {
+  const p = page({ first: zeph });
+  p.window.__zephLook({ accent: 'iris', page_colors: 'whatsapp', wordmark: 'zeph' });
+  assert.doesNotMatch(p.css(), /--WDS-surface-default:/);
+  assert.match(p.css(), /content:'Zeph'/);
+  assert.equal(p.state.props['--zeph-menu'], '#232626');
+  p.window.__zephLook(zeph);
+  assert.match(p.css(), /--WDS-surface-default:/);
+  assert.doesNotMatch(p.css(), /content:'Zeph'/);
+});
+
+test('the default chat theme is coloured too, a chosen one is not', () => {
+  const rule = (selectorText, outgoing, accent, surface = '') => ({
+    selectorText,
+    style: { getPropertyValue: (n) => ({ '--WDS-systems-bubble-surface-outgoing': outgoing, '--WDS-accent': accent, '--WDS-surface-default': surface })[n] || '' },
+  });
+  const css = page({ first: zeph, rules: [
+    rule('.default', '#144D37', '#21C063'), rule('.light', '#D9FDD3', '#1DAA61'), rule('.pink', '#6D1E3E', '#FF518B'),
+    { cssRules: [rule('.page', '#144d37', '#21c063', '#161717')] }, rule('.other', '#144D37', '#21C063', '#0A1014'),
+  ] }).css();
+  assert.ok(css.startsWith(':root,.default,.page{'), css.slice(0, 80));
+});
+
+test('other sites are left alone', () => {
+  assert.equal(page({ first: zeph, origin: 'https://example.com' }).window.__zephLook, undefined);
+});
+
+test('the accents are those of accent.css', () => {
+  const css = read('../../settings-ui/accent.css');
+  for (const [, name, dark, light, text] of source.matchAll(/(\w+): \["(#\w+)", "(#\w+)", "(#\w+)"\]/g)) {
+    const suffix = name === 'breeze' ? '' : `[data-accent="${name}"]`;
+    assert.ok(css.includes(`:root${suffix} { --accent: ${light}; --accent-text: ${text};`), name);
+    assert.ok(css.includes(`:root[data-theme="dark"]${suffix} { --accent: ${dark};`), name);
+  }
+});
+
+test('text stays readable on every coloured surface', () => {
+  const lum = (c) => c.map((v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+  for (const surface of ['#161717', '#FFFFFF']) {
+    const text = surface === '#161717' ? [250, 250, 250] : [10, 10, 10];
+    for (const accent of ['breeze', 'ember', 'iris', 'moss']) {
+      const css = page({ first: { ...zeph, accent }, surface }).css();
+      const value = (n) => css.match(new RegExp(`--WDS-${n}-RGB:([\\d,]+)`))[1].split(',').map(Number);
+      const at = `${accent} on ${surface}`;
+      assert.ok(ratio(text, value('systems-bubble-surface-outgoing')) >= 7, `own message, ${at}`);
+      assert.ok(ratio(value('accent-emphasized'), value('accent-deemphasized')) >= 4.5, `selected filter, ${at}`);
+      assert.ok(ratio(value('content-on-accent'), value('accent')) >= 4.5, `button, ${at}`);
+      assert.ok(ratio(value('content-action-emphasized'), value('surface-emphasized')) >= 4.5, `link, ${at}`);
+    }
+  }
+});

@@ -91,6 +91,13 @@ pub struct Settings {
     /// Settings → Look: Zeph's animations, one of `MOTIONS`: `system` (default),
     /// `full`, `reduced` or `off`. Applies immediately. See `look`.
     pub motion: String,
+    /// Settings → Look: `zeph` (default) gives WhatsApp's page Zeph's colours,
+    /// `whatsapp` leaves its own and makes the account bar match them. Applies
+    /// immediately. See `resources/look.js`.
+    pub page_colors: String,
+    /// Settings → Look: the name above the chat list, `whatsapp` (default) or
+    /// `zeph`. Applies immediately.
+    pub wordmark: String,
     /// Linux: `auto` uses the GPU, except on GPUs too old for WebKit's GPU
     /// compositor; `software` always renders in software (issue #87). Read at
     /// startup, so a change applies after a restart. See `gpu`.
@@ -164,6 +171,8 @@ impl Default for Settings {
             accent: ACCENTS[0].to_string(),
             logo: crate::look::LOGO_ACCENT.to_string(),
             motion: MOTIONS[0].to_string(),
+            page_colors: BRANDS[0].to_string(),
+            wordmark: BRANDS[1].to_string(),
             rendering: RENDERING_AUTO.to_string(),
             hide_app_banner: true,
             page_overlays: true,
@@ -201,6 +210,14 @@ pub const ACCENTS: [&str; 4] = ["breeze", "ember", "iris", "moss"];
 pub fn sanitize_accent(value: &str) -> String {
     let known = ACCENTS.iter().find(|a| **a == value);
     known.unwrap_or(&ACCENTS[0]).to_string()
+}
+
+/// Whose colours and name WhatsApp's page shows.
+pub const BRANDS: [&str; 2] = ["zeph", "whatsapp"];
+
+pub fn sanitize_brand(value: &str, default: &str) -> String {
+    let known = BRANDS.contains(&value);
+    if known { value } else { default }.to_string()
 }
 
 /// Settings → Look animation choices; the first one is the default. What each one
@@ -374,6 +391,8 @@ impl Settings {
         self.accent = sanitize_accent(&self.accent);
         self.logo = crate::look::sanitize_logo(&self.logo);
         self.motion = sanitize_motion(&self.motion);
+        self.page_colors = sanitize_brand(&self.page_colors, BRANDS[0]);
+        self.wordmark = sanitize_brand(&self.wordmark, BRANDS[1]);
         self.rendering = sanitize_rendering(&self.rendering);
         self.nav_style = sanitize_nav_style(&self.nav_style, self.page_overlays);
         self.page_overlays = self.nav_style == NAV_STYLE_MINIMAL;
@@ -938,6 +957,15 @@ mod blur_shortcut_tests {
         assert_eq!(accent("{}"), "breeze");
         assert_eq!(accent(r#"{"accent":"moss"}"#), "moss");
         assert_eq!(accent(r#"{"accent":"red;}"}"#), "breeze");
+    }
+
+    #[test]
+    fn page_look_defaults_and_rejects_unknown_values() {
+        let s = Settings::default();
+        assert_eq!((&*s.page_colors, &*s.wordmark), ("zeph", "whatsapp"));
+        use crate::settings::sanitize_brand;
+        assert_eq!(sanitize_brand("whatsapp", "zeph"), "whatsapp");
+        assert_eq!(sanitize_brand("\"});alert(1)//", "zeph"), "zeph");
     }
 
     #[test]

@@ -148,7 +148,7 @@ function createHarness(opts = {}) {
   const getEl = (id) => {
     if (!elements.has(id)) {
       const el = new FakeEl(id);
-      if (["close_to_tray", "language", "zoom", "theme", "motion", "nav_style_minimal", "nav_style_top", "nav_style_rail", "title_bar", "rendering", "sleep_idle_hours", "quiet_hours", "quiet_start", "quiet_end", "proxy_mode", "proxy_host", "proxy_port", "hotkey", "blur_hotkey", "auto_update_check", "auto_update_install", "startup_account", "lock_pw1", "lock_on_launch", "idle_min", "accent_breeze", "accent_ember"].includes(id)) {
+      if (["close_to_tray", "language", "zoom", "theme", "motion", "page_colors", "wordmark", "nav_style_minimal", "nav_style_top", "nav_style_rail", "title_bar", "rendering", "sleep_idle_hours", "quiet_hours", "quiet_start", "quiet_end", "proxy_mode", "proxy_host", "proxy_port", "hotkey", "blur_hotkey", "auto_update_check", "auto_update_install", "startup_account", "lock_pw1", "lock_on_launch", "idle_min", "accent_breeze", "accent_ember"].includes(id)) {
         el.parent = prefsEl;
       }
       if (id === "zoom") {
@@ -479,6 +479,16 @@ await scenario("a chosen image is selected, and picking a Zeph logo drops it", {
   assert.equal(logoShown(h), "accent");
   assert.ok(h.invokeCalls.some((c) => c.cmd === "reset_app_icon"));
   assert.equal(h.stored().logo, "accent");
+});
+
+await scenario("WhatsApp's colours and name are chosen in Look", {}, async (h) => {
+  const get = (id) => h.ctx.document.getElementById(id).value;
+  assert.equal(get("page_colors"), "zeph");
+  assert.equal(get("wordmark"), "whatsapp");
+  await h.changeControl("page_colors", "whatsapp");
+  await h.changeControl("wordmark", "zeph");
+  assert.equal(h.stored().page_colors, "whatsapp");
+  assert.equal(h.stored().wordmark, "zeph");
 });
 
 // The press on an open menu's button dismisses the popover before the click.

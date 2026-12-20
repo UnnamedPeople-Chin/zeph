@@ -113,19 +113,36 @@ pub fn on_focus(app: &AppHandle) {
 /// element may not exist yet when this runs, hence the second try.
 pub fn init_script(app: &AppHandle) -> String {
     let s = crate::settings::load(app);
-    let (accent, motion) = (&s.accent, motion(&s));
+    let (accent, motion, page) = (&s.accent, motion(&s), &s.page_colors);
     format!(
-        "(function(){{function set(){{var r=document.documentElement;if(r){{r.dataset.accent={accent:?};r.dataset.motion={motion:?}}}}}set();document.addEventListener(\"DOMContentLoaded\",set,{{once:true}})}})();"
+        "(function(){{function set(){{var r=document.documentElement;if(r){{r.dataset.accent={accent:?};r.dataset.motion={motion:?};r.dataset.page={page:?}}}}}set();document.addEventListener(\"DOMContentLoaded\",set,{{once:true}})}})();"
     )
 }
 
-/// Put the accent and the animations on Zeph's open pages.
+/// What `resources/look.js` needs on a WhatsApp page.
+fn page_look(s: &Settings) -> String {
+    serde_json::json!({ "accent": s.accent, "page_colors": s.page_colors, "wordmark": s.wordmark })
+        .to_string()
+}
+
+pub fn page_script(app: &AppHandle) -> String {
+    format!(
+        "window.__zephLookFirst={};{}",
+        page_look(&crate::settings::load(app)),
+        include_str!("../resources/look.js")
+    )
+}
+
+/// Put the look on Zeph's open pages and on WhatsApp's.
 pub fn apply(app: &AppHandle, s: &Settings) {
-    let (accent, motion) = (&s.accent, motion(s));
-    for (_, view) in app.webviews() {
-        if view.url().is_ok_and(|u| crate::integration::local_url(&u)) {
+    let (accent, motion, page) = (&s.accent, motion(s), &s.page_colors);
+    for (label, view) in app.webviews() {
+        if label.starts_with("wa-") {
+            let look = page_look(s);
+            let _ = view.eval(format!("window.__zephLook&&window.__zephLook({look})"));
+        } else if view.url().is_ok_and(|u| crate::integration::local_url(&u)) {
             let _ = view.eval(format!(
-                "Object.assign(document.documentElement.dataset,{{accent:{accent:?},motion:{motion:?}}})"
+                "Object.assign(document.documentElement.dataset,{{accent:{accent:?},motion:{motion:?},page:{page:?}}})"
             ));
         }
     }

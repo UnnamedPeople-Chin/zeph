@@ -103,7 +103,7 @@
         <div class="boxed-list">
           <div class="row accent-row">
             <div class="row-text"><span class="row-title">Cor de destaque</span>
-              <span class="row-subtitle">Vale para todo o Zeph. O verde do WhatsApp não muda.</span></div>
+              <span class="row-subtitle">Vale para todo o Zeph, e para o WhatsApp quando as cores dele estão "Iguais às do Zeph".</span></div>
             <fieldset class="accent-grid">
               <legend class="sr-only">Cor de destaque</legend>
               <label class="accent-card" data-swatch="breeze">
@@ -160,6 +160,22 @@
               <option value="system">Sistema</option>
               <option value="light">Claro</option>
               <option value="dark">Escuro</option>
+            </select>
+          </label>
+          <label class="row">
+            <span class="row-text"><span class="row-title">Cores do WhatsApp</span>
+              <span class="row-subtitle">Com as originais, a barra de contas usa os tons do WhatsApp.</span></span>
+            <select id="page_colors">
+              <option value="zeph">Iguais às do Zeph</option>
+              <option value="whatsapp">Originais</option>
+            </select>
+          </label>
+          <label class="row">
+            <span class="row-text"><span class="row-title">Nome acima das conversas</span>
+              <span class="row-subtitle">Só aparece no Zeph. A tela de entrada continua mostrando WhatsApp.</span></span>
+            <select id="wordmark">
+              <option value="whatsapp">WhatsApp</option>
+              <option value="zeph">Zeph</option>
             </select>
           </label>
           <label class="row">
