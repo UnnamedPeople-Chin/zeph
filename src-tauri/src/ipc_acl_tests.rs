@@ -84,6 +84,7 @@ const PREVIEW_COMMANDS: &[&str] = &[
     "open_preview_external",
     "reveal_preview_file",
     "open_preview_link",
+    "close_preview",
 ];
 
 fn allowed(app: &tauri::App<tauri::test::MockRuntime>, label: &str, url: &str, cmd: &str) -> bool {

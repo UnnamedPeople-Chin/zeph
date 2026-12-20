@@ -1,5 +1,9 @@
 "use strict";
+// The preview window: loads one file, shows it, and handles zoom, search and keys.
 (function (root) {
+  const Pages = root.ZephPages;
+  const Text = root.ZephText;
+
   function trText(s, args) {
     if (typeof root.t === "function") return root.t(s, args);
     if (!args) return s;
@@ -16,1056 +20,733 @@
     return (num / (1024 * 1024 * 1024)).toFixed(2) + " GB";
   }
 
-  function sanitizeHref(raw) {
-    if (typeof raw !== "string") return null;
-    const trimmed = raw.trim();
-    return /^(https?:|mailto:)/i.test(trimmed) ? trimmed : null;
+  const STEPS = [0.05, 0.1, 0.15, 0.25, 0.33, 0.5, 0.67, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 6, 8];
+
+  /** The next zoom step up (1) or down (-1) from any value. */
+  function nextZoom(zoom, direction, min, max) {
+    const near = 0.01;
+    const step = direction > 0 ? STEPS.find((s) => s > zoom + near) : [...STEPS].reverse().find((s) => s < zoom - near);
+    return Math.max(min, Math.min(max, step === undefined ? zoom : step));
   }
 
-  function appendInlineMarkdown(parent, text, doc, onLink) {
-    const tokenRe = /(\*\*[^*\n]+?\*\*|~~[^~\n]+?~~|`[^`\n]+?`|\*[^*\n]+?\*|\[[^\]\n]+?\]\([^)\s]+?\))/g;
-    let cursor = 0;
-    let m;
-    while ((m = tokenRe.exec(text)) !== null) {
-      if (m.index > cursor) {
-        parent.appendChild(doc.createTextNode(text.slice(cursor, m.index)));
-      }
-      const tok = m[0];
-      if (tok.startsWith("**")) {
-        const el = doc.createElement("strong");
-        el.textContent = tok.slice(2, -2);
-        parent.appendChild(el);
-      } else if (tok.startsWith("~~")) {
-        const el = doc.createElement("del");
-        el.textContent = tok.slice(2, -2);
-        parent.appendChild(el);
-      } else if (tok.startsWith("`")) {
-        const el = doc.createElement("code");
-        el.textContent = tok.slice(1, -1);
-        parent.appendChild(el);
-      } else if (tok.startsWith("*")) {
-        const el = doc.createElement("em");
-        el.textContent = tok.slice(1, -1);
-        parent.appendChild(el);
-      } else if (tok.startsWith("[")) {
-        const mid = tok.indexOf("](");
-        const label = tok.slice(1, mid);
-        const rawUrl = tok.slice(mid + 2, -1);
-        const safeUrl = sanitizeHref(rawUrl);
-        if (safeUrl) {
-          const a = doc.createElement("a");
-          a.href = safeUrl;
-          a.textContent = label;
-          a.addEventListener("click", (e) => {
-            e.preventDefault();
-            if (typeof onLink === "function") onLink(safeUrl);
-          });
-          parent.appendChild(a);
-        } else {
-          parent.appendChild(doc.createTextNode(tok));
-        }
-      }
-      cursor = tokenRe.lastIndex;
-    }
-    if (cursor < text.length) {
-      parent.appendChild(doc.createTextNode(text.slice(cursor)));
-    }
+  /** Where `query` is in `text`, in any case and without overlaps. */
+  function findAll(text, query, limit) {
+    const lower = (s) => (s.toLowerCase().length === s.length ? s.toLowerCase() : s);
+    const hay = lower(text);
+    const needle = lower(query);
+    const out = [];
+    if (!needle) return out;
+    for (let at = hay.indexOf(needle); at >= 0 && out.length < limit; at = hay.indexOf(needle, at + needle.length)) out.push(at);
+    return out;
   }
 
-  function splitTableRow(line) {
-    let trimmed = line.trim();
-    if (trimmed.startsWith("|")) trimmed = trimmed.slice(1);
-    if (trimmed.endsWith("|")) trimmed = trimmed.slice(0, -1);
-    return trimmed.split("|").map((c) => c.trim());
-  }
-
-  function isSeparatorRow(line) {
-    const trimmed = line.trim();
-    return /^\|?(\s*:?-{3,}:?\s*\|)+\s*:?-{3,}:?\s*\|?$/.test(trimmed);
-  }
-
-  /**
-   * Parse Markdown directly into safe DOM nodes (never uses innerHTML, blocks unsafe URL schemes).
-   */
-  function parseMarkdownToNodes(md, doc, onLink) {
-    const frag = doc.createDocumentFragment();
-    const lines = String(md || "").replace(/\r\n?/g, "\n").split("\n");
-    let i = 0;
-
-    while (i < lines.length) {
-      const line = lines[i];
-      const trimmed = line.trim();
-      if (!trimmed) {
-        i++;
-        continue;
-      }
-
-      // Fenced code block
-      if (/^```/.test(trimmed)) {
-        const codeLines = [];
-        i++;
-        while (i < lines.length && !/^```/.test(lines[i].trim())) {
-          codeLines.push(lines[i]);
-          i++;
-        }
-        if (i < lines.length) i++;
-        const pre = doc.createElement("pre");
-        const code = doc.createElement("code");
-        code.textContent = codeLines.join("\n");
-        pre.appendChild(code);
-        frag.appendChild(pre);
-        continue;
-      }
-
-      // Horizontal rule
-      if (/^(?:-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
-        frag.appendChild(doc.createElement("hr"));
-        i++;
-        continue;
-      }
-
-      // Heading
-      const hm = /^(#{1,6})\s+(.*)$/.exec(line);
-      if (hm) {
-        const h = doc.createElement("h" + hm[1].length);
-        appendInlineMarkdown(h, hm[2].trim(), doc, onLink);
-        frag.appendChild(h);
-        i++;
-        continue;
-      }
-
-      // GFM pipe table
-      if (line.includes("|") && i + 1 < lines.length && isSeparatorRow(lines[i + 1])) {
-        const wrap = doc.createElement("div");
-        wrap.className = "pv-table-wrap";
-        const table = doc.createElement("table");
-        table.className = "pv-table";
-        const thead = doc.createElement("thead");
-        const hr = doc.createElement("tr");
-        for (const cell of splitTableRow(line)) {
-          const th = doc.createElement("th");
-          appendInlineMarkdown(th, cell, doc, onLink);
-          hr.appendChild(th);
-        }
-        thead.appendChild(hr);
-        table.appendChild(thead);
-        i += 2;
-        const tbody = doc.createElement("tbody");
-        while (i < lines.length && lines[i].trim() && lines[i].includes("|")) {
-          const tr = doc.createElement("tr");
-          for (const cell of splitTableRow(lines[i])) {
-            const td = doc.createElement("td");
-            appendInlineMarkdown(td, cell, doc, onLink);
-            tr.appendChild(td);
-          }
-          tbody.appendChild(tr);
-          i++;
-        }
-        table.appendChild(tbody);
-        wrap.appendChild(table);
-        frag.appendChild(wrap);
-        continue;
-      }
-
-      // Blockquote
-      if (/^>\s?/.test(trimmed)) {
-        const bq = doc.createElement("blockquote");
-        const parts = [];
-        while (i < lines.length && /^>\s?/.test(lines[i].trim())) {
-          parts.push(lines[i].trim().replace(/^>\s?/, ""));
-          i++;
-        }
-        const p = doc.createElement("p");
-        appendInlineMarkdown(p, parts.join("\n"), doc, onLink);
-        bq.appendChild(p);
-        frag.appendChild(bq);
-        continue;
-      }
-
-      // Lists
-      const ulm = /^\s*[-*+]\s+(.*)$/.exec(line);
-      const olm = /^\s*\d+\.\s+(.*)$/.exec(line);
-      if (ulm || olm) {
-        const ordered = !!olm;
-        const listEl = doc.createElement(ordered ? "ol" : "ul");
-        const itemRe = ordered ? /^\s*\d+\.\s+(.*)$/ : /^\s*[-*+]\s+(.*)$/;
-        while (i < lines.length) {
-          const m = itemRe.exec(lines[i]);
-          if (!m) break;
-          const li = doc.createElement("li");
-          appendInlineMarkdown(li, m[1], doc, onLink);
-          listEl.appendChild(li);
-          i++;
-        }
-        frag.appendChild(listEl);
-        continue;
-      }
-
-      // Paragraph
-      const pLines = [];
-      while (
-        i < lines.length &&
-        lines[i].trim() &&
-        !/^(#{1,6}\s+|```|>\s?|\s*[-*+]\s+|\s*\d+\.\s+|(?:-{3,}|\*{3,}|_{3,})$)/.test(lines[i])
-      ) {
-        if (lines[i].includes("|") && i + 1 < lines.length && isSeparatorRow(lines[i + 1])) break;
-        pLines.push(lines[i].trim());
-        i++;
-      }
-      const p = doc.createElement("p");
-      appendInlineMarkdown(p, pLines.join("\n"), doc, onLink);
-      frag.appendChild(p);
-    }
-
-    return frag;
-  }
-
-  function parseCsvText(raw, delimiter) {
-    const sep = delimiter || ",";
-    const rows = [];
-    let row = [];
-    let field = "";
-    let inQuotes = false;
-    const text = String(raw || "");
-    for (let i = 0; i < text.length; i++) {
-      const ch = text[i];
-      if (inQuotes) {
-        if (ch === '"') {
-          if (text[i + 1] === '"') {
-            field += '"';
-            i++;
-          } else {
-            inQuotes = false;
-          }
-        } else {
-          field += ch;
-        }
-      } else if (ch === '"') {
-        inQuotes = true;
-      } else if (ch === sep) {
-        row.push(field);
-        field = "";
-      } else if (ch === "\r" || ch === "\n") {
-        if (ch === "\r" && text[i + 1] === "\n") i++;
-        row.push(field);
-        field = "";
-        if (row.some((c) => c !== "") || rows.length === 0) rows.push(row);
-        row = [];
-      } else {
-        field += ch;
-      }
-    }
-    if (field !== "" || row.length > 0) {
-      row.push(field);
-      rows.push(row);
-    }
-    return rows;
-  }
-
-  const api = {
-    formatBytes: formatBytes,
-    parseMarkdownToNodes: parseMarkdownToNodes,
-    parseCsvText: parseCsvText,
-  };
+  const api = { formatBytes, nextZoom, findAll };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
-  if (typeof document === "undefined" || !root.__TAURI__) return;
+  if (typeof document === "undefined") return;
 
-  const invoke = root.__TAURI__.core.invoke;
-  let currentPayload = null;
-  let rawMode = false;
-  let activeSheet = 0;
+  const $ = (id) => document.getElementById(id);
+  const invoke = (cmd, args) =>
+    root.__TAURI__ && root.__TAURI__.core ? root.__TAURI__.core.invoke(cmd, args) : Promise.reject(new Error("no host"));
+
+  function el(tag, cls, text) {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  let payload = null;
+  let raw = false;
+  let wrapLines = null;
+  let sheetIndex = 0;
+  let sheet = null;
+  let turns = 0;
+  // What is zoomed, how big it is at 100%, and where it starts.
+  let view = null;
   let zoom = 1;
-  let fitImage = true;
-  let objectUrls = [];
+  let fitted = true;
+  let units = [];
+  let urls = [];
+  let loads = 0;
   let statusTimer = null;
 
-  function clearObjectUrls() {
-    for (const url of objectUrls) {
-      try { URL.revokeObjectURL(url); } catch (_) {}
-    }
-    objectUrls = [];
+  function clearUrls() {
+    for (const u of urls) URL.revokeObjectURL(u);
+    urls = [];
   }
 
-  function b64ToBlobUrl(b64, mime) {
-    const bin = atob(b64);
-    const bytes = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  function blobUrl(b64, mime) {
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
     const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
-    objectUrls.push(url);
+    urls.push(url);
     return url;
   }
 
   function showStatus(msg, tone) {
-    const el = document.getElementById("pv-status");
-    if (!el) return;
-    if (statusTimer) clearTimeout(statusTimer);
-    if (tone) el.dataset.tone = tone;
-    else delete el.dataset.tone;
-    el.textContent = msg;
-    el.hidden = false;
-    statusTimer = setTimeout(() => { el.hidden = true; }, 4500);
+    const node = $("pv-status");
+    node.textContent = msg;
+    node.dataset.tone = tone || "info";
+    node.hidden = false;
+    clearTimeout(statusTimer);
+    statusTimer = setTimeout(() => { node.hidden = true; }, tone === "error" ? 8000 : 4000);
   }
 
-  function openLink(url) {
-    invoke("open_preview_link", { url: url }).catch(() => {});
+  const fail = (e) => showStatus(String(e && e.message ? e.message : e), "error");
+  const openLink = (url) => invoke("open_preview_link", { url }).catch(fail);
+
+  // ---------------------------------------------------------------- zoom
+
+  function zoomLimits() {
+    return payload.content_type === "image" ? [0.05, 8] : [0.25, 4];
   }
 
-  function appendRuns(parent, runs, basePt, allowWhite) {
-    const docBase = Number(basePt) > 0 ? Number(basePt) : 11.5;
-    for (const r of runs || []) {
-      let node = document.createTextNode(r.text || "");
-      const hasColor = typeof r.color === "string" && /^#[0-9A-F]{6}$/i.test(r.color)
-        && (allowWhite || r.color.toUpperCase() !== "#FFFFFF");
-      const hasSize = Number(r.size_pt) > 0 && Math.abs(Number(r.size_pt) - docBase) > 0.25;
-      const hasFont = r.font_family === "serif" || r.font_family === "sans" || r.font_family === "mono";
-      if (hasColor || hasSize || hasFont) {
-        const sp = document.createElement("span");
-        sp.appendChild(node);
-        if (hasSize) sp.style.fontSize = (Number(r.size_pt) / docBase).toFixed(3) + "em";
-        if (hasColor) sp.style.color = r.color;
-        if (hasFont) sp.classList.add("pv-font-" + r.font_family);
-        node = sp;
-      }
-      if (r.code) {
-        const c = document.createElement("code");
-        c.appendChild(node);
-        node = c;
-      }
-      if (r.bold) {
-        const b = document.createElement("strong");
-        b.appendChild(node);
-        node = b;
-      }
-      if (r.italic) {
-        const em = document.createElement("em");
-        em.appendChild(node);
-        node = em;
-      }
-      if (r.underline) {
-        const u = document.createElement("u");
-        u.appendChild(node);
-        node = u;
-      }
-      if (r.strike) {
-        const s = document.createElement("del");
-        s.appendChild(node);
-        node = s;
-      }
-      if (r.href && sanitizeHref(r.href)) {
-        const a = document.createElement("a");
-        a.href = r.href;
-        a.appendChild(node);
-        const targetUrl = r.href;
-        a.addEventListener("click", (e) => {
-          e.preventDefault();
-          openLink(targetUrl);
-        });
-        node = a;
-      }
-      parent.appendChild(node);
-    }
+  /** The zoom at which the content fills the window as well as it can. */
+  function fitZoom() {
+    if (!view || !view.width) return 1;
+    const stage = $("pv-stage");
+    const style = getComputedStyle(stage);
+    const width = stage.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    const height = stage.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+    const turned = view.kind === "image" && turns % 2;
+    const [w, h] = turned ? [view.height, view.width] : [view.width, view.height];
+    let fit = width / w;
+    if (view.height) fit = Math.min(fit, height / h);
+    return Math.max(0.05, Math.min(view.max || 1, fit));
   }
 
-  function splitRunsOnTabs(runs) {
-    const segs = [[]];
-    for (const r of runs || []) {
-      const parts = String(r.text || "").split("\t");
-      for (let i = 0; i < parts.length; i++) {
-        if (i > 0) segs.push([]);
-        if (parts[i]) segs[segs.length - 1].push(Object.assign({}, r, { text: parts[i] }));
-      }
-    }
-    return segs;
+  function applyZoom() {
+    if (!view) return;
+    if (fitted) zoom = fitZoom();
+    if (view.kind === "image") {
+      const { node, width, height } = view;
+      const img = node.firstChild;
+      const w = Math.max(1, width * zoom);
+      const h = Math.max(1, height * zoom);
+      img.style.width = w + "px";
+      img.style.height = h + "px";
+      node.style.width = (turns % 2 ? h : w) + "px";
+      node.style.height = (turns % 2 ? w : h) + "px";
+      img.style.transform = "translate(-50%, -50%) rotate(" + turns * 90 + "deg)";
+      node.classList.toggle("is-pixels", zoom >= 3);
+    } else view.node.style.zoom = String(zoom);
+    $("pv-zoom-reset").textContent = Math.round(zoom * 100) + "%";
+    $("pv-zoom-fit").setAttribute("aria-pressed", String(fitted));
+    const stage = $("pv-stage");
+    stage.classList.toggle("can-pan", payload.content_type === "image" && (stage.scrollWidth > stage.clientWidth + 1 || stage.scrollHeight > stage.clientHeight + 1));
+    updatePosition();
   }
 
-  function hasNonWhitespace(runs) {
-    return (runs || []).some((r) => /\S/.test(r.text || ""));
+  /** Zooms while the point under the pointer, or the middle, stays in place. */
+  function zoomTo(value, x, y) {
+    if (!view) return;
+    const stage = $("pv-stage");
+    const frame = stage.getBoundingClientRect();
+    const cx = x === undefined ? frame.left + frame.width / 2 : x;
+    const cy = y === undefined ? frame.top + Math.min(frame.height / 2, 120) : y;
+    const before = view.node.getBoundingClientRect();
+    const [min, max] = zoomLimits();
+    fitted = false;
+    zoom = Math.max(min, Math.min(max, value));
+    applyZoom();
+    const after = view.node.getBoundingClientRect();
+    const part = (at, start, size) => (size ? (at - start) / size : 0);
+    stage.scrollLeft += after.left + part(cx, before.left, before.width) * after.width - cx;
+    stage.scrollTop += after.top + part(cy, before.top, before.height) * after.height - cy;
+    updatePosition();
   }
 
-  function appendRunsWithTabs(el, runs, tabs, blk, basePt, defaultTabPt, cellHasBg) {
-    const hasTabStop = Array.isArray(tabs) && tabs.length > 0;
-    const hasTabChar = (runs || []).some((r) => String(r.text || "").includes("\t"));
-    if (!hasTabStop || !hasTabChar) {
-      appendRuns(el, runs, basePt, cellHasBg);
-      return;
-    }
-    const segs = splitRunsOnTabs(runs);
-    if (segs.length < 2) {
-      appendRuns(el, runs, basePt, cellHasBg);
-      return;
-    }
-    if (segs.length === 2 && !hasNonWhitespace(segs[0]) && tabs[0].align === "right") {
-      el.dataset.align = "right";
-      appendRuns(el, segs[1], basePt, cellHasBg);
-      return;
-    }
-    if (segs.length === 2 && hasNonWhitespace(segs[0]) && tabs[tabs.length - 1].align === "right") {
-      el.classList.add("pv-tab-row");
-      const leftSpan = document.createElement("span");
-      appendRuns(leftSpan, segs[0], basePt, cellHasBg);
-      const rightSpan = document.createElement("span");
-      appendRuns(rightSpan, segs[1], basePt, cellHasBg);
-      el.append(leftSpan, rightSpan);
-      return;
-    }
-    const stepPt = Number(defaultTabPt) > 0 ? Number(defaultTabPt) : 36;
-    let curPt = Math.max(0, (Number(blk.indent_left_pt) || 0) + (Number(blk.indent_first_pt) || 0));
-    for (let k = 0; k < segs.length - 1; k++) {
-      let targetPt = null;
-      for (const t of tabs) {
-        if (Number(t.pos_pt) > curPt + 1) {
-          targetPt = Number(t.pos_pt);
-          break;
-        }
-      }
-      if (targetPt === null) {
-        targetPt = (Math.floor(curPt / stepPt) + 1) * stepPt;
-      }
-      const wPt = Math.max(12, targetPt - curPt);
-      const span = document.createElement("span");
-      span.className = "pv-tab-seg";
-      span.style.minWidth = wPt.toFixed(1) + "pt";
-      if (hasNonWhitespace(segs[k])) span.style.paddingInlineEnd = "4pt";
-      appendRuns(span, segs[k], basePt, cellHasBg);
-      el.appendChild(span);
-      curPt = targetPt;
-    }
-    appendRuns(el, segs[segs.length - 1], basePt, cellHasBg);
+  function stepZoom(direction, x, y) {
+    if (!view) return;
+    const [min, max] = zoomLimits();
+    zoomTo(nextZoom(zoom, direction, min, max), x, y);
   }
 
-  function applyDocParaStyles(el, blk) {
-    if (blk.align) el.dataset.align = blk.align;
-    if (Number(blk.indent_left_pt) > 0) el.style.paddingInlineStart = Number(blk.indent_left_pt).toFixed(1) + "pt";
-    if (Number(blk.indent_first_pt) !== 0 && Number.isFinite(Number(blk.indent_first_pt))) {
-      el.style.textIndent = Number(blk.indent_first_pt).toFixed(1) + "pt";
-    }
-    if (Number(blk.space_before_pt) > 0) el.style.marginTop = Number(blk.space_before_pt).toFixed(1) + "pt";
-    if (Number(blk.space_after_pt) >= 0 && blk.space_after_pt !== null && blk.space_after_pt !== undefined) {
-      el.style.marginBottom = Number(blk.space_after_pt).toFixed(1) + "pt";
-    }
-    if (blk.border_bottom_double) el.classList.add("pv-doc-bdr-double");
-    else if (blk.border_bottom) el.classList.add("pv-doc-bdr-single");
+  function refit() {
+    fitted = true;
+    applyZoom();
   }
 
-  function renderDocBlocks(container, blocks, basePt, defaultTabPt) {
-    for (const blk of blocks || []) {
-      if (blk.kind === "heading") {
-        const level = Math.max(1, Math.min(6, Number(blk.level) || 1));
-        const h = document.createElement("h" + level);
-        if (blk.align) h.dataset.align = blk.align;
-        appendRuns(h, blk.runs, basePt, false);
-        container.appendChild(h);
-      } else if (blk.kind === "paragraph") {
-        const para = document.createElement("p");
-        para.dir = "auto";
-        if ((!blk.runs || !blk.runs.length) && !blk.border_bottom) {
-          para.className = "pv-doc-empty";
-          para.textContent = "\u00a0";
-          if (Number(blk.space_after_pt) > 0) para.style.marginBottom = Number(blk.space_after_pt).toFixed(1) + "pt";
-        } else {
-          applyDocParaStyles(para, blk);
-          appendRunsWithTabs(para, blk.runs, blk.tabs, blk, basePt, defaultTabPt, false);
-        }
-        container.appendChild(para);
-      } else if (blk.kind === "list_item") {
-        const tag = blk.ordered ? "OL" : "UL";
-        let list = container.lastElementChild;
-        if (!list || list.tagName !== tag) {
-          list = document.createElement(blk.ordered ? "ol" : "ul");
-          container.appendChild(list);
-        }
-        const li = document.createElement("li");
-        li.dir = "auto";
-        if (blk.level > 0) li.dataset.level = String(Math.min(3, blk.level));
-        if (blk.align) li.dataset.align = blk.align;
-        appendRuns(li, blk.runs, basePt, false);
-        list.appendChild(li);
-      } else if (blk.kind === "table") {
-        const wrap = document.createElement("div");
-        wrap.className = blk.bordered ? "pv-table-wrap pv-doc-table-wrap is-bordered" : "pv-doc-table-wrap is-borderless";
-        const table = document.createElement("table");
-        table.className = blk.bordered ? "pv-table pv-doc-table is-bordered" : "pv-table pv-doc-table is-borderless";
-        const tbody = document.createElement("tbody");
-        for (const row of blk.rows || []) {
-          const tr = document.createElement("tr");
-          for (const cell of row) {
-            const td = document.createElement("td");
-            if (cell.col_span > 1) td.colSpan = cell.col_span;
-            if (cell.row_span > 1) td.rowSpan = cell.row_span;
-            if (Number(cell.width_pct) > 0) td.style.width = Number(cell.width_pct).toFixed(2) + "%";
-            const hasBg = typeof cell.bg === "string" && /^#[0-9A-F]{6}$/i.test(cell.bg);
-            if (hasBg) td.style.backgroundColor = cell.bg;
-            if (cell.valign) td.style.verticalAlign = cell.valign === "center" ? "middle" : cell.valign;
-            for (const cp of cell.paragraphs || []) {
-              for (const imgInfo of cp.images || []) {
-                const img = document.createElement("img");
-                img.className = "pv-doc-cell-img";
-                img.src = imgInfo.data_url;
-                img.alt = imgInfo.alt || "";
-                if (Number(imgInfo.width_px) > 0) {
-                  img.style.width = Math.min(Number(imgInfo.width_px), 320) + "px";
-                }
-                if (cp.align) img.dataset.align = cp.align;
-                td.appendChild(img);
-              }
-              const hasText = cp.runs && cp.runs.length;
-              if (hasText || cp.border_bottom || !(cp.images && cp.images.length)) {
-                const pEl = document.createElement("p");
-                pEl.dir = "auto";
-                if (!hasText && !cp.border_bottom) {
-                  pEl.className = "pv-doc-empty";
-                  pEl.textContent = "\u00a0";
-                } else {
-                  applyDocParaStyles(pEl, cp);
-                  appendRunsWithTabs(pEl, cp.runs, cp.tabs, cp, basePt, defaultTabPt, hasBg);
-                }
-                td.appendChild(pEl);
-              }
-            }
-            tr.appendChild(td);
-          }
-          tbody.appendChild(tr);
-        }
-        table.appendChild(tbody);
-        wrap.appendChild(table);
-        container.appendChild(wrap);
-      } else if (blk.kind === "image" && blk.data_url) {
-        const img = document.createElement("img");
-        img.className = "pv-doc-img";
-        img.src = blk.data_url;
-        img.alt = blk.alt || "";
-        if (Number(blk.width_px) > 0) img.style.width = Number(blk.width_px) + "px";
-        if (blk.align) img.dataset.align = blk.align;
-        container.appendChild(img);
-      } else if (blk.kind === "rule") {
-        const hr = document.createElement("hr");
-        hr.className = blk.double ? "pv-doc-rule is-double" : "pv-doc-rule";
-        container.appendChild(hr);
-      } else if (blk.kind === "page_break") {
-        const br = document.createElement("div");
-        br.className = "pv-page-break";
-        br.setAttribute("aria-hidden", "true");
-        container.appendChild(br);
-      }
+  // ------------------------------------------------------------ position
+
+  function currentUnit() {
+    const frame = $("pv-stage").getBoundingClientRect();
+    const middle = frame.top + frame.height / 2;
+    let at = 0;
+    units.forEach((u, i) => { if (u.getBoundingClientRect().top <= middle) at = i; });
+    return at;
+  }
+
+  function updatePosition() {
+    const node = $("pv-position");
+    node.hidden = units.length < 2;
+    if (units.length < 2) return;
+    const text = payload.content_type === "pptx" ? "Slide {0} de {1}" : "Página {0} de {1}";
+    node.textContent = trText(text, [currentUnit() + 1, units.length]);
+  }
+
+  function goToUnit(index) {
+    const unit = units[Math.max(0, Math.min(units.length - 1, index))];
+    if (!unit) return;
+    const stage = $("pv-stage");
+    stage.scrollTop += unit.getBoundingClientRect().top - stage.getBoundingClientRect().top - 12;
+  }
+
+  // -------------------------------------------------------------- search
+
+  let found = [];
+  let foundAt = -1;
+
+  const canSearch = () => payload && ["docx", "pptx", "markdown", "xlsx", "csv", "text", "zip"].includes(payload.content_type);
+
+  function clearMarks() {
+    found = [];
+    foundAt = -1;
+    if (root.CSS && root.CSS.highlights) {
+      root.CSS.highlights.delete("find");
+      root.CSS.highlights.delete("find-now");
     }
   }
 
-  function renderSpreadsheet(rows) {
-    const wrap = document.createElement("div");
-    wrap.className = "pv-table-wrap";
-    if (!rows || !rows.length) {
-      const p = document.createElement("p");
-      p.className = "pv-card-sub";
-      p.textContent = trText("Esta planilha está vazia.");
-      wrap.appendChild(p);
-      return wrap;
-    }
-    const maxCols = rows.reduce((m, r) => Math.max(m, r.length), 0);
-    const table = document.createElement("table");
-    table.className = "pv-table pv-sheet-table";
-    const thead = document.createElement("thead");
-    const htr = document.createElement("tr");
-    const corner = document.createElement("th");
-    corner.className = "pv-sheet-num";
-    corner.textContent = "#";
-    htr.appendChild(corner);
-    const hdr = rows[0] || [];
-    for (let c = 0; c < maxCols; c++) {
-      const th = document.createElement("th");
-      th.textContent = hdr[c] || "";
-      htr.appendChild(th);
-    }
-    thead.appendChild(htr);
-    table.appendChild(thead);
-    const tbody = document.createElement("tbody");
-    for (let r = 1; r < rows.length; r++) {
-      const tr = document.createElement("tr");
-      const num = document.createElement("td");
-      num.className = "pv-sheet-num";
-      num.textContent = String(r + 1);
-      tr.appendChild(num);
-      const row = rows[r];
-      for (let c = 0; c < maxCols; c++) {
-        const td = document.createElement("td");
-        td.textContent = row[c] || "";
-        tr.appendChild(td);
+  /** All matches as ranges. Text is joined per block, so a word in two styles
+      is still one word, and two paragraphs never are. */
+  function search(query) {
+    const stage = $("pv-stage");
+    const walker = document.createTreeWalker(stage, NodeFilter.SHOW_TEXT);
+    const BLOCK = "p,h1,h2,h3,h4,h5,h6,td,th,li,pre,div";
+    const out = [];
+    let nodes = [];
+    let text = "";
+    let block = null;
+    const flush = () => {
+      for (const at of findAll(text, query, 5000 - out.length)) {
+        const range = document.createRange();
+        const place = (offset, end) => {
+          const n = nodes.find((x) => (end ? offset <= x.to : offset < x.to));
+          range[end ? "setEnd" : "setStart"](n.node, offset - n.from);
+        };
+        place(at, false);
+        place(at + query.length, true);
+        out.push(range);
       }
-      tbody.appendChild(tr);
+      nodes = [];
+      text = "";
+    };
+    for (let n = walker.nextNode(); n && out.length < 5000; n = walker.nextNode()) {
+      const own = n.parentElement.closest(BLOCK);
+      if (own !== block) flush();
+      block = own;
+      nodes.push({ node: n, from: text.length, to: text.length + n.data.length });
+      text += n.data;
     }
-    table.appendChild(tbody);
-    wrap.appendChild(table);
-    return wrap;
+    flush();
+    return out;
   }
 
-  function syncToolbar(p) {
-    const badge = document.getElementById("pv-badge");
-    badge.textContent = p.ext ? p.ext.toUpperCase() : "FILE";
-    badge.hidden = false;
-    document.getElementById("pv-name").textContent = p.name;
-    document.getElementById("pv-name").title = p.name;
-
-    let meta = formatBytes(p.size_bytes);
-    if (p.content_type === "zip") {
-      const unit = p.total_files === 1 ? trText("{0} arquivo", [1]) : trText("{0} arquivos", [p.total_files]);
-      meta += " · " + unit + " (" + formatBytes(p.total_uncompressed) + ")";
-    } else if (p.content_type === "pptx") {
-      meta += " · " + (p.slides.length === 1 ? trText("{0} slide", [1]) : trText("{0} slides", [p.slides.length]));
-    } else if (p.content_type === "xlsx" && p.sheets.length) {
-      meta += " · " + (p.sheets.length === 1 ? trText("{0} planilha", [1]) : trText("{0} planilhas", [p.sheets.length]));
-    }
-    document.getElementById("pv-meta").textContent = meta;
-
-    const banner = document.getElementById("pv-banner");
-    if (p.is_temp) {
-      banner.textContent = trText("Este arquivo é uma visualização temporária e será removido ao fechar esta janela.");
-      banner.hidden = false;
-    } else if (p.truncated) {
-      banner.textContent = trText("Visualização truncada no limite seguro de leitura.");
-      banner.hidden = false;
-    } else {
-      banner.hidden = true;
-    }
-
-    const canZoom = p.content_type === "image" || p.content_type === "docx" || p.content_type === "markdown";
-    document.getElementById("pv-zoom-group").hidden = !canZoom;
-    document.getElementById("pv-zoom-fit").hidden = p.content_type !== "image";
-    document.getElementById("pv-zoom-reset").textContent = Math.round(zoom * 100) + "%";
-
-    const modeBtn = document.getElementById("pv-toggle-mode");
-    const isJson = p.content_type === "text" && p.language === "json";
-    if (p.content_type === "markdown") {
-      modeBtn.hidden = false;
-      modeBtn.textContent = rawMode ? trText("Ver formatado") : trText("Ver código-fonte");
-    } else if (p.content_type === "csv") {
-      modeBtn.hidden = false;
-      modeBtn.textContent = rawMode ? trText("Ver tabela") : trText("Ver texto bruto");
-    } else if (isJson) {
-      modeBtn.hidden = false;
-      modeBtn.textContent = rawMode ? trText("Formatar JSON") : trText("JSON bruto");
-    } else {
-      modeBtn.hidden = true;
-    }
-
-    const canCopy = p.content_type === "text" || p.content_type === "markdown" || p.content_type === "csv";
-    const copyBtn = document.getElementById("pv-copy");
-    copyBtn.hidden = !canCopy;
-    copyBtn.textContent = trText("Copiar texto");
-
-    document.getElementById("pv-extract").hidden = p.content_type !== "zip";
-
-    const saveBtn = document.getElementById("pv-save");
-    saveBtn.hidden = false;
-    saveBtn.className = p.is_temp && p.content_type !== "zip" ? "pv-btn-primary" : "pv-btn-ghost";
-
-    document.getElementById("pv-open").hidden = !p.can_open;
-    document.getElementById("pv-reveal").hidden = !p.can_reveal;
+  function runSearch() {
+    const query = $("pv-find-input").value;
+    clearMarks();
+    if (query && canSearch()) {
+      if (sheet) sheet.finish();
+      found = search(query);
+      if (found.length && root.CSS.highlights) {
+        const marks = new Highlight();
+        for (const r of found) marks.add(r);
+        root.CSS.highlights.set("find", marks);
+      }
+      showMatch(found.length ? 0 : -1);
+    } else showMatch(-1);
   }
 
-  function applyZoomToStage() {
-    document.getElementById("pv-zoom-reset").textContent = Math.round(zoom * 100) + "%";
-    const paper = document.querySelector("#pv-stage .pv-paper");
-    if (paper) {
-      if (paper.classList.contains("pv-docx")) {
-        const basePt = Number(paper.dataset.basePt || 11.5);
-        const tabPt = Number(paper.dataset.tabPt || 36);
-        paper.style.fontSize = (basePt * zoom).toFixed(2) + "pt";
-        paper.style.maxWidth = Math.round(816 * zoom) + "px";
-        paper.style.tabSize = (tabPt * zoom).toFixed(2) + "pt";
-      } else {
-        paper.style.fontSize = (14 * zoom).toFixed(2) + "px";
-      }
-      return;
+  function showMatch(index) {
+    foundAt = index;
+    const count = $("pv-find-count");
+    const query = $("pv-find-input").value;
+    count.textContent = !query ? "" : found.length ? index + 1 + " / " + found.length + (found.length >= 5000 ? "+" : "") : trText("Nada encontrado");
+    $("pv-find-prev").disabled = $("pv-find-next").disabled = found.length < 2;
+    if (index < 0) return;
+    const range = found[index];
+    if (root.CSS.highlights) {
+      const mark = new Highlight(range);
+      mark.priority = 1;
+      root.CSS.highlights.set("find-now", mark);
     }
-    const img = document.querySelector("#pv-stage .pv-image");
-    if (img) {
-      if (fitImage) {
-        img.classList.remove("is-zoomed");
-        img.style.width = "";
-      } else {
-        img.classList.add("is-zoomed");
-        const nat = Number(img.dataset.natWidth || img.naturalWidth || 0);
-        if (nat > 0) img.style.width = Math.round(nat * zoom) + "px";
-      }
-    }
+    const stage = $("pv-stage");
+    const frame = stage.getBoundingClientRect();
+    const at = range.getBoundingClientRect();
+    if (at.top < frame.top + 60 || at.bottom > frame.bottom - 40) stage.scrollTop += at.top - frame.top - frame.height / 3;
+    if (at.left < frame.left + 60 || at.right > frame.right - 40) stage.scrollLeft += at.left - frame.left - frame.width / 3;
   }
 
-  function renderPayload(p) {
-    clearObjectUrls();
-    const stage = document.getElementById("pv-stage");
-    stage.replaceChildren();
-    stage.className = "pv-stage";
-    syncToolbar(p);
+  const stepMatch = (by) => {
+    if (found.length) showMatch((foundAt + by + found.length) % found.length);
+  };
 
-    if (p.content_type === "image") {
-      stage.classList.add("is-media");
-      const wrap = document.createElement("div");
-      wrap.className = "pv-image-canvas";
-      const img = document.createElement("img");
-      img.className = "pv-image";
+  function openFind() {
+    if (!canSearch()) return;
+    const picked = String(getSelection() || "").trim();
+    $("pv-find").hidden = false;
+    if (picked && picked.length < 80 && !picked.includes("\n")) $("pv-find-input").value = picked;
+    $("pv-find-input").focus();
+    $("pv-find-input").select();
+    runSearch();
+  }
+
+  function closeFind() {
+    $("pv-find").hidden = true;
+    clearMarks();
+    $("pv-stage").focus({ preventScroll: true });
+  }
+
+  // ------------------------------------------------------------- drawing
+
+  function label(button, text) {
+    button.querySelector("span").textContent = text;
+    button.title = text;
+    button.setAttribute("aria-label", text);
+  }
+
+  function syncToolbar() {
+    const p = payload;
+    $("pv-badge").textContent = p.ext ? p.ext.toUpperCase() : "FILE";
+    $("pv-badge").hidden = false;
+    $("pv-name").textContent = p.name;
+    $("pv-name").title = p.name;
+
+    const count = (n, one, many) => trText(n === 1 ? one : many, [n]);
+    // Kept in one piece, or Arabic puts the unit in front of the number.
+    const meta = ["\u2066" + formatBytes(p.size_bytes) + "\u2069"];
+    if (p.content_type === "zip") meta.push(count(p.total_files, "{0} arquivo", "{0} arquivos"));
+    if (p.content_type === "xlsx" && p.sheets.length > 1) meta.push(count(p.sheets.length, "{0} planilha", "{0} planilhas"));
+    if (p.content_type === "pptx") meta.push(count(p.slides.length, "{0} slide", "{0} slides"));
+    if (view && view.kind === "image") meta.push(Math.round(view.width) + " × " + Math.round(view.height));
+    $("pv-meta").textContent = meta.join(" · ");
+
+    $("pv-temp").hidden = !p.is_temp;
+    const cut = p.truncated
+      || (p.content_type === "xlsx" && p.sheets[sheetIndex] && p.sheets[sheetIndex].truncated)
+      || (p.content_type === "zip" && p.entries.length > ZIP_ROWS);
+    $("pv-banner").hidden = !cut;
+    if (cut) $("pv-banner").textContent = trText("O arquivo é muito grande: só o começo aparece aqui. Abra no aplicativo para ver tudo.");
+
+    $("pv-zoom-group").hidden = !view;
+    $("pv-rotate").hidden = p.content_type !== "image";
+    $("pv-find-open").hidden = !canSearch() || !$("pv-stage").querySelector("p, table, pre, article, section") || !!$("pv-stage").querySelector(".pv-empty");
+
+    const mode = $("pv-toggle-mode");
+    const names = {
+      markdown: ["Ver código-fonte", "Ver formatado"],
+      csv: ["Ver texto bruto", "Ver tabela"],
+      text: ["JSON bruto", "Formatar JSON"],
+    }[p.content_type];
+    mode.hidden = !names || (p.content_type === "text" && p.language !== "json");
+    if (!mode.hidden) label(mode, trText(names[raw ? 1 : 0]));
+
+    const isCode = document.querySelector(".pv-code-wrap") !== null;
+    $("pv-wrap").hidden = !isCode;
+    $("pv-wrap").setAttribute("aria-pressed", String(!!wrapLines));
+    $("pv-copy").hidden = !["text", "markdown", "csv"].includes(p.content_type) || !!$("pv-stage").querySelector(".pv-empty");
+    $("pv-extract").hidden = p.content_type !== "zip";
+    $("pv-save").hidden = false;
+    $("pv-save").classList.toggle("is-primary", p.is_temp && p.content_type !== "zip");
+    $("pv-open").hidden = !p.can_open;
+    $("pv-reveal").hidden = !p.can_reveal;
+  }
+
+  const ZIP_ROWS = 5000;
+
+  function card(title, text, buttons) {
+    const node = el("div", "pv-card pv-empty");
+    node.append(el("h2", "", title), el("p", "", text));
+    const row = el("div", "pv-card-actions");
+    for (const [id, name] of buttons || []) {
+      if ($(id).hidden) continue;
+      const b = el("button", "pv-btn", trText(name));
+      b.type = "button";
+      b.addEventListener("click", () => $(id).click());
+      row.appendChild(b);
+    }
+    if (row.childNodes.length) node.appendChild(row);
+    return node;
+  }
+
+  const actions = () => [["pv-open", "Abrir no aplicativo"], ["pv-save", "Salvar como…"]];
+
+  function unplayable(node) {
+    node.replaceWith(card(payload.name, trText("Este arquivo não pode ser reproduzido aqui."), actions()));
+  }
+
+  const draw = {
+    image(p, stage) {
+      const box = el("div", "pv-image");
+      const img = el("img");
       img.alt = p.name;
+      img.draggable = false;
       img.addEventListener("load", () => {
-        img.dataset.natWidth = String(img.naturalWidth || 0);
-        applyZoomToStage();
+        view = { kind: "image", node: box, width: img.naturalWidth || 300, height: img.naturalHeight || 300, max: p.ext === "svg" ? 8 : 1 };
+        applyZoom();
+        syncToolbar();
       });
-      img.src = "data:" + p.mime + ";base64," + p.data_b64;
-      wrap.appendChild(img);
-      stage.appendChild(wrap);
-      return;
-    }
-
-    if (p.content_type === "pdf") {
+      img.addEventListener("error", () => stage.replaceChildren(card(p.name, trText("Não foi possível mostrar esta imagem."), actions())));
+      img.src = blobUrl(p.data_b64, p.mime);
+      box.appendChild(img);
+      stage.appendChild(box);
+    },
+    pdf(p, stage) {
       stage.classList.add("is-flush");
-      const frame = document.createElement("iframe");
-      frame.className = "pv-pdf";
+      const frame = el("iframe", "pv-pdf");
       frame.title = p.name;
-      frame.src = b64ToBlobUrl(p.data_b64, "application/pdf");
+      frame.src = blobUrl(p.data_b64, "application/pdf");
       stage.appendChild(frame);
-      return;
-    }
-
-    if (p.content_type === "media") {
-      stage.classList.add("is-media");
+    },
+    media(p, stage) {
+      const media = el(p.media_type);
+      media.controls = true;
+      media.addEventListener("error", () => unplayable(p.media_type === "video" ? media : media.parentNode));
+      media.src = blobUrl(p.data_b64, p.mime);
       if (p.media_type === "video") {
-        const v = document.createElement("video");
-        v.className = "pv-video";
-        v.controls = true;
-        v.src = b64ToBlobUrl(p.data_b64, p.mime);
-        stage.appendChild(v);
+        media.className = "pv-video";
+        stage.appendChild(media);
       } else {
-        const card = document.createElement("div");
-        card.className = "pv-audio-card";
-        const label = document.createElement("strong");
-        label.textContent = p.name;
-        const a = document.createElement("audio");
-        a.controls = true;
-        a.src = b64ToBlobUrl(p.data_b64, p.mime);
-        card.append(label, a);
-        stage.appendChild(card);
+        const box = el("div", "pv-audio-card");
+        box.append(el("strong", "", p.name), media);
+        stage.appendChild(box);
       }
-      return;
-    }
-
-    if (p.content_type === "docx") {
-      const paper = document.createElement("article");
-      const basePt = Number(p.default_size_pt) > 0
-        ? Math.max(10, Math.min(16, Number(p.default_size_pt)))
-        : 11.5;
-      const defaultTabPt = Number(p.default_tab_stop_pt) > 0 ? Number(p.default_tab_stop_pt) : 36;
-      paper.className = "pv-paper pv-docx" + (p.default_font ? " pv-font-" + p.default_font : "");
-      paper.dataset.basePt = String(basePt);
-      paper.dataset.tabPt = String(defaultTabPt);
-
-      if (p.header && p.header.length) {
-        const hdr = document.createElement("header");
-        hdr.className = "pv-docx-header";
-        renderDocBlocks(hdr, p.header, basePt, defaultTabPt);
-        paper.appendChild(hdr);
-      }
-
-      const body = document.createElement("div");
-      body.className = "pv-docx-body";
-      renderDocBlocks(body, p.blocks || [], basePt, defaultTabPt);
-      if (body.childNodes.length) paper.appendChild(body);
-
-      if (p.footer && p.footer.length) {
-        const ftr = document.createElement("footer");
-        ftr.className = "pv-docx-footer";
-        renderDocBlocks(ftr, p.footer, basePt, defaultTabPt);
-        paper.appendChild(ftr);
-      }
-
-      if (!paper.childNodes.length) {
-        const empty = document.createElement("p");
-        empty.className = "pv-card-sub";
-        empty.textContent = trText("Visualização não disponível para este tipo de arquivo.");
-        paper.appendChild(empty);
-      }
-      stage.appendChild(paper);
-      applyZoomToStage();
-      return;
-    }
-
-    if (p.content_type === "markdown") {
-      if (rawMode) {
-        const wrap = document.createElement("div");
-        wrap.className = "pv-code-wrap";
-        const pre = document.createElement("pre");
-        pre.className = "pv-code";
-        pre.textContent = p.text;
-        wrap.appendChild(pre);
-        stage.appendChild(wrap);
-      } else {
-        const paper = document.createElement("article");
-        paper.className = "pv-paper";
-        paper.appendChild(parseMarkdownToNodes(p.text, document, openLink));
-        stage.appendChild(paper);
-        applyZoomToStage();
-      }
-      return;
-    }
-
-    if (p.content_type === "xlsx") {
-      const host = document.createElement("div");
-      host.className = "pv-sheet-host";
-      const sheets = p.sheets || [];
-      if (activeSheet >= sheets.length) activeSheet = 0;
-      if (sheets.length > 1) {
-        const tabs = document.createElement("div");
-        tabs.className = "pv-sheet-tabs";
-        tabs.setAttribute("role", "tablist");
-        sheets.forEach((s, idx) => {
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.className = "pv-sheet-tab";
-          btn.setAttribute("role", "tab");
-          btn.setAttribute("aria-selected", String(idx === activeSheet));
-          btn.textContent = s.name || trText("Planilha {0}", [idx + 1]);
-          btn.addEventListener("click", () => {
-            activeSheet = idx;
-            renderPayload(currentPayload);
-          });
-          tabs.appendChild(btn);
-        });
-        host.appendChild(tabs);
-      }
-      const cur = sheets[activeSheet];
-      host.appendChild(renderSpreadsheet(cur ? cur.rows : []));
+    },
+    docx(p, stage) {
+      const host = el("div", "pv-measure");
       stage.appendChild(host);
-      return;
-    }
-
-    if (p.content_type === "csv") {
-      if (rawMode) {
-        const wrap = document.createElement("div");
-        wrap.className = "pv-code-wrap";
-        const pre = document.createElement("pre");
-        pre.className = "pv-code";
-        pre.textContent = p.raw;
-        wrap.appendChild(pre);
-        stage.appendChild(wrap);
-      } else {
-        const host = document.createElement("div");
-        host.className = "pv-sheet-host";
-        host.appendChild(renderSpreadsheet(p.rows));
-        stage.appendChild(host);
+      units = Pages.renderDocument(host, p);
+      const width = Math.max(...units.map((u) => u.offsetWidth));
+      host.classList.remove("pv-measure");
+      view = { node: host, width };
+    },
+    pptx(p, stage) {
+      const host = el("div", "pv-measure");
+      stage.appendChild(host);
+      units = Pages.renderDeck(host, p);
+      host.classList.remove("pv-measure");
+      view = { node: host, width: units[0].offsetWidth, height: units[0].offsetHeight + 8, max: 2 };
+    },
+    markdown(p, stage) {
+      if (raw) return code(p.text, "plain", stage);
+      const paper = el("article", "pv-paper");
+      paper.dir = "auto";
+      paper.appendChild(Text.parseMarkdownToNodes(p.text, document, openLink));
+      stage.appendChild(paper);
+      view = { node: paper };
+    },
+    xlsx(p, stage) {
+      const tabs = $("pv-tabs");
+      tabs.hidden = p.sheets.length < 2;
+      tabs.replaceChildren(...p.sheets.map((s, i) => {
+        const b = el("button", "pv-sheet-tab", s.name || trText("Planilha {0}", [i + 1]));
+        b.type = "button";
+        b.setAttribute("role", "tab");
+        b.setAttribute("aria-selected", String(i === sheetIndex));
+        b.setAttribute("aria-controls", "pv-stage");
+        b.tabIndex = i === sheetIndex ? 0 : -1;
+        b.addEventListener("click", () => pickSheet(i));
+        return b;
+      }));
+      showSheet(p.sheets[sheetIndex], stage);
+    },
+    csv(p, stage) {
+      if (raw) return code(p.raw, "plain", stage);
+      showSheet(Text.csvSheet(p.rows), stage);
+    },
+    text(p, stage) {
+      let text = p.text;
+      if (p.language === "json" && !raw) {
+        try { text = JSON.stringify(JSON.parse(text), null, 2); } catch (_) { /* shown as it is */ }
       }
-      return;
-    }
-
-    if (p.content_type === "pptx") {
-      const list = document.createElement("div");
-      list.className = "pv-slides";
-      for (const s of p.slides || []) {
-        const card = document.createElement("section");
-        card.className = "pv-slide";
-        const num = document.createElement("div");
-        num.className = "pv-slide-num";
-        num.textContent = trText("Slide {0}", [s.number]);
-        card.appendChild(num);
-        for (const imgUrl of s.images || []) {
-          const img = document.createElement("img");
-          img.className = "pv-doc-img";
-          img.src = imgUrl;
-          img.alt = "";
-          card.appendChild(img);
-        }
-        if (s.paragraphs && s.paragraphs.length) {
-          for (const txt of s.paragraphs) {
-            const para = document.createElement("p");
-            para.textContent = txt;
-            card.appendChild(para);
-          }
-        } else if (!s.images || !s.images.length) {
-          const empty = document.createElement("p");
-          empty.className = "pv-card-sub";
-          empty.textContent = trText("Este slide não contém texto.");
-          card.appendChild(empty);
-        }
-        list.appendChild(card);
+      code(text, p.language, stage);
+    },
+    zip(p, stage) {
+      const files = p.entries.filter((e) => !e.is_dir).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+      if (!files.length) return stage.appendChild(card(p.name, trText("Este arquivo está vazio.")));
+      const box = el("div", "pv-card pv-zip");
+      const table = el("table", "pv-table");
+      const head = el("tr");
+      head.append(el("th", "", trText("Nome")), el("th", "is-end", trText("Tamanho")));
+      const body = el("tbody");
+      for (const f of files.slice(0, ZIP_ROWS)) {
+        const row = el("tr");
+        const cut = f.name.lastIndexOf("/") + 1;
+        const name = el("td");
+        name.append(el("span", "pv-dim", f.name.slice(0, cut)), f.name.slice(cut));
+        row.append(name, el("td", "is-end", formatBytes(f.uncompressed_size)));
+        body.appendChild(row);
       }
-      stage.appendChild(list);
-      return;
+      const top = el("thead");
+      top.appendChild(head);
+      table.append(top, body);
+      box.append(el("h2", "", trText("Conteúdo do arquivo ZIP")), table);
+      stage.appendChild(box);
+    },
+  };
+
+  function code(text, language, stage) {
+    if (!text.trim()) return stage.appendChild(card(payload.name, trText("Este arquivo está vazio.")));
+    if (wrapLines === null) wrapLines = language === "plain";
+    const node = Text.renderCode(text, language);
+    node.classList.toggle("is-wrapped", wrapLines);
+    stage.appendChild(node);
+    view = { node };
+  }
+
+  function showSheet(data, stage) {
+    if (!data || !data.rows.length) return stage.appendChild(card(data && data.name ? data.name : payload.name, trText("Esta planilha está vazia.")));
+    stage.classList.add("is-sheet");
+    $("pv-cell").hidden = false;
+    $("pv-cell-at").textContent = "";
+    $("pv-cell-text").textContent = trText("Clique em uma célula para ver o conteúdo completo");
+    $("pv-cell").classList.add("is-hint");
+    sheet = Text.renderSheet(data, (at, text) => {
+      $("pv-cell").classList.remove("is-hint");
+      $("pv-cell-at").textContent = at;
+      $("pv-cell-text").textContent = text;
+    });
+    stage.appendChild(sheet.node);
+    view = { node: sheet.node };
+  }
+
+  function pickSheet(index) {
+    sheetIndex = index;
+    render();
+    const tab = $("pv-tabs").children[index];
+    if (tab) tab.focus();
+  }
+
+  function render() {
+    clearUrls();
+    clearMarks();
+    if (root.CSS && root.CSS.highlights) for (const k of ["comment", "string", "number", "word"]) root.CSS.highlights.delete("code-" + k);
+    const stage = $("pv-stage");
+    stage.className = "pv-stage";
+    stage.replaceChildren();
+    stage.scrollTo(0, 0);
+    $("pv-tabs").hidden = true;
+    $("pv-cell").hidden = true;
+    sheet = null;
+    view = null;
+    units = [];
+    syncToolbar();
+    if (draw[payload.content_type]) draw[payload.content_type](payload, stage);
+    else stage.appendChild(card(payload.name, payload.reason || trText("Visualização não disponível para este tipo de arquivo."), actions()));
+    syncToolbar();
+    applyZoom();
+    updatePosition();
+    if (!$("pv-find").hidden) {
+      if (canSearch()) runSearch();
+      else closeFind();
     }
-
-    if (p.content_type === "text") {
-      const wrap = document.createElement("div");
-      wrap.className = "pv-code-wrap";
-      const pre = document.createElement("pre");
-      pre.className = "pv-code";
-      let content = p.text || "";
-      if (p.language === "json" && !rawMode) {
-        try { content = JSON.stringify(JSON.parse(content), null, 2); } catch (_) {}
-      }
-      pre.textContent = content;
-      wrap.appendChild(pre);
-      stage.appendChild(wrap);
-      return;
-    }
-
-    if (p.content_type === "zip") {
-      const card = document.createElement("div");
-      card.className = "pv-card";
-      const h2 = document.createElement("h2");
-      h2.textContent = trText("Conteúdo do arquivo ZIP");
-      const sub = document.createElement("p");
-      sub.className = "pv-card-sub";
-      const countText = p.total_files === 1 ? trText("{0} arquivo", [1]) : trText("{0} arquivos", [p.total_files]);
-      sub.textContent = countText + " · " + formatBytes(p.total_uncompressed);
-
-      const tw = document.createElement("div");
-      tw.className = "pv-table-wrap";
-      const table = document.createElement("table");
-      table.className = "pv-table pv-sheet-table";
-      const thead = document.createElement("thead");
-      const htr = document.createElement("tr");
-      for (const col of ["Nome", "Tamanho", "Comprimido"]) {
-        const th = document.createElement("th");
-        th.textContent = trText(col);
-        htr.appendChild(th);
-      }
-      thead.appendChild(htr);
-      const tbody = document.createElement("tbody");
-      for (const e of (p.entries || []).filter((x) => !x.is_dir)) {
-        const tr = document.createElement("tr");
-        const n = document.createElement("td");
-        n.textContent = e.name;
-        const u = document.createElement("td");
-        u.textContent = formatBytes(e.uncompressed_size);
-        const c = document.createElement("td");
-        c.textContent = formatBytes(e.compressed_size);
-        tr.append(n, u, c);
-        tbody.appendChild(tr);
-      }
-      table.append(thead, tbody);
-      tw.appendChild(table);
-      card.append(h2, sub, tw);
-      stage.appendChild(card);
-      return;
-    }
-
-    const empty = document.createElement("div");
-    empty.className = "pv-card pv-empty";
-    const h2 = document.createElement("h2");
-    h2.textContent = p.name;
-    const msg = document.createElement("p");
-    msg.textContent = p.reason || trText("Visualização não disponível para este tipo de arquivo.");
-    empty.append(h2, msg);
-    stage.appendChild(empty);
   }
 
   async function loadPreview() {
-    document.getElementById("pv-name").textContent = trText("Carregando…");
+    const turn = ++loads;
+    // Nothing of the file before may stay, its buttons would act on the new one.
+    payload = null;
+    clearUrls();
+    clearMarks();
+    units = [];
+    view = null;
+    sheet = null;
+    for (const b of document.querySelectorAll(".pv-actions button, #pv-zoom-group, #pv-position, #pv-tabs, #pv-cell, #pv-banner, #pv-temp, #pv-badge")) b.hidden = true;
+    $("pv-name").textContent = trText("Carregando…");
+    $("pv-meta").textContent = "";
+    const stage = $("pv-stage");
+    stage.className = "pv-stage";
+    stage.replaceChildren(el("div", "pv-loading"));
+    stage.setAttribute("aria-busy", "true");
     try {
       const p = await invoke("get_preview_data");
-      currentPayload = p;
-      rawMode = false;
-      activeSheet = 0;
+      if (turn !== loads) return;
+      payload = p;
+      raw = false;
+      wrapLines = null;
+      sheetIndex = 0;
+      fitted = true;
+      turns = 0;
       zoom = 1;
-      fitImage = true;
       document.title = "Zeph — " + p.name;
-      renderPayload(p);
+      render();
     } catch (e) {
-      const card = document.createElement("div");
-      card.className = "pv-card pv-empty";
-      card.textContent = trText("Não foi possível carregar o arquivo: {0}", [String(e)]);
-      document.getElementById("pv-stage").replaceChildren(card);
+      if (turn !== loads) return;
+      $("pv-name").textContent = trText("Não foi possível abrir");
+      stage.replaceChildren(card(trText("Não foi possível abrir"), String(e && e.message ? e.message : e)));
     }
-  }
-
-  function stepZoom(delta) {
-    if (!currentPayload) return;
-    fitImage = false;
-    zoom = Math.max(0.25, Math.min(4, Math.round((zoom + delta) * 100) / 100));
-    applyZoomToStage();
+    stage.removeAttribute("aria-busy");
+    if (document.activeElement === document.body) stage.focus({ preventScroll: true });
   }
 
   root.__whatrustPreviewLoad = loadPreview;
 
+  // -------------------------------------------------------------- events
+
+  function pan(stage) {
+    let from = null;
+    stage.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 || !stage.classList.contains("can-pan")) return;
+      from = { x: e.clientX, y: e.clientY, left: stage.scrollLeft, top: stage.scrollTop };
+      stage.setPointerCapture(e.pointerId);
+      stage.classList.add("is-panning");
+    });
+    stage.addEventListener("pointermove", (e) => {
+      if (!from) return;
+      stage.scrollLeft = from.left - (e.clientX - from.x);
+      stage.scrollTop = from.top - (e.clientY - from.y);
+    });
+    const stop = () => {
+      from = null;
+      stage.classList.remove("is-panning");
+    };
+    stage.addEventListener("pointerup", stop);
+    stage.addEventListener("pointercancel", stop);
+  }
+
+  function onKey(e) {
+    const inField = e.target instanceof HTMLInputElement;
+    const ctrl = e.ctrlKey || e.metaKey;
+    const key = e.key.toLowerCase();
+    if (e.key === "Tab") document.body.classList.add("by-keyboard");
+    if (e.key === "Escape") {
+      e.preventDefault();
+      if (!$("pv-find").hidden) closeFind();
+      else invoke("close_preview").catch(fail);
+      return;
+    }
+    if (!payload) return;
+    const done = () => e.preventDefault();
+    if (ctrl && key === "f") {
+      if (canSearch()) {
+        done();
+        openFind();
+      }
+    } else if (e.key === "F3" || (ctrl && key === "g")) {
+      done();
+      if ($("pv-find").hidden) openFind();
+      else stepMatch(e.shiftKey ? -1 : 1);
+    } else if (ctrl && key === "s") {
+      done();
+      $("pv-save").click();
+    } else if (ctrl && (key === "+" || key === "=" || key === "-") && view) {
+      done();
+      stepZoom(key === "-" ? -1 : 1);
+    } else if (ctrl && key === "0" && view) {
+      done();
+      refit();
+    } else if (ctrl && key === "1" && view) {
+      done();
+      zoomTo(1);
+    } else if (inField || ctrl || e.altKey) {
+      // Typing, or a shortcut of the system.
+    } else if (key === "r" && payload.content_type === "image") {
+      done();
+      rotate();
+    } else if (sheet && /^arrow/.test(key) && document.activeElement === $("pv-stage")) {
+      done();
+      sheet.move((key === "arrowright") - (key === "arrowleft"), (key === "arrowdown") - (key === "arrowup"));
+    } else if (payload.content_type === "pptx" && (key === "pagedown" || key === "pageup")) {
+      done();
+      goToUnit(currentUnit() + (key === "pagedown" ? 1 : -1));
+    }
+  }
+
+  function rotate() {
+    turns = (turns + 1) % 4;
+    applyZoom();
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
-    document.getElementById("pv-toggle-mode").addEventListener("click", () => {
-      if (!currentPayload) return;
-      rawMode = !rawMode;
-      renderPayload(currentPayload);
+    const stage = $("pv-stage");
+    const on = (id, fn) => $(id).addEventListener("click", fn);
+    on("pv-toggle-mode", () => {
+      raw = !raw;
+      wrapLines = null;
+      render();
     });
-    document.getElementById("pv-copy").addEventListener("click", async () => {
-      if (!currentPayload) return;
-      const text = currentPayload.raw !== undefined ? currentPayload.raw : currentPayload.text || "";
+    on("pv-wrap", () => {
+      wrapLines = !wrapLines;
+      stage.querySelector(".pv-code-wrap").classList.toggle("is-wrapped", wrapLines);
+      $("pv-wrap").setAttribute("aria-pressed", String(wrapLines));
+    });
+    on("pv-copy", async () => {
+      const button = $("pv-copy");
       try {
-        await navigator.clipboard.writeText(text);
-        const btn = document.getElementById("pv-copy");
-        btn.textContent = trText("Copiado ✓");
-        setTimeout(() => { btn.textContent = trText("Copiar texto"); }, 2000);
-      } catch (e) { showStatus(String(e), "error"); }
+        await navigator.clipboard.writeText(payload.raw !== undefined ? payload.raw : payload.text || "");
+        label(button, trText("Copiado ✓"));
+        setTimeout(() => label(button, trText("Copiar texto")), 2000);
+      } catch (e) { fail(e); }
     });
-    document.getElementById("pv-zoom-out").addEventListener("click", () => stepZoom(-0.2));
-    document.getElementById("pv-zoom-in").addEventListener("click", () => stepZoom(0.2));
-    document.getElementById("pv-zoom-reset").addEventListener("click", () => {
-      fitImage = false;
-      zoom = 1;
-      applyZoomToStage();
+    on("pv-zoom-out", () => stepZoom(-1));
+    on("pv-zoom-in", () => stepZoom(1));
+    on("pv-zoom-reset", () => zoomTo(1));
+    on("pv-zoom-fit", refit);
+    on("pv-rotate", rotate);
+    on("pv-find-open", () => ($("pv-find").hidden ? openFind() : closeFind()));
+    on("pv-find-close", closeFind);
+    on("pv-find-prev", () => stepMatch(-1));
+    on("pv-find-next", () => stepMatch(1));
+    $("pv-find-input").addEventListener("input", runSearch);
+    $("pv-find-input").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        stepMatch(e.shiftKey ? -1 : 1);
+      }
     });
-    document.getElementById("pv-zoom-fit").addEventListener("click", () => {
-      fitImage = true;
-      zoom = 1;
-      applyZoomToStage();
-    });
-    document.getElementById("pv-save").addEventListener("click", async () => {
+    on("pv-save", async () => {
+      const shown = payload;
       try {
         const res = await invoke("save_preview_as");
         if (!res) return;
-        if (currentPayload) {
-          currentPayload.is_temp = false;
-          currentPayload.can_reveal = true;
-          currentPayload.name = res.name;
-          syncToolbar(currentPayload);
-        }
         showStatus(trText("Salvo como {0}.", [res.name]));
-      } catch (e) { showStatus(String(e), "error"); }
+        if (payload !== shown) return;
+        Object.assign(payload, { is_temp: false, can_reveal: true, name: res.name });
+        syncToolbar();
+      } catch (e) { fail(e); }
     });
-    document.getElementById("pv-extract").addEventListener("click", async () => {
+    on("pv-extract", async () => {
+      const shown = payload;
       try {
         const res = await invoke("extract_preview_zip");
         if (!res) return;
-        if (currentPayload) {
-          currentPayload.can_reveal = true;
-          syncToolbar(currentPayload);
-        }
-        const msg = res.count === 1
-          ? trText("{0} arquivo extraído em {1}.", [res.count, res.folder_name])
-          : trText("{0} arquivos extraídos em {1}.", [res.count, res.folder_name]);
-        showStatus(msg);
-      } catch (e) { showStatus(String(e), "error"); }
+        showStatus(trText(res.count === 1 ? "{0} arquivo extraído em {1}." : "{0} arquivos extraídos em {1}.", [res.count, res.folder_name]));
+        if (payload !== shown) return;
+        payload.can_reveal = true;
+        syncToolbar();
+      } catch (e) { fail(e); }
     });
-    document.getElementById("pv-open").addEventListener("click", () => {
-      invoke("open_preview_external").catch((e) => showStatus(String(e), "error"));
+    on("pv-open", () => invoke("open_preview_external").catch(fail));
+    on("pv-reveal", () => invoke("reveal_preview_file").catch(fail));
+    $("pv-tabs").addEventListener("keydown", (e) => {
+      const by = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+      if (!by || !payload.sheets) return;
+      e.preventDefault();
+      const step = document.documentElement.dir === "rtl" ? -by : by;
+      pickSheet((sheetIndex + step + payload.sheets.length) % payload.sheets.length);
     });
-    document.getElementById("pv-reveal").addEventListener("click", () => {
-      invoke("reveal_preview_file").catch((e) => showStatus(String(e), "error"));
+
+    stage.addEventListener("click", (e) => {
+      const a = e.target.closest(".pv-docx a, .pv-deck a");
+      if (!a) return;
+      e.preventDefault();
+      openLink(a.getAttribute("href"));
     });
-    window.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        invoke("close_preview").catch(() => {});
-        return;
-      }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
-        e.preventDefault();
-        const btn = document.getElementById("pv-save");
-        if (btn && !btn.hidden) btn.click();
-      } else if ((e.ctrlKey || e.metaKey) && (e.key === "+" || e.key === "=")) {
-        e.preventDefault();
-        stepZoom(0.2);
-      } else if ((e.ctrlKey || e.metaKey) && e.key === "-") {
-        e.preventDefault();
-        stepZoom(-0.2);
-      } else if ((e.ctrlKey || e.metaKey) && e.key === "0") {
-        e.preventDefault();
-        fitImage = currentPayload && currentPayload.content_type === "image";
-        zoom = 1;
-        applyZoomToStage();
-      }
+    stage.addEventListener("scroll", updatePosition, { passive: true });
+    window.addEventListener("wheel", (e) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      if (view && stage.contains(e.target)) stepZoom(e.deltaY < 0 ? 1 : -1, e.clientX, e.clientY);
+    }, { passive: false });
+    stage.addEventListener("dblclick", (e) => {
+      if (!view || view.kind !== "image") return;
+      if (fitted) zoomTo(Math.max(1, fitZoom() * 2), e.clientX, e.clientY);
+      else refit();
     });
-    window.addEventListener("pagehide", clearObjectUrls);
+    pan(stage);
+    new ResizeObserver(() => { if (view && fitted) applyZoom(); }).observe(stage);
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("pagehide", clearUrls);
     loadPreview();
   });
 })(typeof window !== "undefined" ? window : globalThis);

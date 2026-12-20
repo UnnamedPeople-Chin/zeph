@@ -42,6 +42,7 @@ fn main() {
             "open_preview_external",
             "reveal_preview_file",
             "open_preview_link",
+            "close_preview",
             // settings window
             "get_settings",
             "set_settings",

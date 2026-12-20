@@ -12,35 +12,88 @@
   </head>
   <body>
     <header class="pv-header">
-      <div class="pv-title-wrap">
-        <span id="pv-badge" class="pv-badge" hidden></span>
-        <div class="pv-title-text">
-          <h1 id="pv-name">Carregando visualização…</h1>
-          <span id="pv-meta" class="pv-meta"></span>
-        </div>
+      <span id="pv-badge" class="pv-badge" hidden></span>
+      <div class="pv-title-text">
+        <h1 id="pv-name">Carregando visualização…</h1>
+        <span id="pv-meta" class="pv-meta"></span>
       </div>
       <div class="pv-actions">
-        <div id="pv-zoom-group" class="pv-group" hidden>
-          <button type="button" id="pv-zoom-out" class="pv-icon-btn" aria-label="Diminuir zoom" title="Diminuir zoom">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
-          </button>
-          <button type="button" id="pv-zoom-reset" class="pv-btn-ghost pv-zoom-val" title="Restaurar zoom"></button>
-          <button type="button" id="pv-zoom-in" class="pv-icon-btn" aria-label="Aumentar zoom" title="Aumentar zoom">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14 M5 12h14"/></svg>
-          </button>
-          <button type="button" id="pv-zoom-fit" class="pv-btn-ghost" title="Ajustar à janela">Ajustar</button>
-        </div>
-        <button type="button" id="pv-toggle-mode" class="pv-btn-ghost" hidden>Ver código-fonte</button>
-        <button type="button" id="pv-copy" class="pv-btn-ghost" hidden>Copiar texto</button>
-        <button type="button" id="pv-extract" class="pv-btn-primary" hidden>Extrair para pasta…</button>
-        <button type="button" id="pv-save" class="pv-btn-ghost" hidden>Salvar como…</button>
-        <button type="button" id="pv-open" class="pv-btn-ghost" hidden>Abrir no aplicativo</button>
-        <button type="button" id="pv-reveal" class="pv-btn-ghost" hidden>Mostrar na pasta</button>
+        <button type="button" id="pv-find-open" class="pv-btn is-icon" aria-label="Pesquisar no arquivo" title="Pesquisar no arquivo" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+        </button>
+        <button type="button" id="pv-rotate" class="pv-btn is-icon" aria-label="Girar" title="Girar" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.6-5.7M19.5 3.5V8H15"/></svg>
+        </button>
+        <button type="button" id="pv-wrap" class="pv-btn is-icon" aria-label="Quebrar linhas longas" title="Quebrar linhas longas" aria-pressed="false" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h12.5a3.25 3.25 0 0 1 0 6.5H12M4 18h3.5M14.5 16 12 18.5l2.5 2.5"/></svg>
+        </button>
+        <button type="button" id="pv-toggle-mode" class="pv-btn" aria-label="Ver código-fonte" title="Ver código-fonte" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8.5 7-5 5 5 5M15.5 7l5 5-5 5"/></svg>
+          <span>Ver código-fonte</span>
+        </button>
+        <button type="button" id="pv-copy" class="pv-btn" aria-label="Copiar texto" title="Copiar texto" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2.5"/><path d="M15.5 5.5A2 2 0 0 0 13.5 4H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 1.5 2"/></svg>
+          <span>Copiar texto</span>
+        </button>
+        <button type="button" id="pv-reveal" class="pv-btn" aria-label="Mostrar na pasta" title="Mostrar na pasta" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 18V6.5a2 2 0 0 1 2-2H9l2.5 3h7a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2Z"/></svg>
+          <span>Mostrar na pasta</span>
+        </button>
+        <button type="button" id="pv-open" class="pv-btn" aria-label="Abrir no aplicativo" title="Abrir no aplicativo" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 4H20v6.5M20 4l-9 9M17 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h4"/></svg>
+          <span>Abrir no aplicativo</span>
+        </button>
+        <button type="button" id="pv-save" class="pv-btn" aria-label="Salvar como…" title="Salvar como…" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 11l4.5 4.5L16.5 11M4.5 19.5h15"/></svg>
+          <span>Salvar como…</span>
+        </button>
+        <button type="button" id="pv-extract" class="pv-btn is-primary" aria-label="Extrair para pasta…" title="Extrair para pasta…" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M4.5 13v4.5a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V13"/></svg>
+          <span>Extrair para pasta…</span>
+        </button>
       </div>
     </header>
     <div id="pv-banner" class="pv-banner" hidden></div>
-    <main id="pv-stage" class="pv-stage" tabindex="-1"></main>
-    <div id="pv-status" class="pv-status" role="status" aria-live="polite" hidden></div>
+    <div id="pv-cell" class="pv-cell" hidden>
+      <strong id="pv-cell-at"></strong>
+      <span id="pv-cell-text"></span>
+    </div>
+    <div class="pv-body">
+      <main id="pv-stage" class="pv-stage" tabindex="0"></main>
+      <div id="pv-find" class="pv-find" role="search" hidden>
+        <input type="text" id="pv-find-input" aria-label="Pesquisar no arquivo" placeholder="Pesquisar no arquivo" autocomplete="off" spellcheck="false" />
+        <span id="pv-find-count" class="pv-find-count" role="status" aria-live="polite"></span>
+        <button type="button" id="pv-find-prev" class="pv-btn is-icon" aria-label="Anterior" title="Anterior">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 14.5 6-6 6 6"/></svg>
+        </button>
+        <button type="button" id="pv-find-next" class="pv-btn is-icon" aria-label="Próximo" title="Próximo">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9.5 6 6 6-6"/></svg>
+        </button>
+        <button type="button" id="pv-find-close" class="pv-btn is-icon" aria-label="Fechar" title="Fechar">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 6.5 11 11M17.5 6.5l-11 11"/></svg>
+        </button>
+      </div>
+      <div id="pv-status" class="pv-status" role="status" aria-live="polite" hidden></div>
+    </div>
+    <div id="pv-tabs" class="pv-tabs" role="tablist" aria-label="Planilhas" hidden></div>
+    <footer class="pv-footer">
+      <span id="pv-temp" class="pv-temp" title="Este arquivo é uma visualização temporária e será removido ao fechar esta janela." hidden>Temporário: some ao fechar a janela</span>
+      <span id="pv-position" class="pv-position" hidden></span>
+      <div id="pv-zoom-group" class="pv-zoom" hidden>
+        <button type="button" id="pv-zoom-fit" class="pv-btn is-icon" aria-label="Ajustar à janela" title="Ajustar à janela" aria-pressed="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15"/></svg>
+        </button>
+        <button type="button" id="pv-zoom-out" class="pv-btn is-icon" aria-label="Diminuir zoom" title="Diminuir zoom">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
+        </button>
+        <button type="button" id="pv-zoom-reset" class="pv-btn pv-zoom-val" title="Tamanho real">100%</button>
+        <button type="button" id="pv-zoom-in" class="pv-btn is-icon" aria-label="Aumentar zoom" title="Aumentar zoom">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+      </div>
+    </footer>
+    <script src="preview-pages.js"></script>
+    <script src="preview-text.js"></script>
     <script src="preview.js"></script>
   </body>
 </html>

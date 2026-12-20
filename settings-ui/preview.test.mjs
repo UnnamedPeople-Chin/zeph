@@ -5,6 +5,8 @@ import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 const Preview = require("./preview.js");
+const Text = require("./preview-text.js");
+const Pages = require("./preview-pages.js");
 
 class FakeNode {
   constructor(tag) {
@@ -79,7 +81,7 @@ check("parseMarkdownToNodes renders headings, lists, tables, code and neutralize
     "```",
   ].join("\n");
 
-  const frag = Preview.parseMarkdownToNodes(md, fakeDoc, (u) => clicked.push(u));
+  const frag = Text.parseMarkdownToNodes(md, fakeDoc, (u) => clicked.push(u));
   const tags = frag.children.map((c) => c.tagName);
   assert.deepEqual(tags, ["H1", "P", "P", "UL", "DIV", "PRE"]);
   assert.equal(frag.children[0].textContent, "Surat Cuti");
@@ -96,9 +98,77 @@ check("parseMarkdownToNodes renders headings, lists, tables, code and neutralize
   assert.ok(frag.children[2].textContent.includes("[jahat](javascript:alert(1))"));
 });
 
-check("parseCsvText handles quoted commas, escaped quotes and CRLF", () => {
-  const rows = Preview.parseCsvText('a,b\r\n"1,2","say ""hi"""\r\n', ",");
-  assert.deepEqual(rows, [["a", "b"], ["1,2", 'say "hi"']]);
+check("nested lists, tasks, numbering and emphasis in Markdown keep their shape", () => {
+  const md = "- a\n  - b\n    1. c\n- [x] done\n\n3. three\n4. four\n\n> quote\n\nOne **bold *and* both** snake_case_name \\*plain\\*";
+  const frag = Text.parseMarkdownToNodes(md, fakeDoc);
+  assert.deepEqual(frag.children.map((c) => c.tagName), ["UL", "OL", "BLOCKQUOTE", "P"]);
+  const [ul, ol, , p] = frag.children;
+  assert.equal(ul.children.length, 2);
+  const inner = ul.children[0].children.find((c) => c.tagName === "UL");
+  assert.equal(inner.children[0].children.find((c) => c.tagName === "OL").textContent, "c");
+  assert.equal(ul.children[1].children[0].checked, true);
+  assert.equal(ol.start, 3);
+  const strong = p.children.find((c) => c.tagName === "STRONG");
+  assert.equal(strong.children.find((c) => c.tagName === "EM").textContent, "and");
+  assert.ok(p.textContent.endsWith("snake_case_name *plain*"));
+});
+
+check("odd Markdown ends and loses no text", () => {
+  for (const md of ["- ", "-", ">", "> > > x", "```\nopen", "| a |", "a\n---", "1) x\n- y", "**", "[a](b", "#", "- a\n\n\n      deep"]) Text.parseMarkdownToNodes(md, fakeDoc);
+  const long = "> ".repeat(200) + "x";
+  assert.ok(Text.parseMarkdownToNodes(long, fakeDoc).textContent.endsWith("x"));
+  const started = Date.now();
+  Text.parseMarkdownToNodes("*a ".repeat(4000) + "\n\n" + "[".repeat(4000) + "\n\n" + "`".repeat(4000), fakeDoc);
+  assert.ok(Date.now() - started < 3000, "slow: " + (Date.now() - started) + " ms");
+});
+
+check("code colours find comments, strings, numbers and words, not parts of them", () => {
+  const kinds = (text, lang) => Text.codeTokens(text, lang).map(([k, a, b]) => k + ":" + text.slice(a, b));
+  assert.deepEqual(kinds('x = "# no" # yes\nif 42: pass', "python"), ['string:"# no"', "comment:# yes", "word:if", "number:42", "word:pass"]);
+  assert.deepEqual(kinds('{"a": "b", "c": true}', "json"), ['word:"a"', 'string:"b"', 'word:"c"', "word:true"]);
+  assert.deepEqual(kinds('let u = "http://x"; // hi', "javascript"), ["word:let", 'string:"http://x"', "comment:// hi"]);
+  assert.deepEqual(kinds("just 1 text", "plain"), []);
+});
+
+check("a CSV file gets column letters, and numbers on the right", () => {
+  const sheet = Text.csvSheet([["Nama", "Nilai"], ["Ana", "Rp 1.250,50"], ["Budi", "12 Mei"]]);
+  assert.deepEqual(sheet.cols.map((c) => c.name), ["A", "B"]);
+  assert.equal(sheet.rows[1].cells[1].align, "right");
+  assert.equal(sheet.rows[2].cells[1].align, undefined);
+  assert.equal(Text.csvSheet([Array(28).fill("x")]).cols[27].name, "AB");
+  const [wide] = Text.columnWidths({ cols: [{ width: 20 }], rows: [{ cells: [{ t: "1.234.567.890", align: "right" }] }] });
+  assert.ok(wide > 90, "a number is never cut off");
+});
+
+check("pages take the size of the section that ends after them", () => {
+  const p = (t) => ({ kind: "paragraph", t });
+  const a4 = { kind: "section", width_pt: 595 };
+  const wide = { kind: "section", width_pt: 842 };
+  const pages = Pages.splitPages([p(1), { kind: "page_break" }, p(2), a4, { kind: "page_break" }, p(3), wide, { kind: "page_break" }]);
+  assert.deepEqual(pages.map((x) => [x.blocks.length, x.setup.width_pt]), [[1, 595], [1, 595], [1, 842]]);
+  assert.equal(Pages.splitPages([])[0].setup.width_pt, 595.3);
+});
+
+check("a tab goes to its stop, the hanging indent, or the next default stop", () => {
+  const stops = [{ pos_pt: 100, align: "left" }, { pos_pt: 200, align: "right" }];
+  assert.equal(Pages.nextStop(20, stops, 0, 36).pos_pt, 100);
+  assert.equal(Pages.nextStop(20, stops, 36, 36).pos_pt, 36);
+  assert.equal(Pages.nextStop(150, stops, 36, 36).align, "right");
+  assert.equal(Pages.nextStop(210, stops, 36, 36).pos_pt, 216);
+  assert.equal(Pages.nextStop(36, [], 36, 36).pos_pt, 72);
+});
+
+check("zoom steps stay on round values and inside their limits", () => {
+  assert.equal(Preview.nextZoom(0.97, 1, 0.25, 4), 1);
+  assert.equal(Preview.nextZoom(0.97, -1, 0.25, 4), 0.9);
+  assert.equal(Preview.nextZoom(4, 1, 0.25, 4), 4);
+  assert.equal(Preview.nextZoom(0.25, -1, 0.25, 4), 0.25);
+});
+
+check("search ignores case and does not overlap", () => {
+  assert.deepEqual(Preview.findAll("Aku aku AKU", "aku", 10), [0, 4, 8]);
+  assert.deepEqual(Preview.findAll("aaaa", "aa", 10), [0, 2]);
+  assert.deepEqual(Preview.findAll("abc", "", 10), []);
 });
 
 check("Escape closes preview via Tauri command instead of WebView2 window.close()", () => {

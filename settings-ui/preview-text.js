@@ -1,0 +1,453 @@
+"use strict";
+// Markdown, code and spreadsheets of the preview window. Builds nodes only, so
+// nothing in a file can become HTML.
+(function (root) {
+  const tr = (s, args) => (typeof root.t === "function" ? root.t(s, args) : s);
+
+  function safeHref(raw) {
+    const trimmed = String(raw || "").trim();
+    return /^(https?:|mailto:)/i.test(trimmed) ? trimmed : null;
+  }
+
+  // ------------------------------------------------------------ Markdown
+
+  const INLINE = new RegExp(
+    [
+      "\\\\([\\\\`*_{}\\[\\]()#+\\-.!~|>])", // 1 escaped sign
+      "(`+)([\\s\\S]*?[^`])\\2(?!`)", // 2, 3 code
+      "!\\[([^\\]]*)\\]\\(([^)\\s]+)[^)]*\\)", // 4, 5 image
+      "\\[((?:[^\\[\\]]|\\[[^\\]]*\\])+)\\]\\(\\s*<?([^)\\s>]+)>?(?:\\s+[\"'(][^)]*)?\\)", // 6, 7 link
+      "\\*\\*(?=\\S)([\\s\\S]*?\\S)\\*\\*(?!\\*)", // 8 bold
+      "(?<![\\w_])__(?=\\S)([\\s\\S]*?\\S)__(?!\\w)", // 9 bold
+      "~~(?=\\S)([\\s\\S]*?\\S)~~", // 10 struck
+      "\\*(?=[^\\s*])([\\s\\S]*?[^\\s*])\\*(?!\\*)", // 11 italic
+      "(?<![\\w_])_(?=[^\\s_])([\\s\\S]*?[^\\s_])_(?!\\w)", // 12 italic
+      "<?(https?:\\/\\/[^\\s<>]+[^\\s<>.,:;!?\"')\\]])>?", // 13 address
+    ].join("|"),
+    "g",
+  );
+
+  function inline(parent, text, doc, onLink) {
+    let cursor = 0;
+    const add = (tag, inner, plain) => {
+      const node = doc.createElement(tag);
+      if (plain) node.textContent = inner;
+      else inline(node, inner, doc, onLink);
+      parent.appendChild(node);
+      return node;
+    };
+    const link = (label, raw, whole) => {
+      const href = safeHref(raw);
+      if (!href) {
+        parent.appendChild(doc.createTextNode(whole));
+        return;
+      }
+      const a = add("a", label, label === raw);
+      a.href = href;
+      a.title = href;
+      a.addEventListener("click", (e) => {
+        e.preventDefault();
+        if (typeof onLink === "function") onLink(href);
+      });
+    };
+    for (const m of text.matchAll(INLINE)) {
+      if (m.index < cursor) continue;
+      if (m.index > cursor) parent.appendChild(doc.createTextNode(text.slice(cursor, m.index)));
+      cursor = m.index + m[0].length;
+      const bold = m[8] ?? m[9];
+      const italic = m[11] ?? m[12];
+      if (m[1] !== undefined) parent.appendChild(doc.createTextNode(m[1]));
+      else if (m[3] !== undefined) add("code", m[3].replace(/^ (.+) $/, "$1"), true);
+      // Pictures are not in the file and fetching them would tell their server.
+      else if (m[5] !== undefined) link(m[4] || m[5], m[5], m[0]);
+      else if (m[7] !== undefined) link(m[6], m[7], m[0]);
+      else if (bold !== undefined) add("strong", bold);
+      else if (m[10] !== undefined) add("del", m[10]);
+      else if (italic !== undefined) add("em", italic);
+      else link(m[13], m[13], m[0]);
+    }
+    if (cursor < text.length) parent.appendChild(doc.createTextNode(text.slice(cursor)));
+  }
+
+  function tableRow(line) {
+    const inner = line.trim().replace(/^\|/, "").replace(/(?<!\\)\|$/, "");
+    return inner.split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, "|"));
+  }
+
+  const FENCE = /^\s{0,3}(`{3,}|~{3,})\s*([^`]*)$/;
+  const RULE = /^\s{0,3}([-*_])\s*(?:\1\s*){2,}$/;
+  const HEAD = /^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/;
+  const ITEM = /^(\s*)([-*+]|\d{1,9}[.)])\s+(.*)$/;
+  const DIVIDER = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
+
+  function parseMarkdownToNodes(md, doc, onLink, depth = 0) {
+    const frag = doc.createDocumentFragment();
+    const lines = (Array.isArray(md) ? md : String(md || "").replace(/\r\n?/g, "\n").split("\n")).slice();
+    const add = (tag, text) => {
+      const node = doc.createElement(tag);
+      if (text !== undefined) inline(node, text, doc, onLink);
+      frag.appendChild(node);
+      return node;
+    };
+    let i = 0;
+    // A block of settings in front of the text, as note apps write it.
+    if (!depth && lines[0] === "---") {
+      const end = lines.indexOf("---", 1);
+      if (end > 0 && end < 60) i = end + 1;
+    }
+    while (i < lines.length) {
+      const line = lines[i];
+      if (!line.trim()) {
+        i++;
+        continue;
+      }
+      let m = FENCE.exec(line);
+      if (m) {
+        const code = [];
+        const mark = m[1];
+        for (i++; i < lines.length && !(lines[i].trim().startsWith(mark) && /^[`~]+$/.test(lines[i].trim())); i++) code.push(lines[i]);
+        i++;
+        const pre = add("pre");
+        const node = doc.createElement("code");
+        node.textContent = code.join("\n");
+        pre.appendChild(node);
+        continue;
+      }
+      if (RULE.test(line)) {
+        add("hr");
+        i++;
+        continue;
+      }
+      m = HEAD.exec(line);
+      if (m) {
+        add("h" + m[1].length, m[2]);
+        i++;
+        continue;
+      }
+      if (/^\s{0,3}>/.test(line)) {
+        const quote = [];
+        for (; i < lines.length && lines[i].trim(); i++) quote.push(lines[i].replace(/^\s{0,3}>\s?/, ""));
+        const node = add("blockquote");
+        if (depth < 12) node.appendChild(parseMarkdownToNodes(quote, doc, onLink, depth + 1));
+        else inline(node, quote.join("\n"), doc, onLink);
+        continue;
+      }
+      m = ITEM.exec(line);
+      if (m && depth < 12) {
+        i = list(frag, lines, i, doc, onLink, depth);
+        continue;
+      }
+      if (line.includes("|") && i + 1 < lines.length && lines[i + 1].includes("-") && DIVIDER.test(lines[i + 1])) {
+        const head = tableRow(line);
+        const align = tableRow(lines[i + 1]).map((c) => (/^:-+:$/.test(c) ? "center" : /-:$/.test(c) ? "end" : ""));
+        const wrap = add("div");
+        wrap.className = "pv-table-wrap";
+        const table = doc.createElement("table");
+        table.className = "pv-table";
+        const row = (cells, tag) => {
+          const tr = doc.createElement("tr");
+          head.forEach((_, c) => {
+            const cell = doc.createElement(tag);
+            if (align[c]) cell.className = "is-" + align[c];
+            inline(cell, cells[c] || "", doc, onLink);
+            tr.appendChild(cell);
+          });
+          return tr;
+        };
+        const thead = doc.createElement("thead");
+        thead.appendChild(row(head, "th"));
+        const tbody = doc.createElement("tbody");
+        for (i += 2; i < lines.length && lines[i].includes("|") && lines[i].trim(); i++) tbody.appendChild(row(tableRow(lines[i]), "td"));
+        table.appendChild(thead);
+        table.appendChild(tbody);
+        wrap.appendChild(table);
+        continue;
+      }
+      const text = [line.trim()];
+      let tag = "p";
+      for (i++; i < lines.length && lines[i].trim(); i++) {
+        const under = /^\s{0,3}(=+|-+)\s*$/.exec(lines[i]);
+        if (under) {
+          tag = under[1][0] === "=" ? "h1" : "h2";
+          i++;
+          break;
+        }
+        if (FENCE.test(lines[i]) || HEAD.test(lines[i]) || ITEM.test(lines[i]) || /^\s{0,3}>/.test(lines[i])) break;
+        // Two spaces or a backslash at the end ask for a new line.
+        const hard = / {2,}$|\\$/.test(lines[i - 1]);
+        text.push((hard ? "\n" : " ") + lines[i].trim());
+      }
+      add(tag, text.join("").replace(/\\\n/g, "\n"));
+    }
+    return frag;
+  }
+
+  function list(parent, lines, i, doc, onLink, depth) {
+    const first = ITEM.exec(lines[i]);
+    const indent = first[1].length;
+    const ordered = /\d/.test(first[2]);
+    const node = doc.createElement(ordered ? "ol" : "ul");
+    if (ordered && parseInt(first[2], 10) !== 1) node.start = parseInt(first[2], 10);
+    while (i < lines.length) {
+      const m = ITEM.exec(lines[i]);
+      if (!m || m[1].length < indent || /\d/.test(m[2]) !== ordered) break;
+      // Everything further in than the item's own text belongs to it.
+      const inner = [m[3]];
+      const own = m[1].length + m[2].length + 1;
+      for (i++; i < lines.length; i++) {
+        const l = lines[i];
+        const item = ITEM.exec(l);
+        const deep = /^\s*/.exec(l)[0].length;
+        if (!l.trim()) {
+          const next = lines.slice(i + 1).find((x) => x.trim());
+          if (next === undefined || /^\s*/.exec(next)[0].length <= m[1].length) break;
+          inner.push("");
+        } else if (item && item[1].length <= m[1].length) break;
+        else if (!item && !deep && (HEAD.test(l) || FENCE.test(l) || RULE.test(l) || inner[inner.length - 1] === "")) break;
+        else inner.push(l.slice(Math.min(deep, own)));
+      }
+      while (i < lines.length && !lines[i].trim()) i++;
+      const li = doc.createElement("li");
+      const task = /^\[([ xX])\]\s+/.exec(inner[0]);
+      if (task) {
+        inner[0] = inner[0].slice(task[0].length);
+        const box = doc.createElement("input");
+        box.type = "checkbox";
+        box.checked = task[1] !== " ";
+        box.disabled = true;
+        li.className = "is-task";
+        li.appendChild(box);
+      }
+      const content = parseMarkdownToNodes(inner, doc, onLink, depth + 1);
+      const kids = [...content.childNodes];
+      // A short item is its text, not a paragraph with its own space.
+      if (kids.length && kids[0].tagName === "P" && kids.filter((k) => k.tagName === "P").length === 1) {
+        for (const k of [...kids[0].childNodes]) li.appendChild(k);
+        kids.shift();
+      }
+      for (const k of kids) li.appendChild(k);
+      node.appendChild(li);
+    }
+    parent.appendChild(node);
+    return i;
+  }
+
+  // ---------------------------------------------------------------- code
+
+  const WORDS = {
+    clike: "abstract as async await base bool boolean break byte case catch char class const constexpr continue default delete do double echo else enum explicit extends extern final finally float for foreach fun function get goto if implements import in inline int interface internal is let long namespace new null nullptr object operator out override package private protected public readonly record ref return sealed set short signed sizeof static string struct super switch template this throw throws true false try typedef typename union unsigned use using val var virtual void volatile when where while yield",
+    python: "and as assert async await break case class continue def del elif else except False finally for from global if import in is lambda match None nonlocal not or pass raise return self True try while with yield",
+    rust: "as async await box break const continue crate dyn else enum extern false fn for if impl in let loop match mod move mut pub ref return self Self static struct super trait true type unsafe use where while",
+    go: "break case chan const continue default defer else fallthrough false for func go goto if import interface iota map nil package range return select struct switch true type var",
+    sql: "add all alter and as asc between by case check column constraint create cross database default delete desc distinct drop else end exists foreign from full group having if in index inner insert into is join key left like limit not null offset on or order outer primary references right select set table then union unique update values view when where with",
+    shell: "break case do done echo elif else esac exit export fi for function if in local param return set then until while",
+    json: "true false null",
+  };
+  const ALIAS = { javascript: "clike", typescript: "clike", css: "", xml: "", yaml: "json", ini: "json", plain: null };
+
+  /** Where comments, strings, numbers and keywords are: `[kind, from, to]`. */
+  function codeTokens(text, language) {
+    const name = language in ALIAS ? ALIAS[language] : language;
+    if (name === null || name === undefined) return [];
+    const hash = ["python", "shell", "yaml", "ini"].includes(language);
+    const slash = ["clike", "javascript", "typescript", "rust", "go", "css"].includes(language);
+    const comment = [
+      hash && "(?<![\\w$&])#[^\\n]*",
+      language === "ini" && "^\\s*;[^\\n]*",
+      slash && "\\/\\*[\\s\\S]*?\\*\\/",
+      slash && language !== "css" && "(?<!:)\\/\\/[^\\n]*",
+      language === "sql" && "--[^\\n]*|\\/\\*[\\s\\S]*?\\*\\/",
+      language === "xml" && "<!--[\\s\\S]*?-->",
+    ].filter(Boolean);
+    const string = [
+      language === "python" && '"""[\\s\\S]*?"""|\'\'\'[\\s\\S]*?\'\'\'',
+      '"(?:\\\\.|[^"\\\\\\n])*"',
+      !["json", "rust"].includes(language) && "'(?:\\\\.|[^'\\\\\\n])*'",
+      ["javascript", "typescript", "go"].includes(language) && "`(?:\\\\.|[^`\\\\])*`",
+    ].filter(Boolean);
+    const words = (WORDS[name] || "").split(" ").filter(Boolean);
+    const word = language === "xml" ? "<\\/?[\\w:.-]+|\\/?>" : words.length ? "\\b(?:" + words.join("|") + ")\\b" : "(?!)";
+    const re = new RegExp(
+      "(" + (comment.join("|") || "(?!)") + ")|(" + string.join("|") + ")|(\\b(?:0x[\\da-fA-F]+|\\d[\\d_]*(?:\\.\\d+)?(?:[eE][+-]?\\d+)?)\\b)|(" + word + ")",
+      language === "sql" ? "gim" : "gm",
+    );
+    const out = [];
+    for (const m of text.matchAll(re)) {
+      if (!m[0]) continue;
+      let kind = m[1] ? "comment" : m[2] ? "string" : m[3] ? "number" : "word";
+      // A key in JSON is a name, not a value.
+      if (kind === "string" && language === "json" && /^\s*:/.test(text.slice(m.index + m[0].length, m.index + m[0].length + 20))) kind = "word";
+      out.push([kind, m.index, m.index + m[0].length]);
+      if (out.length >= 20000) break;
+    }
+    return out;
+  }
+
+  function renderCode(text, language) {
+    const wrap = document.createElement("div");
+    wrap.className = "pv-code-wrap";
+    wrap.dir = "ltr";
+    const code = document.createElement("pre");
+    code.className = "pv-code";
+    const body = text.endsWith("\n") ? text.slice(0, -1) : text;
+    code.textContent = body;
+    const count = body.split("\n").length;
+    const gutter = document.createElement("pre");
+    gutter.className = "pv-gutter";
+    gutter.setAttribute("aria-hidden", "true");
+    // The numbers are drawn from an attribute, so search and copy skip them.
+    gutter.dataset.lines = Array.from({ length: count }, (_, i) => i + 1).join("\n");
+    wrap.append(gutter, code);
+    if (root.CSS && root.CSS.highlights && body && typeof root.Highlight === "function") {
+      const node = code.firstChild;
+      const kinds = { comment: [], string: [], number: [], word: [] };
+      for (const [kind, from, to] of codeTokens(body.slice(0, 400000), language)) {
+        const range = new StaticRange({ startContainer: node, startOffset: from, endContainer: node, endOffset: to });
+        kinds[kind].push(range);
+      }
+      for (const kind of Object.keys(kinds)) {
+        const marks = new root.Highlight();
+        for (const r of kinds[kind]) marks.add(r);
+        root.CSS.highlights.set("code-" + kind, marks);
+      }
+    }
+    return wrap;
+  }
+
+  // -------------------------------------------------------------- sheets
+
+  const NUMBER = /^\s*[-+(]?\s*(?:Rp|[$€£R]+)?\s*\d[\d.,\s]*%?\)?\s*$/;
+
+  /** Rows of plain text as a sheet, numbers to the right. */
+  function csvSheet(rows) {
+    const width = rows.reduce((m, r) => Math.max(m, r.length), 0);
+    const name = (c) => (c < 26 ? "" : name(Math.floor(c / 26) - 1)) + String.fromCharCode(65 + (c % 26));
+    return {
+      name: "",
+      cols: Array.from({ length: width }, (_, c) => ({ name: name(c) })),
+      rows: rows.map((r, i) => ({
+        n: i + 1,
+        cells: r.map((t) => ({ t, align: NUMBER.test(t) && t.length < 25 ? "right" : undefined, bold: i === 0 })),
+      })),
+    };
+  }
+
+  function columnWidths(sheet) {
+    const need = sheet.cols.map(() => 0);
+    const number = sheet.cols.map(() => 0);
+    for (const row of sheet.rows.slice(0, 400)) {
+      row.cells.forEach((c, i) => {
+        if (!c.t || c.cols > 1 || i >= need.length) return;
+        const size = Math.max(...c.t.split("\n").map((l) => l.length)) * 7.4 + 18;
+        need[i] = Math.max(need[i], size);
+        if (c.align === "right") number[i] = Math.max(number[i], size);
+      });
+    }
+    // Long text may be cut off, a number never.
+    return sheet.cols.map((c, i) => Math.round(Math.max(c.width || Math.min(Math.max(need[i], 64), 320), Math.min(number[i], 320))));
+  }
+
+  function renderSheet(sheet, onCell) {
+    const table = document.createElement("table");
+    table.className = "pv-sheet";
+    table.dir = "ltr";
+    const widths = columnWidths(sheet);
+    const last = sheet.rows.length ? sheet.rows[sheet.rows.length - 1].n : 0;
+    const first = Math.max(38, String(last).length * 9 + 16);
+    table.style.width = widths.reduce((a, b) => a + b, first) + "px";
+    const group = document.createElement("colgroup");
+    for (const w of [first, ...widths]) {
+      const col = document.createElement("col");
+      col.style.width = w + "px";
+      group.appendChild(col);
+    }
+    const head = document.createElement("thead");
+    const letters = document.createElement("tr");
+    letters.appendChild(document.createElement("th"));
+    for (const c of sheet.cols) {
+      const th = document.createElement("th");
+      th.scope = "col";
+      th.textContent = c.name;
+      letters.appendChild(th);
+    }
+    head.appendChild(letters);
+    const body = document.createElement("tbody");
+    table.append(group, head, body);
+
+    let done = 0;
+    const addRows = (count) => {
+      const part = document.createDocumentFragment();
+      for (const row of sheet.rows.slice(done, done + count)) {
+        const tr = document.createElement("tr");
+        const n = document.createElement("th");
+        n.scope = "row";
+        n.textContent = String(row.n);
+        tr.appendChild(n);
+        sheet.cols.forEach((_, i) => {
+          const c = row.cells[i] || {};
+          if (c.covered) return;
+          const td = document.createElement("td");
+          td.dataset.at = sheet.cols[i].name + row.n;
+          if (c.cols > 1) td.colSpan = c.cols;
+          if (c.rows > 1) td.rowSpan = c.rows;
+          if (c.t) td.textContent = c.t;
+          if (c.align) td.style.textAlign = c.align === "right" ? "end" : c.align;
+          if (c.bold) td.style.fontWeight = "600";
+          if (c.italic) td.style.fontStyle = "italic";
+          if (c.bg) {
+            td.style.backgroundColor = c.bg;
+            td.style.color = c.color || (root.ZephPages && root.ZephPages.isDark(c.bg) ? "#fff" : "#1a1a1a");
+          } else if (c.color) td.style.setProperty("--cell", c.color);
+          const next = row.cells[i + 1];
+          if (c.wrap) td.className = "is-wrap";
+          else if (c.t && (c.align || c.cols > 1 || (next && (next.t || next.bg || next.covered)))) td.className = "is-cut";
+          tr.appendChild(td);
+        });
+        part.appendChild(tr);
+      }
+      body.appendChild(part);
+      done += count;
+      return done < sheet.rows.length;
+    };
+    addRows(250);
+    let timer = null;
+    const more = () => {
+      timer = addRows(250) && table.isConnected ? setTimeout(more, 16) : null;
+    };
+    if (done < sheet.rows.length) timer = setTimeout(more, 60);
+
+    let active = null;
+    const select = (td) => {
+      if (!td) return;
+      if (active) active.classList.remove("is-active");
+      active = td;
+      td.classList.add("is-active");
+      onCell(td.dataset.at, td.textContent);
+      td.scrollIntoView({ block: "nearest", inline: "nearest" });
+    };
+    table.addEventListener("click", (e) => select(e.target.closest("td")));
+    return {
+      node: table,
+      /** All rows now, for a search through the whole sheet. */
+      finish() {
+        clearTimeout(timer);
+        while (done < sheet.rows.length) addRows(1000);
+      },
+      move(dx, dy) {
+        if (!active) return select(body.querySelector("td"));
+        const tr = active.parentNode;
+        const cells = [...tr.cells];
+        let td = cells[cells.indexOf(active) + dx];
+        if (dy) {
+          const row = dy > 0 ? tr.nextElementSibling : tr.previousElementSibling;
+          td = row && row.cells[Math.min(cells.indexOf(active), row.cells.length - 1)];
+        }
+        if (td && td.tagName === "TD") select(td);
+      },
+    };
+  }
+
+  const api = { parseMarkdownToNodes, codeTokens, renderCode, csvSheet, columnWidths, renderSheet, safeHref, tr };
+  root.ZephText = api;
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+})(typeof window !== "undefined" ? window : globalThis);

@@ -9,7 +9,8 @@
     "allow-extract-preview-zip",
     "allow-open-preview-external",
     "allow-reveal-preview-file",
-    "allow-open-preview-link"
+    "allow-open-preview-link",
+    "allow-close-preview"
   ],
   "webviews": [
     "preview"
