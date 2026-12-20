@@ -44,6 +44,10 @@ impl AppLockConfig {
     pub fn should_lock_on_hide(&self) -> bool {
         self.is_active() && self.lock_on_hide
     }
+    /// Lock on hide, also when the mode asks for it (Work mode).
+    pub fn locks_on_hide_in(&self, mode: crate::accounts::Mode) -> bool {
+        self.should_lock_on_hide() || (self.is_active() && mode.locks_on_hide())
+    }
     pub fn should_lock_when_idle(&self, seconds: u64) -> bool {
         self.is_active() && self.idle_secs > 0 && seconds >= u64::from(self.idle_secs)
     }
@@ -315,6 +319,7 @@ mod tests {
         assert!(!c.should_lock_on_launch());
         assert!(!c.should_lock_on_hide());
         assert!(!c.should_lock_when_idle(500));
+        assert!(!c.locks_on_hide_in(crate::accounts::Mode::Work));
         c.enabled = true;
         c.password_phc = Some("hash fixture".into());
         assert!(c.should_lock_on_launch());
@@ -322,7 +327,10 @@ mod tests {
         assert!(!c.should_lock_when_idle(59));
         assert!(c.should_lock_when_idle(60));
         c.lock_on_launch = false;
+        assert!(c.locks_on_hide_in(crate::accounts::Mode::Normal));
         c.lock_on_hide = false;
+        assert!(c.locks_on_hide_in(crate::accounts::Mode::Work));
+        assert!(!c.locks_on_hide_in(crate::accounts::Mode::Personal));
         c.idle_secs = 0;
         assert!(!c.should_lock_on_launch());
         assert!(!c.should_lock_on_hide());

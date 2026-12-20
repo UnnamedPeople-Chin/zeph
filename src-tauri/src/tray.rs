@@ -17,7 +17,7 @@ use crate::accounts::{self, UnreadMap};
 use crate::i18n::{tr, trf};
 use tauri::{
     image::Image,
-    menu::{MenuBuilder, MenuItemBuilder},
+    menu::{CheckMenuItem, CheckMenuItemBuilder, MenuBuilder, MenuItemBuilder, SubmenuBuilder},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     AppHandle, Manager,
 };
@@ -80,6 +80,12 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
             // While locked, every menu action except Quit just (re)shows the lock screen.
             if !crate::lock::is_unlocked(app) && id != "quit" {
                 crate::lock::show_lock_window(app);
+                return;
+            }
+            if let Some(mode) = id.strip_prefix("mode:").and_then(accounts::Mode::parse) {
+                if let Err(e) = crate::window::apply_mode(app, mode) {
+                    crate::dlog::log(&format!("tray: mode not saved: {e}"));
+                }
                 return;
             }
             if let Some(acct_id) = id.strip_prefix("acct:") {
@@ -191,8 +197,20 @@ pub fn rebuild_menu(app: &AppHandle) {
         return;
     };
 
+    let mut modes = SubmenuBuilder::new(app, trf("Modo: {0}", &[&tr(f.mode.name())]));
+    let Ok(items) = mode_items(app, f.mode) else {
+        return;
+    };
+    for item in &items {
+        modes = modes.item(item);
+    }
+    let Ok(modes) = modes.build() else {
+        return;
+    };
+
     let mut tail = builder
         .separator()
+        .item(&modes)
         .item(&accounts_item)
         .item(&settings)
         .item(&reload);
@@ -217,6 +235,29 @@ pub fn rebuild_menu(app: &AppHandle) {
     };
 
     let _ = tray.set_menu(Some(menu));
+}
+
+/// One checkable item per mode, the current one checked. Their ids are
+/// `mode:<name>`, handled by the tray's menu event handler, which Tauri calls
+/// for every menu, the account bar's pop-up included. Windows shows what each
+/// mode does in the menu's right-hand column.
+pub fn mode_items(
+    app: &AppHandle,
+    current: accounts::Mode,
+) -> tauri::Result<Vec<CheckMenuItem<tauri::Wry>>> {
+    accounts::Mode::ALL
+        .into_iter()
+        .map(|m| {
+            let label = if cfg!(windows) {
+                format!("{}\t{}", tr(m.name()), tr(m.hint()))
+            } else {
+                tr(m.name()).into_owned()
+            };
+            CheckMenuItemBuilder::with_id(format!("mode:{}", m.as_str()), label)
+                .checked(m == current)
+                .build(app)
+        })
+        .collect()
 }
 
 /// Show or hide the menu-bar icon (macOS, issue #44). Elsewhere the tray icon

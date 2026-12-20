@@ -207,6 +207,8 @@
 
   window.__whatrustPrivacy = {
     toggle: function () { cfg.on = !cfg.on; apply(); syncs.forEach(function (f) { f(); }); },
+    // A mode (Work, Personal) asks for the blur on or off.
+    set: function (on) { if (cfg.on === !!on) return; cfg.on = !!on; apply(); syncs.forEach(function (f) { f(); }); },
     panel: togglePanel,
     // Native notifications (bridge.js) go through here first. While the blur is
     // on they must not leak what the page hides: the sender name, the message

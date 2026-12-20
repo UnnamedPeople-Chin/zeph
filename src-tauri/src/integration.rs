@@ -225,6 +225,8 @@ pub fn report_message_signal(
 #[derive(Serialize)]
 pub struct ShellState {
     pub mode: String,
+    /// Normal, focus, work or personal: see `accounts::Mode`.
+    pub app_mode: accounts::Mode,
     pub nav_style: String,
     pub active_id: Option<String>,
     pub lock_enabled: bool,
@@ -240,7 +242,31 @@ pub fn shell_state(window: Webview, app: AppHandle) -> Result<ShellState, String
         nav_style: crate::sessions::nav_style().as_str().to_string(),
         active_id,
         lock_enabled: crate::applock::load(&app).is_active(),
+        app_mode: accounts::load(&app).mode,
     })
+}
+/// Pop up the mode menu at the pointer, from the mode button in the account
+/// bar. The bar is a thin strip, so a native menu is the one that fits.
+#[tauri::command]
+pub fn open_mode_menu(window: Webview, app: AppHandle) -> Result<(), String> {
+    local(&window, &app)?;
+    crate::lock::require_unlocked(&app)?;
+    let items =
+        crate::tray::mode_items(&app, accounts::load(&app).mode).map_err(|e| e.to_string())?;
+    let refs: Vec<&dyn tauri::menu::IsMenuItem<tauri::Wry>> = items
+        .iter()
+        .map(|i| i as &dyn tauri::menu::IsMenuItem<tauri::Wry>)
+        .collect();
+    let menu = tauri::menu::Menu::with_items(&app, &refs).map_err(|e| e.to_string())?;
+    window.window().popup_menu(&menu).map_err(|e| e.to_string())
+}
+/// Switch the mode from the account bar or Settings.
+#[tauri::command]
+pub fn set_app_mode(window: Webview, app: AppHandle, mode: String) -> Result<(), String> {
+    local(&window, &app)?;
+    crate::lock::require_unlocked(&app)?;
+    let mode = accounts::Mode::parse(&mode).ok_or("Modo inválido.")?;
+    crate::window::apply_mode(&app, mode)
 }
 #[tauri::command]
 pub fn toggle_privacy_blur(window: Webview, app: AppHandle) -> Result<(), String> {

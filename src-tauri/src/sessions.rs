@@ -258,7 +258,9 @@ pub fn initialize(app: &AppHandle, hidden: bool) -> tauri::Result<Window> {
                 let ui = handle.clone();
                 let _ = handle.run_on_main_thread(move || {
                     if crate::settings::load(&ui).close_to_tray {
-                        if crate::applock::load(&ui).should_lock_on_hide() {
+                        if crate::applock::load(&ui)
+                            .locks_on_hide_in(crate::accounts::load(&ui).mode)
+                        {
                             crate::lock::lock_on_hide(&ui);
                         }
                         if let Some(w) = ui.get_window("main") {
@@ -1275,7 +1277,7 @@ pub fn toggle(app: &AppHandle) {
         let w = v.window();
         if w.is_visible().unwrap_or(false) && w.is_focused().unwrap_or(false) {
             let c = crate::applock::load(app);
-            if c.should_lock_on_hide() {
+            if c.locks_on_hide_in(crate::accounts::load(app).mode) {
                 crate::lock::lock_on_hide(app);
             } else {
                 let _ = w.hide();

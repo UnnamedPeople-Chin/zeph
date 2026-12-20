@@ -696,7 +696,7 @@ pub(crate) fn build_account_window(
         if let tauri::WindowEvent::CloseRequested { api, .. } = event {
             if crate::settings::load(&app_handle).close_to_tray {
                 let lc = crate::applock::load(&app_handle);
-                if lc.should_lock_on_hide() {
+                if lc.locks_on_hide_in(accounts::load(&app_handle).mode) {
                     crate::lock::lock_on_hide(&app_handle);
                 } else if let Some(w) = app_handle.get_webview_window(&label_for_close) {
                     let _ = w.hide();
@@ -1179,8 +1179,9 @@ fn sound_on(app: &AppHandle, label: &str) -> bool {
 /// not open read the same value from their initialization script. An account
 /// with notifications off stays silent whatever the global value is.
 pub fn apply_notification_sound(app: &AppHandle, global: bool) {
-    for a in accounts::load(app).accounts {
-        let on = global && a.notifications;
+    let file = accounts::load(app);
+    for a in &file.accounts {
+        let on = global && accounts::may_notify(file.mode, a);
         if let Some(v) = app.get_webview(&accounts::window_label(&a.id)) {
             let _ = v.eval(format!(
                 "window.__whatrustSetNotificationSound&&window.__whatrustSetNotificationSound({on});"
@@ -2480,6 +2481,35 @@ pub fn toggle_decision(active_visible: Option<bool>) -> ToggleAct {
     match active_visible {
         Some(true) => ToggleAct::Hide,
         _ => ToggleAct::Show,
+    }
+}
+
+/// Switch the mode: save it, re-gate alert tones, set the blur it asks for and
+/// redraw the tray, the account bar and Settings.
+pub fn apply_mode(app: &AppHandle, mode: accounts::Mode) -> Result<(), String> {
+    {
+        let _guard = accounts::lock_mutations();
+        let mut f = accounts::load(app);
+        f.mode = mode;
+        accounts::save(app, &f).map_err(|e| e.to_string())?;
+    }
+    apply_notification_sound(app, crate::settings::load(app).notification_sound);
+    if let Some(on) = mode.blur() {
+        set_privacy_blur(app, on);
+    }
+    crate::tray::rebuild_menu(app);
+    crate::integration::broadcast(app);
+    Ok(())
+}
+
+/// Turn the privacy blur on or off in every account webview, for a mode.
+pub fn set_privacy_blur(app: &AppHandle, on: bool) {
+    for (label, view) in app.webviews() {
+        if crate::accounts::id_from_label(&label).is_some() {
+            let _ = view.eval(format!(
+                "window.__whatrustPrivacy&&window.__whatrustPrivacy.set({on})"
+            ));
+        }
     }
 }
 

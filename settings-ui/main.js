@@ -484,6 +484,7 @@ function accountMenu(a, accounts, anchor) {
     ...( /Win/.test(navigator.platform || navigator.userAgent) ? [[a.detached ? "Reintegrar à janela" : "Abrir em janela separada", () => accountAction(() => invoke(a.detached?"attach_account":"detach_account",{id:a.id}))]] : []),
     ...(a.is_default?[]:[["Usar ao iniciar",()=>accountAction(()=>invoke("set_default_account",{id:a.id}))]]),
     [a.notifications===false?"Ativar notificações desta conta":"Desativar notificações desta conta",()=>accountAction(()=>invoke("set_account_notifications",{id:a.id,on:a.notifications===false}))],
+    [a.work?"Desmarcar conta de trabalho":"Marcar como conta de trabalho",()=>accountAction(()=>invoke("set_account_work",{id:a.id,on:!a.work}))],
     ["Alterar foto",()=>pickAccountPhoto(a.id)],
     ...(a.photo?[["Remover foto",()=>accountAction(()=>invoke("remove_account_photo",{id:a.id}))]]:[]),
     ["Renomear",async()=>{const name=await Dlg.prompt("",{title:"Renomear conta",value:a.name,okLabel:"Renomear",requiredMessage:"Informe um nome."});if(name!==null&&name!==a.name)await accountAction(()=>invoke("rename_account",{id:a.id,name}));}],
@@ -611,7 +612,7 @@ function renderAccounts(accounts) {
     const avatar=document.createElement("span");avatar.className="account-avatar";avatar.setAttribute("aria-hidden","true");if(a.photo){const img=document.createElement("img");img.src=a.photo;img.alt="";avatar.classList.add("has-photo");avatar.appendChild(img);}else {avatar.dataset.tint=String(a.color??0);avatar.textContent=a.name.trim().split(/\s+/).slice(0,2).map(x=>x[0]).join("").toUpperCase();}
     const open=document.createElement("button");open.type="button";open.className="account-open";open.setAttribute("aria-label",t("Abrir {0}",[a.name]));
     const name=document.createElement("span");name.className="acct-name";name.textContent=a.name;
-    const info=document.createElement("span");info.className="acct-subtitle";info.textContent=a.detached?"Em janela separada":a.is_default?"Conta ao iniciar":"WhatsApp";open.append(name,info);open.onclick=()=>accountAction(()=>invoke("open_account",{id:a.id}));
+    const info=document.createElement("span");info.className="acct-subtitle";info.textContent=(a.detached?t("Em janela separada"):a.is_default?t("Conta ao iniciar"):"WhatsApp")+(a.work?" · "+t("Trabalho"):"");open.append(name,info);open.onclick=()=>accountAction(()=>invoke("open_account",{id:a.id}));
     row.append(avatar,open);
     if(a.unread){const badge=document.createElement("span");badge.className="acct-unread";badge.textContent=a.unread;badge.title=t("{0} conversas não lidas",[a.unread]);row.appendChild(badge);}
     if(a.notifications===false){const off=document.createElement("span");off.className="acct-muted";off.title=t("Notificações desativadas para esta conta");off.setAttribute("role","img");off.setAttribute("aria-label",off.title);off.appendChild(svgIcon(["M8.7 3A6 6 0 0 1 18 8a21.3 21.3 0 0 0 .6 5","M17 17H3s3-2 3-9a4.67 4.67 0 0 1 .3-1.7","M10.3 21a1.94 1.94 0 0 0 3.4 0","M2 2l20 20"]));row.appendChild(off);}

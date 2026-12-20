@@ -7,6 +7,8 @@
   "permissions": [
     "allow-shell-state",
     "allow-toggle-privacy-blur",
+    "allow-set-app-mode",
+    "allow-open-mode-menu",
     "allow-lock-app",
     "allow-list-accounts",
     "allow-open-account",

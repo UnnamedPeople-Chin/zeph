@@ -208,6 +208,40 @@ function drawRail(list, current) {
   slideInk(railAccounts.querySelector(".rail-ink"), from);
 }
 
+// Mode button (Normal, Focus, Work, Personal): the icon tells which one is on.
+const MODE_ICONS = {
+  normal: ["M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9", "M10.3 21a1.94 1.94 0 0 0 3.4 0"],
+  focus: ["M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"],
+  work: ["M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16", "M4 6h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"],
+  personal: ["M3 10l9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z", "M9 22V12h6v10"],
+};
+
+function modeName(mode) {
+  return { normal: t("Normal"), focus: t("Foco"), work: t("Trabalho"), personal: t("Pessoal") }[mode];
+}
+
+function syncMode(appMode) {
+  const mode = MODE_ICONS[appMode] ? appMode : "normal";
+  const name = modeName(mode);
+  const label = t("Modo: {0}", [name]);
+  for (const id of ["mode", "top-mode", "rail-mode"]) {
+    const b = document.getElementById(id);
+    b.setAttribute("aria-label", label);
+    b.title = label;
+    b.toggleAttribute("data-active", mode !== "normal");
+    b.querySelector("svg").replaceChildren(...MODE_ICONS[mode].map((d) => {
+      const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      p.setAttribute("d", d);
+      return p;
+    }));
+    const span = b.querySelector(".mode-name");
+    if (span) {
+      span.textContent = name;
+      span.hidden = mode === "normal";
+    }
+  }
+}
+
 function syncQuickActions(lockEnabled) {
   const showLock = !!lockEnabled;
   document.getElementById("top-lock").hidden = !showLock;
@@ -244,6 +278,7 @@ window.refresh = async (currentId) => {
     drawCards(list, activeId);
     drawTopTabs(list, activeId);
     drawRail(list, activeId);
+    syncMode(state ? state.app_mode : "normal");
     syncQuickActions(state ? state.lock_enabled : false);
   } catch {
   } finally {
@@ -256,6 +291,9 @@ document.getElementById("top-settings").onclick = () => invoke("open_app_panel")
 document.getElementById("rail-settings").onclick = () => invoke("open_app_panel");
 document.getElementById("top-add").onclick = () => invoke("open_app_panel", { section: "contas" });
 document.getElementById("rail-add").onclick = () => invoke("open_app_panel", { section: "contas" });
+for (const id of ["mode", "top-mode", "rail-mode"]) {
+  document.getElementById(id).onclick = () => invoke("open_mode_menu").catch(() => {});
+}
 document.getElementById("top-blur").onclick = () => invoke("toggle_privacy_blur");
 document.getElementById("rail-blur").onclick = () => invoke("toggle_privacy_blur");
 document.getElementById("top-lock").onclick = () => invoke("lock_app");

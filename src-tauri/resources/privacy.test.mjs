@@ -98,3 +98,14 @@ test('privacy panel switches, sliders, and close button have accessible names', 
   const closeBtn = nodes.find(n => n.attrs.class === 'close');
   assert.ok(closeBtn && closeBtn.attrs['aria-label'] === 'Tutup', 'close button missing localized aria-label');
 });
+
+test('a mode sets the blur on or off and a repeat changes nothing', () => {
+  const { window } = harness();
+  const p = window.__whatrustPrivacy;
+  p.set(true);
+  assert.equal(p.mask('Alice', { body: 'hi' }).title, 'WhatsApp');
+  p.set(true);
+  assert.equal(p.mask('Alice', { body: 'hi' }).title, 'WhatsApp', 'set(true) twice must not flip it off');
+  p.set(false);
+  assert.equal(p.mask('Alice', { body: 'hi' }).title, 'Alice');
+});

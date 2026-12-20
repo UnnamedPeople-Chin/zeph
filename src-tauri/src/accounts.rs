@@ -39,6 +39,96 @@ pub struct Account {
     /// the account's place in the order.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<u8>,
+    /// Marked as a work account: it notifies in Work mode and stays quiet in
+    /// Personal mode.
+    #[serde(default)]
+    pub work: bool,
+}
+
+/// One-click preset for notifications, the privacy blur and the lock.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Mode {
+    /// The user's own settings, untouched.
+    #[default]
+    Normal,
+    /// No notification or alert tone from any account. Unread counts still show.
+    Focus,
+    /// Only work accounts notify; the blur goes on and hiding the window locks.
+    Work,
+    /// Work accounts stay quiet; the blur goes off.
+    Personal,
+}
+
+impl Mode {
+    pub const ALL: [Mode; 4] = [Mode::Normal, Mode::Focus, Mode::Work, Mode::Personal];
+
+    pub fn parse(s: &str) -> Option<Mode> {
+        Mode::ALL.into_iter().find(|m| m.as_str() == s)
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Mode::Normal => "normal",
+            Mode::Focus => "focus",
+            Mode::Work => "work",
+            Mode::Personal => "personal",
+        }
+    }
+
+    /// Name in the source language; pass it through `tr`.
+    pub fn name(self) -> &'static str {
+        match self {
+            Mode::Normal => "Normal",
+            Mode::Focus => "Foco",
+            Mode::Work => "Trabalho",
+            Mode::Personal => "Pessoal",
+        }
+    }
+
+    /// What the mode does, in the source language; pass it through `tr`.
+    pub fn hint(self) -> &'static str {
+        match self {
+            Mode::Normal => "Suas configurações",
+            Mode::Focus => "Sem notificações nem sons",
+            Mode::Work => "Só contas de trabalho; desfoque e bloqueio",
+            Mode::Personal => "Contas de trabalho em silêncio; sem desfoque",
+        }
+    }
+
+    /// The privacy blur this mode asks for, or `None` to leave it as it is.
+    pub fn blur(self) -> Option<bool> {
+        match self {
+            Mode::Work => Some(true),
+            Mode::Personal => Some(false),
+            _ => None,
+        }
+    }
+
+    /// Work mode locks the app when its window is hidden (with the lock set up).
+    pub fn locks_on_hide(self) -> bool {
+        self == Mode::Work
+    }
+}
+
+/// A mode name this build does not know reads as Normal, so an older Zeph never
+/// throws the whole accounts file away over it.
+impl<'de> Deserialize<'de> for Mode {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let s = String::deserialize(d)?;
+        Ok(Mode::parse(&s).unwrap_or_default())
+    }
+}
+
+/// Whether `a` may notify and play alert tones in `mode`.
+pub fn may_notify(mode: Mode, a: &Account) -> bool {
+    a.notifications
+        && match mode {
+            Mode::Normal => true,
+            Mode::Focus => false,
+            Mode::Work => a.work,
+            Mode::Personal => !a.work,
+        }
 }
 
 fn default_true() -> bool {
@@ -55,6 +145,8 @@ pub struct AccountsFile {
     pub next_seq: u32,
     /// Preferred startup account; independent of the historical `default` profile id.
     pub startup_account: Option<String>,
+    /// The mode picked in the account bar or the tray.
+    pub mode: Mode,
 }
 
 impl Default for AccountsFile {
@@ -67,9 +159,11 @@ impl Default for AccountsFile {
                 store_uuid: None,
                 notifications: true,
                 color: None,
+                work: false,
             }],
             next_seq: 1,
             startup_account: None,
+            mode: Mode::Normal,
         }
     }
 }
@@ -97,6 +191,7 @@ pub fn add(f: &mut AccountsFile, name: &str) -> Account {
         store_uuid: Some(gen_store_uuid()),
         notifications: true,
         color: Some(least_used_colour(f)),
+        work: false,
     };
     f.accounts.push(acct.clone());
     acct
@@ -200,12 +295,23 @@ fn least_used_colour(f: &AccountsFile) -> u8 {
     (0..COLOURS).min_by_key(|&c| count[c as usize]).unwrap_or(0)
 }
 
-/// Whether the account behind a window label may notify. Unknown accounts
-/// count as on, so a stale label never swallows a message.
+/// Whether the account behind a window label may notify, given its own switch
+/// and the mode. Unknown accounts count as on outside Focus, so a stale label
+/// never swallows a message.
 pub fn notifications_on(f: &AccountsFile, label: &str) -> bool {
-    id_from_label(label)
-        .and_then(|id| f.accounts.iter().find(|a| a.id == id))
-        .is_none_or(|a| a.notifications)
+    match id_from_label(label).and_then(|id| f.accounts.iter().find(|a| a.id == id)) {
+        Some(a) => may_notify(f.mode, a),
+        None => f.mode != Mode::Focus,
+    }
+}
+
+/// Mark one account as a work account, or not. Errors if the id is unknown.
+pub fn set_work(f: &mut AccountsFile, id: &str, on: bool) -> Result<(), String> {
+    let Some(acct) = f.accounts.iter_mut().find(|a| a.id == id) else {
+        return Err(trf("Conta não encontrada: {0}", &[&id]));
+    };
+    acct.work = on;
+    Ok(())
 }
 
 /// Exact permutation only: no omitted or repeated accounts.
@@ -320,6 +426,7 @@ mod empty_account_tests {
             accounts: vec![],
             next_seq: 7,
             startup_account: Some("gone".into()),
+            mode: Mode::Normal,
         });
         assert_eq!(file.accounts.len(), 1);
         assert_eq!(startup_account(&file).unwrap().id, "default");
@@ -691,6 +798,53 @@ mod tests {
             account_title_prefix(&reordered, &reordered.accounts[0].id),
             "🟢 "
         );
+    }
+
+    #[test]
+    fn modes_decide_which_accounts_notify() {
+        let mut f = AccountsFile::default();
+        let work = add(&mut f, "Kantor");
+        set_work(&mut f, &work.id, true).unwrap();
+        let home = window_label("default");
+        let office = window_label(&work.id);
+        let both = |f: &AccountsFile| (notifications_on(f, &home), notifications_on(f, &office));
+        assert_eq!(both(&f), (true, true));
+        f.mode = Mode::Focus;
+        assert_eq!(both(&f), (false, false));
+        assert!(!notifications_on(&f, "wa-unknown"));
+        f.mode = Mode::Work;
+        assert_eq!(both(&f), (false, true));
+        f.mode = Mode::Personal;
+        assert_eq!(both(&f), (true, false));
+        // The account's own switch still wins.
+        set_notifications(&mut f, "default", false).unwrap();
+        assert_eq!(both(&f), (false, false));
+        assert!(set_work(&mut f, "missing", true).is_err());
+    }
+
+    #[test]
+    fn mode_is_saved_and_unknown_names_read_as_normal() {
+        let mut f = AccountsFile::default();
+        f.mode = Mode::Work;
+        let json = serde_json::to_string(&f).unwrap();
+        assert!(json.contains(r#""mode":"work""#));
+        assert_eq!(
+            serde_json::from_str::<AccountsFile>(&json).unwrap().mode,
+            Mode::Work
+        );
+        let odd: AccountsFile = serde_json::from_str(
+            r#"{"accounts":[{"id":"default","name":"A","order":0}],"next_seq":1,"mode":"vacation"}"#,
+        )
+        .unwrap();
+        assert_eq!(odd.mode, Mode::Normal);
+        assert_eq!(odd.accounts.len(), 1);
+        for m in Mode::ALL {
+            assert_eq!(Mode::parse(m.as_str()), Some(m));
+        }
+        assert_eq!(Mode::Work.blur(), Some(true));
+        assert_eq!(Mode::Personal.blur(), Some(false));
+        assert_eq!(Mode::Focus.blur(), None);
+        assert!(Mode::Work.locks_on_hide() && !Mode::Personal.locks_on_hide());
     }
 
     #[test]

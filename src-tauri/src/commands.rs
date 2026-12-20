@@ -716,6 +716,8 @@ pub struct AccountView {
     pub notifications: bool,
     /// The account's colour, an index into the six account colours.
     pub color: u8,
+    /// Marked as a work account (Work and Personal modes).
+    pub work: bool,
 }
 
 fn account_views(app: &tauri::AppHandle) -> Vec<AccountView> {
@@ -739,6 +741,7 @@ fn account_views(app: &tauri::AppHandle) -> Vec<AccountView> {
             photo: crate::accountphoto::data_url(app, &a.id),
             notifications: a.notifications,
             color: accounts::colour_of(&f, &a.id).unwrap_or(0),
+            work: a.work,
         })
         .collect();
     views.sort_by_key(|v| v.order);
@@ -906,6 +909,7 @@ pub async fn add_account(
         photo: None,
         notifications: true,
         color: acct.color.unwrap_or(0),
+        work: false,
     })
 }
 
@@ -1035,6 +1039,28 @@ fn refresh_account_title(app: &tauri::AppHandle, id: &str) {
             crate::sessions::refresh_title(app, &w.window(), w.label());
         }
     }
+}
+
+/// Mark one account as a work account. Work mode lets only those notify,
+/// Personal mode keeps them quiet.
+#[tauri::command]
+pub async fn set_account_work(
+    window: tauri::Webview,
+    app: tauri::AppHandle,
+    id: String,
+    on: bool,
+) -> Result<(), String> {
+    if is_remote(&window) {
+        return Err("forbidden".into());
+    }
+    lock::require_unlocked(&app)?;
+    let _guard = accounts::lock_mutations();
+    let mut f = accounts::load(&app);
+    accounts::set_work(&mut f, &id, on)?;
+    accounts::save(&app, &f).map_err(|e| e.to_string())?;
+    crate::window::apply_notification_sound(&app, crate::settings::load(&app).notification_sound);
+    crate::integration::broadcast(&app);
+    Ok(())
 }
 
 /// Pick the colour one account shows in the account bar, its window title and

@@ -51,6 +51,7 @@ const SETTINGS_COMMANDS: &[&str] = &[
     "rename_account",
     "set_account_notifications",
     "set_account_color",
+    "set_account_work",
     "open_account",
     "set_default_account",
     "get_lock_status",
@@ -309,7 +310,12 @@ fn local_windows_keep_exactly_their_own_commands() {
             "lock must not reach {cmd}"
         );
     }
-    for cmd in ["shell_state", "toggle_privacy_blur"] {
+    for cmd in [
+        "shell_state",
+        "toggle_privacy_blur",
+        "set_app_mode",
+        "open_mode_menu",
+    ] {
         assert!(
             !allowed(&app, "wa-default", PAGE, cmd),
             "the page must not reach {cmd}"
@@ -318,6 +324,8 @@ fn local_windows_keep_exactly_their_own_commands() {
     for cmd in [
         "shell_state",
         "toggle_privacy_blur",
+        "set_app_mode",
+        "open_mode_menu",
         "lock_app",
         "list_accounts",
         "open_account",
