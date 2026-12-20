@@ -243,6 +243,7 @@ pub fn initialize(app: &AppHandle, hidden: bool) -> tauri::Result<Window> {
         }
         tauri::WindowEvent::Focused(focused) => {
             if *focused {
+                crate::look::on_focus(&a);
                 let label = crate::lock::guard(&state(&a).main_active).clone();
                 if let Some(label) = label {
                     *a.state::<ActiveAccount>().lock().unwrap() = label;
@@ -986,6 +987,7 @@ pub fn detach(app: &AppHandle, id: &str) -> Result<(), String> {
             schedule_layout(&a, &p)
         }
         tauri::WindowEvent::Focused(true) => {
+            crate::look::on_focus(&a);
             *a.state::<ActiveAccount>().lock().unwrap() = l.clone();
             schedule_layout(&a, &p);
         }

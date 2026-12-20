@@ -38,7 +38,13 @@
     var style=document.documentElement.style,colour=ACCENTS[name]||ACCENTS.breeze;
     if(style.getPropertyValue("--zeph-accent")!==colour)style.setProperty("--zeph-accent",colour);
   }
-  window.__whatrustState=function(next){if(!next)return;state=next;paintAccent(next.accent);window.__whatrustPreferNative=!!next.native_notifications;window.__whatrustNotificationEpoch=next.notification_epoch||0;window.__whatrustLocked=!!next.notifications_locked;window.__whatrustNotifyWhenLocked=!!next.notify_when_locked;draw();};
+  // Settings -> Look -> Animations, for the preview button (bridge.js).
+  function paintMotion(mode){
+    var style=document.documentElement.style,still=mode==="reduced"||mode==="off";
+    var values={"--zeph-quick":mode==="off"?"0s":"","--zeph-pulse":still?"0s":"","--zeph-grow":still?"1":""};
+    for(var name in values)if(style.getPropertyValue(name)!==values[name]){if(values[name])style.setProperty(name,values[name]);else style.removeProperty(name);}
+  }
+  window.__whatrustState=function(next){if(!next)return;state=next;paintAccent(next.accent);paintMotion(next.motion);window.__whatrustPreferNative=!!next.native_notifications;window.__whatrustNotificationEpoch=next.notification_epoch||0;window.__whatrustLocked=!!next.notifications_locked;window.__whatrustNotifyWhenLocked=!!next.notify_when_locked;draw();};
   function create(){
     host=document.createElement("span");host.id="__zeph_controls";host.setAttribute("data-whatrust","controls");
     host.style.cssText="display:inline-flex;align-items:center;flex:0 0 auto;min-width:84px;max-width:200px;margin-inline-start:8px;align-self:center";

@@ -86,6 +86,7 @@ pub struct BridgeState {
     pub notify_when_locked: bool,
     pub windows: bool,
     pub accent: String,
+    pub motion: String,
 }
 fn bridge_state(app: &AppHandle, label: &str) -> BridgeState {
     let settings = crate::settings::load(app);
@@ -104,6 +105,7 @@ fn bridge_state(app: &AppHandle, label: &str) -> BridgeState {
         notifications_locked: !crate::lock::is_unlocked(app),
         notify_when_locked: settings.notify_when_locked,
         windows: cfg!(windows),
+        motion: crate::look::motion(&settings).into(),
         accent: settings.accent,
     }
 }

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>Zeph</title><link rel="stylesheet" href="accent.css"><script src="i18n.js"></script><style>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>Zeph</title><link rel="stylesheet" href="accent.css"><link rel="stylesheet" href="motion.css"><script src="i18n.js"></script><style>
 @property --fade-start{syntax:"<length>";inherits:false;initial-value:0px}
 @property --fade-end{syntax:"<length>";inherits:false;initial-value:0px}
 :root{
@@ -33,7 +33,9 @@ body{display:flex;flex-direction:column;background:var(--bg);color:var(--fg)}
 svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
 select,button{font:inherit;border:0;background:transparent;color:inherit;cursor:pointer}
 button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-@media(prefers-reduced-motion:no-preference){button,.rail-avatar{transition:background-color .14s,color .14s,border-radius .16s}}
+button,.rail-avatar{transition:background-color var(--motion-quick),color var(--motion-quick),border-radius var(--motion-move) var(--motion-ease),transform var(--motion-fade) ease-out}
+button:active{transform:scale(var(--motion-press))}
+.picker{animation:motion-fade var(--motion-move) ease-out,motion-rise var(--motion-move) var(--motion-ease)}
 [data-tint="0"]{background:var(--t0-bg);color:var(--t0-fg)}
 [data-tint="1"]{background:var(--t1-bg);color:var(--t1-fg)}
 [data-tint="2"]{background:var(--t2-bg);color:var(--t2-fg)}
@@ -75,7 +77,7 @@ h1{font-size:24px;font-weight:500;margin:0 0 8px}p{max-width:420px;color:var(--d
 @keyframes hide-fade-end{from{--fade-end:var(--fade-size)}}
 .tab-btn{position:relative;flex:0 0 auto;height:32px;max-width:196px;display:inline-flex;align-items:center;gap:7px;padding-block:0;padding-inline:5px 9px;border:1px solid transparent;border-radius:8px;color:var(--dim);font-size:13px;font-weight:500;scroll-snap-align:start}
 .tab-btn[aria-current=page]{background:var(--tab-active);border-color:var(--line);color:var(--fg)}
-.tab-btn[aria-current=page]::after{content:"";position:absolute;inset-inline:10px;bottom:1px;border-block-end:2px solid var(--accent);border-radius:2px;pointer-events:none}
+.tab-ink{transform-origin:0 0;position:absolute;inset-inline:10px;bottom:1px;border-block-end:2px solid var(--accent);border-radius:2px;pointer-events:none}
 .tab-avatar{width:22px;height:22px;border-radius:50%;flex:none;display:grid;place-items:center;overflow:hidden;font-size:11px;font-weight:600}
 .tab-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tab-badge{flex:none;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--accent);color:var(--on-accent);font-size:11px;line-height:18px;font-weight:700;font-variant-numeric:tabular-nums;text-align:center}
@@ -93,7 +95,7 @@ h1{font-size:24px;font-weight:500;margin:0 0 8px}p{max-width:420px;color:var(--d
 .rail-accounts::-webkit-scrollbar{display:none}
 .rail-item{position:relative;width:40px;height:40px;flex:0 0 40px;padding:0;border-radius:50%;display:grid;place-items:center}
 .rail-item[aria-current=page]{border-radius:12px}
-.rail-item[aria-current=page]::before{content:"";position:absolute;inset-inline-start:-8.5px;top:8px;bottom:8px;width:0;border-inline-start:3px solid var(--accent);border-start-end-radius:3px;border-end-end-radius:3px;pointer-events:none}
+.rail-ink{position:absolute;inset-inline-start:-8.5px;top:8px;bottom:8px;width:0;border-inline-start:3px solid var(--accent);border-start-end-radius:3px;border-end-end-radius:3px;pointer-events:none}
 .rail-avatar{width:40px;height:40px;border-radius:inherit;display:grid;place-items:center;overflow:hidden;font-size:15px;font-weight:600;border:2px solid transparent}
 .rail-item[aria-current=page] .rail-avatar{border-color:var(--accent)}
 .rail-item[aria-current=page] .rail-avatar img{border-radius:10px}

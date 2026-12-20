@@ -131,7 +131,25 @@ function wireRoving(container, selector, vertical) {
   });
 }
 
+// The line under the open account (beside it in the rail) travels from where the
+// previous one was seen, also when that one was still on its way. The tabs are
+// rebuilt on every refresh, so a CSS transition would never run.
+function slideInk(ink, from) {
+  if (!ink || !from || !from.width || !ink.animate) return;
+  const root = getComputedStyle(document.documentElement);
+  const duration = parseFloat(root.getPropertyValue("--motion-move"));
+  const to = ink.getBoundingClientRect();
+  const dx = from.left - to.left;
+  const dy = from.top - to.top;
+  if (!duration || !to.width || (Math.abs(dx) < 1 && Math.abs(dy) < 1)) return;
+  ink.animate(
+    [{ transform: `translate(${dx}px, ${dy}px) scaleX(${from.width / to.width})` }, { transform: "none" }],
+    { duration, easing: root.getPropertyValue("--motion-ease").trim() || "ease-out" }
+  );
+}
+
 function drawTopTabs(list, current) {
+  const from = topTabs.querySelector(".tab-ink")?.getBoundingClientRect();
   topTabs.replaceChildren();
   let activeBtn = null;
   for (const a of list) {
@@ -152,6 +170,7 @@ function drawTopTabs(list, current) {
       badge.setAttribute("aria-hidden", "true");
       b.appendChild(badge);
     }
+    if (b === activeBtn) b.appendChild(el("span", "tab-ink"));
     b.onclick = () => openAccount(a.id);
     topTabs.appendChild(b);
   }
@@ -159,9 +178,11 @@ function drawTopTabs(list, current) {
   if (activeBtn && typeof activeBtn.scrollIntoView === "function") {
     activeBtn.scrollIntoView({ block: "nearest", inline: "nearest" });
   }
+  slideInk(topTabs.querySelector(".tab-ink"), from);
 }
 
 function drawRail(list, current) {
+  const from = railAccounts.querySelector(".rail-ink")?.getBoundingClientRect();
   railAccounts.replaceChildren();
   for (const a of list) {
     const b = el("button", "rail-item");
@@ -173,6 +194,7 @@ function drawRail(list, current) {
     b.title = label;
     if (a.id === current) b.setAttribute("aria-current", "page");
     b.appendChild(buildAvatar(a, "rail-avatar"));
+    if (a.id === current) b.appendChild(el("span", "rail-ink"));
     if (count) {
       const badge = el("span", "rail-badge", count);
       badge.setAttribute("aria-hidden", "true");
@@ -182,6 +204,7 @@ function drawRail(list, current) {
     railAccounts.appendChild(b);
   }
   syncRoving(railAccounts, ".rail-item");
+  slideInk(railAccounts.querySelector(".rail-ink"), from);
 }
 
 function syncQuickActions(lockEnabled) {

@@ -57,6 +57,7 @@ windows = { version = "0.62", features = [
   "Data_Xml_Dom",
   "UI_Notifications",               # async return-type plumbing
   "Win32_Security",           # SECURITY_ATTRIBUTES (referenced by RegCreateKeyExW)
+  "Win32_System_Power",       # GetSystemPowerStatus: fewer animations in battery saver (look.rs)
   "Win32_System_Registry",    # RegCreateKeyExW/RegSetValueExW: register the toast AUMID in HKCU
   "Win32_UI_Shell",           # SetCurrentProcessExplicitAppUserModelID, ShellExecuteW (open links/files)
   "Win32_UI_Controls_Dialogs", # native per-download Save As dialog

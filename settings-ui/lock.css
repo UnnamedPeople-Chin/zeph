@@ -142,7 +142,7 @@ html.vibrant body {
   background: transparent;
   color: var(--dim);
   cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease;
+  transition: background-color var(--motion-quick), color var(--motion-quick), transform var(--motion-fade) ease-out;
 }
 
 .chrome-btn svg {
@@ -155,7 +155,9 @@ html.vibrant body {
   outline-offset: 2px;
 }
 
+/* Only the card moves; the window behind it is opaque from the first frame. */
 .lock-card {
+  animation: motion-fade var(--motion-move) ease-out, motion-rise var(--motion-move) var(--motion-ease);
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -214,7 +216,7 @@ h1 {
   border-radius: var(--radius);
   border: 1px solid var(--input-border);
   background: var(--input-bg);
-  transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+  transition: border-color var(--motion-quick), box-shadow var(--motion-quick), background-color var(--motion-quick);
 }
 
 .pw-field:focus-within {
@@ -270,7 +272,7 @@ h1 {
   background: transparent;
   color: var(--dim);
   cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease;
+  transition: background-color var(--motion-quick), color var(--motion-quick), transform var(--motion-fade) ease-out;
 }
 
 .pw-toggle svg {
@@ -330,7 +332,7 @@ h1 {
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color 140ms ease, opacity 140ms ease, transform 90ms ease;
+  transition: background-color var(--motion-quick), opacity var(--motion-quick), transform var(--motion-fade) ease-out;
 }
 
 .primary {
@@ -420,16 +422,14 @@ h1 {
   }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .primary:active:not(:disabled),
-  .secondary:active:not(:disabled),
-  .chrome-btn:active {
-    transform: scale(0.985);
-  }
+.primary:active:not(:disabled),
+.secondary:active:not(:disabled),
+.chrome-btn:active {
+  transform: scale(var(--motion-press));
+}
 
-  .pw-field.shake {
-    animation: lock-shake 260ms cubic-bezier(0.36, 0.07, 0.19, 0.97);
-  }
+.pw-field.shake {
+  animation: lock-shake var(--motion-shake) cubic-bezier(0.36, 0.07, 0.19, 0.97);
 }
 
 @keyframes lock-shake {

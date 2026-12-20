@@ -1867,6 +1867,7 @@ fn register_focus_listener(app: &AppHandle, win: &WebviewWindow) {
     let label = win.label().to_string();
     win.on_window_event(move |event| match event {
         tauri::WindowEvent::Focused(true) => {
+            crate::look::on_focus(&app_handle);
             if let Some(active) = app_handle.try_state::<ActiveAccount>() {
                 *crate::lock::guard(&active) = label.clone();
             }

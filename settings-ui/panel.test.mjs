@@ -148,7 +148,7 @@ function createHarness(opts = {}) {
   const getEl = (id) => {
     if (!elements.has(id)) {
       const el = new FakeEl(id);
-      if (["close_to_tray", "language", "zoom", "theme", "nav_style_minimal", "nav_style_top", "nav_style_rail", "title_bar", "rendering", "sleep_idle_hours", "quiet_hours", "quiet_start", "quiet_end", "proxy_mode", "proxy_host", "proxy_port", "hotkey", "blur_hotkey", "auto_update_check", "auto_update_install", "startup_account", "lock_pw1", "lock_on_launch", "idle_min", "accent_breeze", "accent_ember"].includes(id)) {
+      if (["close_to_tray", "language", "zoom", "theme", "motion", "nav_style_minimal", "nav_style_top", "nav_style_rail", "title_bar", "rendering", "sleep_idle_hours", "quiet_hours", "quiet_start", "quiet_end", "proxy_mode", "proxy_host", "proxy_port", "hotkey", "blur_hotkey", "auto_update_check", "auto_update_install", "startup_account", "lock_pw1", "lock_on_launch", "idle_min", "accent_breeze", "accent_ember"].includes(id)) {
         el.parent = prefsEl;
       }
       if (id === "zoom") {
@@ -450,6 +450,13 @@ await scenario("the accent applies to the page and is saved", {}, async (h) => {
 });
 
 const logoShown = (h) => ["accent", "original", "custom"].filter((k) => h.ctx.document.getElementById("logo_" + k).checked).join();
+
+await scenario("animations follow the system until another choice is saved", {}, async (h) => {
+  assert.equal(h.ctx.document.getElementById("motion").value, "system");
+  await h.changeControl("motion", "off");
+  assert.equal(h.ctx.document.documentElement.dataset.motion, "off");
+  assert.equal(h.stored().motion, "off");
+});
 
 await scenario("the logo follows the accent until the original is chosen", {}, async (h) => {
   assert.equal(logoShown(h), "accent");

@@ -1,9 +1,10 @@
-//! Settings → Look: the accent colour on every Zeph page, and Zeph's logo in
-//! that colour. Pages get the accent's name in `data-accent` (the colours are in
-//! `settings-ui/accent.css`); WhatsApp pages get it through `integration`'s
-//! state. The user's own PNG is `appicon`'s business.
+//! Settings → Look: the accent colour and the animations of every Zeph page, and
+//! Zeph's logo in that colour. Pages get the names in `data-accent` and
+//! `data-motion` (see `settings-ui/accent.css` and `motion.css`); WhatsApp pages
+//! get them through `integration`'s state. The user's own PNG is `appicon`'s business.
 
-use crate::settings::{Settings, ACCENTS};
+use crate::settings::{Settings, ACCENTS, MOTIONS};
+use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{AppHandle, Manager};
 
 pub const LOGO_ACCENT: &str = "accent";
@@ -44,27 +45,68 @@ pub fn tray_png(s: &Settings, unread: bool) -> &'static [u8] {
         ("ember", true) => include_bytes!("../icons/accents/ember-unread.png"),
         ("iris", true) => include_bytes!("../icons/accents/iris-unread.png"),
         ("moss", true) => include_bytes!("../icons/accents/moss-unread.png"),
-        ("ember" | "iris" | "moss", false) => logo_png(s),
+        ("ember", false) => include_bytes!("../icons/accents/ember-tray.png"),
+        ("iris", false) => include_bytes!("../icons/accents/iris-tray.png"),
+        ("moss", false) => include_bytes!("../icons/accents/moss-tray.png"),
         (_, true) => include_bytes!("../icons/tray-unread.png"),
         (_, false) => include_bytes!("../icons/tray.png"),
     }
 }
 
-/// Sets `data-accent` before a page first paints. The root element may not exist
-/// yet when this runs, hence the second try.
+/// Windows' energy/battery saver is on.
+fn saving_power() -> bool {
+    #[cfg(windows)]
+    {
+        use windows::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
+        let mut status = SYSTEM_POWER_STATUS::default();
+        // SAFETY: fills the struct it is given.
+        unsafe { GetSystemPowerStatus(&mut status) }.is_ok() && status.SystemStatusFlag == 1
+    }
+    #[cfg(not(windows))]
+    false
+}
+
+fn motion_for(choice: &str, saving_power: bool) -> &str {
+    if choice == MOTIONS[0] && saving_power {
+        "reduced"
+    } else {
+        choice
+    }
+}
+
+/// The animations pages should run now. Pages themselves add the system's
+/// reduced-motion setting to `system`.
+pub fn motion(s: &Settings) -> &str {
+    motion_for(&s.motion, saving_power())
+}
+
+/// Battery saver has no event we listen to; look again when a window gets focus.
+pub fn on_focus(app: &AppHandle) {
+    static LAST: AtomicBool = AtomicBool::new(false);
+    let now = saving_power();
+    if LAST.swap(now, Ordering::Relaxed) != now {
+        apply(app, &crate::settings::load(app));
+        crate::integration::broadcast(app);
+    }
+}
+
+/// Sets `data-accent` and `data-motion` before a page first paints. The root
+/// element may not exist yet when this runs, hence the second try.
 pub fn init_script(app: &AppHandle) -> String {
-    let accent = crate::settings::load(app).accent;
+    let s = crate::settings::load(app);
+    let (accent, motion) = (&s.accent, motion(&s));
     format!(
-        "(function(){{function set(){{if(document.documentElement)document.documentElement.dataset.accent={accent:?}}}set();document.addEventListener(\"DOMContentLoaded\",set,{{once:true}})}})();"
+        "(function(){{function set(){{var r=document.documentElement;if(r){{r.dataset.accent={accent:?};r.dataset.motion={motion:?}}}}}set();document.addEventListener(\"DOMContentLoaded\",set,{{once:true}})}})();"
     )
 }
 
-/// Recolour Zeph's open pages.
-pub fn apply(app: &AppHandle, accent: &str) {
+/// Put the accent and the animations on Zeph's open pages.
+pub fn apply(app: &AppHandle, s: &Settings) {
+    let (accent, motion) = (&s.accent, motion(s));
     for (_, view) in app.webviews() {
         if view.url().is_ok_and(|u| crate::integration::local_url(&u)) {
             let _ = view.eval(format!(
-                "document.documentElement.dataset.accent={accent:?}"
+                "Object.assign(document.documentElement.dataset,{{accent:{accent:?},motion:{motion:?}}})"
             ));
         }
     }
@@ -81,6 +123,14 @@ mod tests {
             custom_icon,
             ..Settings::default()
         }
+    }
+
+    #[test]
+    fn battery_saver_only_reduces_animations_that_follow_the_system() {
+        assert_eq!(motion_for("system", true), "reduced");
+        assert_eq!(motion_for("system", false), "system");
+        assert_eq!(motion_for("full", true), "full");
+        assert_eq!(motion_for("off", true), "off");
     }
 
     #[test]

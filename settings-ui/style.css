@@ -43,7 +43,8 @@ body {
 
 /* Controls */
 button, input, select { font: inherit; }
-button { cursor: pointer; border: 0; border-radius: 10px; min-height: 36px; padding: 7px 16px; background: var(--accent); color: var(--on-accent); font-weight: 600; transition: background-color .12s, color .12s; }
+button { cursor: pointer; border: 0; border-radius: 10px; min-height: 36px; padding: 7px 16px; background: var(--accent); color: var(--on-accent); font-weight: 600; transition: background-color var(--motion-quick), color var(--motion-quick), transform var(--motion-fade) ease-out; }
+button:not(:disabled, .result):active { transform: scale(var(--motion-press)); }
 button:disabled { opacity: .5; cursor: default; }
 button.secondary { background: transparent; color: var(--accent-text); }
 :is(button, input, select, a):focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
@@ -53,8 +54,8 @@ input[type=number] { width: 80px; }
 select { min-width: 120px; appearance: none; -webkit-appearance: none; padding-inline-end: 36px; background-image: var(--chevron); background-repeat: no-repeat; background-position: right 12px center; background-size: 16px 16px; }
 select option { background: var(--card); color: var(--fg); }
 [dir=rtl] select { background-position: left 12px center; }
-.switch { appearance: none; -webkit-appearance: none; position: relative; width: 42px; height: 24px; margin: 0; flex: 0 0 42px; border: 0; border-radius: 12px; background: var(--switch-off); cursor: pointer; transition: background-color .12s; }
-.switch::before { content: ""; position: absolute; inset-inline-start: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.switch { appearance: none; -webkit-appearance: none; position: relative; width: 42px; height: 24px; margin: 0; flex: 0 0 42px; border: 0; border-radius: 12px; background: var(--switch-off); cursor: pointer; transition: background-color var(--motion-quick); }
+.switch::before { content: ""; position: absolute; inset-inline-start: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform var(--motion-move) var(--motion-ease), background-color var(--motion-quick); }
 .switch:checked { background: var(--accent); }
 .switch:checked::before { transform: translateX(18px); background: var(--on-accent); }
 .switch:disabled { opacity: .5; cursor: default; }
@@ -72,16 +73,18 @@ button.back-button { color: var(--fg); font-weight: 400; padding-inline: 12px; }
 .back-button svg { width: 20px; height: 20px; stroke: currentColor; stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 [dir=rtl] .back-button svg { transform: scaleX(-1); }
 .settings-nav { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; padding-block: 16px; }
-.settings-nav a { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; min-height: 44px; padding: 6px 8px; border-radius: 12px; background: var(--card); color: var(--dim); text-align: center; text-decoration: none; line-height: 1.25; overflow-wrap: anywhere; }
+.settings-nav a { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; min-height: 44px; padding: 6px 8px; border-radius: 12px; background: var(--card); color: var(--dim); text-align: center; text-decoration: none; line-height: 1.25; overflow-wrap: anywhere; transition: background-color var(--motion-quick), color var(--motion-quick); }
 .settings-nav svg, .tile svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .settings-nav a[aria-current=page] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
 .sub-nav { display: flex; flex-wrap: wrap; gap: 4px 20px; max-width: 872px; margin: 0 auto 20px; border-bottom: 1px solid var(--border); }
-.sub-nav a { padding: 8px 2px; min-height: 36px; color: var(--dim); text-decoration: none; border-bottom: 3px solid transparent; }
+.sub-nav a { padding: 8px 2px; min-height: 36px; color: var(--dim); text-decoration: none; border-bottom: 3px solid transparent; transition: border-color var(--motion-quick), color var(--motion-quick); }
 .sub-nav a[aria-current=page] { color: var(--fg); font-weight: 600; border-bottom-color: var(--accent); }
 
 /* Pages */
 /* Positioned, so the visually hidden inputs scroll with it, not with the page. */
 .prefs { position: relative; flex: 1; min-height: 0; width: 100%; max-width: 920px; margin-inline: auto; overflow-y: auto; padding: 4px 24px 32px; }
+/* A page fades in when it is shown. */
+.prefs > .group { animation: motion-fade var(--motion-fade) ease-out; }
 .group-title { font-size: 22px; font-weight: 600; line-height: 1.25; margin: 0 0 16px; }
 .prefs h3 { font-size: 15px; margin: 28px 0 10px; }
 .group-note { font-size: 13px; margin: 14px 0; color: var(--dim); max-width: 70ch; }
@@ -151,7 +154,7 @@ button.result:focus-visible { outline-offset: -3px; }
 .accent-grid, .nav-style-grid { display: grid; gap: 10px; border: 0; padding: 0; margin: 0; min-width: 0; }
 .accent-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .nav-style-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.accent-card, .nav-style-card { position: relative; display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 10px 12px; border: 2px solid var(--border); border-radius: 12px; background: var(--bg); cursor: pointer; text-align: start; }
+.accent-card, .nav-style-card { position: relative; display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 10px 12px; border: 2px solid var(--border); border-radius: 12px; background: var(--bg); cursor: pointer; text-align: start; transition: background-color var(--motion-quick), border-color var(--motion-quick); }
 .accent-card svg { width: 100%; height: 34px; stroke: var(--swatch); stroke-width: 8; }
 .logo-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .logo-card { --swatch: var(--accent); }
@@ -220,7 +223,6 @@ button.result:focus-visible { outline-offset: -3px; }
   .settings-nav a:hover:not([aria-current=page]), .sub-nav a:hover { color: var(--fg); }
   :is(.accent-card, .nav-style-card):hover { background: var(--hover); }
 }
-@media (prefers-reduced-motion: reduce) { *, *::before { transition: none !important; } }
 
 @media (max-width: 760px) {
   .app-header, .settings-nav, .footer, .prefs { padding-inline: 16px; }

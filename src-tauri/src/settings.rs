@@ -88,6 +88,9 @@ pub struct Settings {
     /// Settings → Look: `accent` draws Zeph's logo in the accent colour,
     /// `original` keeps the teal one. `custom_icon` wins over both.
     pub logo: String,
+    /// Settings → Look: Zeph's animations, one of `MOTIONS`: `system` (default),
+    /// `full`, `reduced` or `off`. Applies immediately. See `look`.
+    pub motion: String,
     /// Linux: `auto` uses the GPU, except on GPUs too old for WebKit's GPU
     /// compositor; `software` always renders in software (issue #87). Read at
     /// startup, so a change applies after a restart. See `gpu`.
@@ -160,6 +163,7 @@ impl Default for Settings {
             theme: crate::theme::SYSTEM.to_string(),
             accent: ACCENTS[0].to_string(),
             logo: crate::look::LOGO_ACCENT.to_string(),
+            motion: MOTIONS[0].to_string(),
             rendering: RENDERING_AUTO.to_string(),
             hide_app_banner: true,
             page_overlays: true,
@@ -197,6 +201,16 @@ pub const ACCENTS: [&str; 4] = ["breeze", "ember", "iris", "moss"];
 pub fn sanitize_accent(value: &str) -> String {
     let known = ACCENTS.iter().find(|a| **a == value);
     known.unwrap_or(&ACCENTS[0]).to_string()
+}
+
+/// Settings → Look animation choices; the first one is the default. What each one
+/// does is in `settings-ui/motion.css`.
+pub const MOTIONS: [&str; 4] = ["system", "full", "reduced", "off"];
+
+/// Unknown choices follow the system.
+pub fn sanitize_motion(value: &str) -> String {
+    let known = MOTIONS.iter().find(|m| **m == value);
+    known.unwrap_or(&MOTIONS[0]).to_string()
 }
 
 /// Settings → Appearance navigation bar layout (`minimal` | `top` | `rail`).
@@ -359,6 +373,7 @@ impl Settings {
         self.theme = crate::theme::sanitize(&self.theme);
         self.accent = sanitize_accent(&self.accent);
         self.logo = crate::look::sanitize_logo(&self.logo);
+        self.motion = sanitize_motion(&self.motion);
         self.rendering = sanitize_rendering(&self.rendering);
         self.nav_style = sanitize_nav_style(&self.nav_style, self.page_overlays);
         self.page_overlays = self.nav_style == NAV_STYLE_MINIMAL;
@@ -489,7 +504,7 @@ pub fn apply(app: &AppHandle, s: &Settings) -> Option<String> {
     }
     crate::window::apply_notification_sound(app, s.notification_sound);
     crate::appicon::apply(app, s, false);
-    crate::look::apply(app, &s.accent);
+    crate::look::apply(app, s);
     crate::decorations::apply_all(app, &s.title_bar);
     crate::theme::apply(app, &s.theme);
     crate::sessions::apply_nav_style(app, &sanitize_nav_style(&s.nav_style, s.page_overlays));
@@ -923,6 +938,15 @@ mod blur_shortcut_tests {
         assert_eq!(accent("{}"), "breeze");
         assert_eq!(accent(r#"{"accent":"moss"}"#), "moss");
         assert_eq!(accent(r#"{"accent":"red;}"}"#), "breeze");
+    }
+
+    #[test]
+    fn motion_follows_the_system_unless_a_known_choice_is_made() {
+        use crate::settings::sanitize_motion;
+        assert_eq!(Settings::default().motion, "system");
+        assert_eq!(sanitize_motion("off"), "off");
+        assert_eq!(sanitize_motion("reduced"), "reduced");
+        assert_eq!(sanitize_motion("\"><script>"), "system");
     }
 
     #[test]

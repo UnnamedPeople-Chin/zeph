@@ -128,10 +128,71 @@ pub fn set_window_icon(window: &tauri::Window, image: &Image<'_>) {
     set_taskbar_icon(window, image);
 }
 
+/// `image` shrunk to `size` pixels by averaging every source pixel. Left to
+/// itself, Windows shrinks an icon by dropping pixels, which leaves the 16-32 px
+/// tray and title-bar icons with jagged edges. Never enlarges.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn shrink(image: &Image<'_>, size: u32) -> Image<'static> {
+    let (w, h, src) = (image.width(), image.height(), image.rgba());
+    if size == 0 || w <= size || h <= size {
+        return Image::new_owned(src.to_vec(), w, h);
+    }
+    // For each output pixel, the source pixels it covers and how much of each.
+    let spans = |len: u32| -> Vec<Vec<(usize, f32)>> {
+        let step = len as f32 / size as f32;
+        (0..size)
+            .map(|i| {
+                let (from, to) = (i as f32 * step, (i + 1) as f32 * step);
+                (from as u32..(to.ceil() as u32).min(len))
+                    .map(|p| (p as usize, to.min((p + 1) as f32) - from.max(p as f32)))
+                    .collect()
+            })
+            .collect()
+    };
+    let (columns, rows) = (spans(w), spans(h));
+    let mut out = Vec::with_capacity((size * size * 4) as usize);
+    for row in &rows {
+        for column in &columns {
+            // Colour weighted by alpha, so transparent pixels do not darken edges.
+            let (mut rgb, mut alpha, mut area) = ([0f32; 3], 0f32, 0f32);
+            for &(y, wy) in row {
+                for &(x, wx) in column {
+                    let px = &src[(y * w as usize + x) * 4..][..4];
+                    let a = wy * wx * px[3] as f32;
+                    for (sum, &c) in rgb.iter_mut().zip(px) {
+                        *sum += c as f32 * a;
+                    }
+                    alpha += a;
+                    area += wy * wx;
+                }
+            }
+            out.extend(rgb.map(|c| (c / alpha.max(f32::EPSILON)).round() as u8));
+            out.push((alpha / area).round() as u8);
+        }
+    }
+    Image::new_owned(out, size, size)
+}
+
+/// `image` at the size Windows shows in the tray and in title bars (16 px at
+/// 100 % scaling, 20 px at 125 %…). Unchanged elsewhere.
+// ponytail: the main display's scaling; a display with another one rescales it.
+pub fn small(image: Image<'_>) -> Image<'_> {
+    #[cfg(windows)]
+    {
+        use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CXSMICON};
+        // SAFETY: no arguments to get wrong; returns 0 on failure.
+        let size = unsafe { GetSystemMetrics(SM_CXSMICON) };
+        shrink(&image, size.max(0) as u32)
+    }
+    #[cfg(not(windows))]
+    image
+}
+
 /// Windows (issue #117): the taskbar button shows a window's ICON_BIG, but
 /// tauri's `icon()` / `set_icon()` go to tao's `set_window_icon`, which sets
 /// ICON_SMALL only. With no big icon and no class icon the taskbar falls back
-/// to the shell's blank-window icon. Put the same image on as the big icon.
+/// to the shell's blank-window icon. Put the same image on as the big icon,
+/// and redo the small one at its real size (see [`shrink`]).
 /// Call it after building a window and whenever its icon changes; elsewhere
 /// it does nothing.
 pub fn set_taskbar_icon(window: &tauri::Window, image: &Image<'_>) {
@@ -140,28 +201,34 @@ pub fn set_taskbar_icon(window: &tauri::Window, image: &Image<'_>) {
         let (w, h) = (image.width(), image.height());
         let owned = Image::new_owned(image.rgba().to_vec(), w, h);
         let target = window.clone();
-        let _ = window.run_on_main_thread(move || big_icon::set(&target, &owned));
+        let _ = window.run_on_main_thread(move || {
+            win_icon::set(&target, &owned, win_icon::BIG);
+            win_icon::set(&target, &small(owned), win_icon::SMALL);
+        });
     }
     #[cfg(not(windows))]
     let _ = (window, image);
 }
 
-/// The ICON_BIG half of [`set_taskbar_icon`].
+/// The WM_SETICON half of [`set_taskbar_icon`].
 #[cfg(windows)]
-mod big_icon {
+mod win_icon {
     use std::sync::Mutex;
     use tauri::image::Image;
     use windows::Win32::Foundation::{LPARAM, WPARAM};
     use windows::Win32::UI::WindowsAndMessaging::{
-        CreateIcon, DestroyIcon, SendMessageW, HICON, ICON_BIG, WM_SETICON,
+        CreateIcon, DestroyIcon, SendMessageW, HICON, ICON_BIG, ICON_SMALL, WM_SETICON,
     };
 
-    /// The big icon we last gave each window (HWND, HICON), freed once
-    /// replaced. A few entries: one per window that ever had an icon set.
-    static OURS: Mutex<Vec<(isize, isize)>> = Mutex::new(Vec::new());
+    pub const BIG: u32 = ICON_BIG;
+    pub const SMALL: u32 = ICON_SMALL;
+
+    /// The icons we last gave each window ((HWND, kind), HICON), freed once
+    /// replaced. A few entries: two per window that ever had an icon set.
+    static OURS: Mutex<Vec<((isize, u32), isize)>> = Mutex::new(Vec::new());
 
     /// Main thread only.
-    pub fn set(window: &tauri::Window, image: &Image<'_>) {
+    pub fn set(window: &tauri::Window, image: &Image<'_>, kind: u32) {
         let Ok(hwnd) = window.hwnd() else {
             return;
         };
@@ -190,11 +257,11 @@ mod big_icon {
             let _ = SendMessageW(
                 hwnd,
                 WM_SETICON,
-                Some(WPARAM(ICON_BIG as usize)),
+                Some(WPARAM(kind as usize)),
                 Some(LPARAM(icon.0 as isize)),
             );
         }
-        let key = hwnd.0 as isize;
+        let key = (hwnd.0 as isize, kind);
         let mut ours = OURS.lock().unwrap_or_else(|e| e.into_inner());
         match ours.iter_mut().find(|(h, _)| *h == key) {
             Some(slot) => {
@@ -355,6 +422,26 @@ mod tests {
     fn taskbar_icon_planes_refuse_a_size_mismatch() {
         assert!(icon_planes(&[0; 8], 2, 2).is_none());
         assert!(icon_planes(&[], 0, 0).is_none());
+    }
+
+    #[test]
+    fn shrinking_averages_and_keeps_edge_colours() {
+        // Left half opaque red, right half transparent (its green must not show).
+        let row = [
+            [255, 0, 0, 255],
+            [255, 0, 0, 255],
+            [255, 0, 0, 255],
+            [0, 255, 0, 0],
+        ];
+        let src = Image::new_owned(row.repeat(4).concat(), 4, 4);
+        let out = shrink(&src, 2);
+        assert_eq!((out.width(), out.height()), (2, 2));
+        assert_eq!(out.rgba()[..8], [255, 0, 0, 255, 255, 0, 0, 128]);
+        // A size that does not divide evenly, and one that would enlarge.
+        assert_eq!(shrink(&src, 3).rgba().len(), 3 * 3 * 4);
+        assert_eq!(shrink(&src, 3).rgba()[..4], [255, 0, 0, 255]);
+        assert_eq!(shrink(&src, 16).width(), 4);
+        assert_eq!(shrink(&src, 0).width(), 4);
     }
 
     #[test]

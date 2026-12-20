@@ -1,0 +1,21 @@
+/* Motion of every Zeph page, from data-motion (Settings -> Look -> Animations)
+   and the system's own setting. Loaded before the page's stylesheet. Pages use
+   these values only, so one attribute slows, stills or removes everything.
+   quick: colours and small controls. fade: content that appears. move: anything
+   that travels or scales. press/zoom/rise: how far it goes. */
+:root {
+  --motion-quick: 120ms; --motion-fade: 150ms; --motion-move: 240ms; --motion-shake: 260ms;
+  --motion-press: 0.96; --motion-zoom: 0.98; --motion-rise: 8px;
+  --motion-ease: cubic-bezier(0.2, 0, 0, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion="full"], [data-motion="off"]) { --motion-move: 0ms; --motion-shake: 0ms; --motion-press: 1; --motion-zoom: 1; --motion-rise: 0px; }
+}
+:root[data-motion="reduced"] { --motion-move: 0ms; --motion-shake: 0ms; --motion-press: 1; --motion-zoom: 1; --motion-rise: 0px; }
+:root[data-motion="off"] { --motion-quick: 0ms; --motion-fade: 0ms; --motion-move: 0ms; --motion-shake: 0ms; --motion-press: 1; --motion-zoom: 1; --motion-rise: 0px; }
+
+/* The end state is the element's own style, so nothing stays hidden if an
+   animation does not run. */
+@keyframes motion-fade { from { opacity: 0; } }
+@keyframes motion-rise { from { transform: translateY(var(--motion-rise)); } }
+@keyframes motion-zoom { from { transform: scale(var(--motion-zoom)); } }

@@ -340,10 +340,11 @@ pub fn start(app: &AppHandle) {
             result.push(json!({"test":"restored_document_is_visible","pass":wait_until(||eval(&app,&label,"!document.hidden").ok().as_deref()==Some("true"))}));
             let mut tinted = crate::settings::load(&app);
             tinted.accent = "iris".into();
+            tinted.motion = "reduced".into();
             crate::settings::save(&app, &tinted).map_err(|e| e.to_string())?;
             let _ = crate::settings::apply(&app, &tinted);
             let accent_is_iris = |view: &str| {
-                eval(&app, view, "document.documentElement.dataset.accent==='iris'&&getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()!==''")
+                eval(&app, view, "document.documentElement.dataset.accent==='iris'&&document.documentElement.dataset.motion==='reduced'&&getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()!==''")
                     .ok()
                     .as_deref()
                     == Some("true")

@@ -93,8 +93,11 @@ button {
   font-size: 12.5px;
   font-weight: 500;
   white-space: nowrap;
-  transition: background-color .12s, color .12s, filter .12s;
+  transition: background-color var(--motion-quick), color var(--motion-quick), filter var(--motion-quick), transform var(--motion-fade) ease-out;
 }
+button:not(:disabled):active { transform: scale(var(--motion-press)); }
+/* The document, once it is ready. */
+.pv-stage > * { animation: motion-fade var(--motion-fade) ease-out, motion-zoom var(--motion-move) var(--motion-ease); }
 button:disabled { opacity: .45; cursor: default; }
 button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 .pv-btn-primary { background: var(--green); color: var(--on-green); font-weight: 600; }
@@ -560,9 +563,6 @@ button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
   .pv-sheet-tab:hover:not([aria-selected="true"]) {
     background: var(--hover);
   }
-}
-@media (prefers-reduced-motion: reduce) {
-  button { transition: none; }
 }
 @media (max-width: 640px) {
   .pv-stage { padding: 14px; }

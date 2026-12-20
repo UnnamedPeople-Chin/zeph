@@ -5,6 +5,7 @@
   position: fixed; inset: 0; z-index: 100;
   display: flex; align-items: center; justify-content: center; padding: 24px;
   background: #000a;
+  animation: motion-fade var(--motion-fade) ease-out;
 }
 .dlg-backdrop[hidden] { display: none; }
 .dlg {
@@ -15,6 +16,7 @@
   background: var(--card, #fff); color: var(--fg, #0a0a0a);
   font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
   text-align: start;
+  animation: motion-zoom var(--motion-move) var(--motion-ease);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .dlg { background: var(--card, #232626); color: var(--fg, #fafafa); }

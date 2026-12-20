@@ -76,6 +76,9 @@ jobs:
       - name: accent colour tests (contrast, same set everywhere)
         run: node settings-ui/accent.test.mjs
 
+      - name: animation tests (one source, every choice known)
+        run: node settings-ui/motion.test.mjs
+
       - name: settings-ui panel automatic-save tests
         run: node settings-ui/panel.test.mjs
 

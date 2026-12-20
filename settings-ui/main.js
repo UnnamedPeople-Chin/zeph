@@ -34,6 +34,14 @@ function setAccentUI(accent) {
   document.documentElement.dataset.accent = value;
 }
 
+const MOTIONS = ["system", "full", "reduced", "off"];
+
+function setMotionUI(motion) {
+  const value = MOTIONS.includes(motion) ? motion : MOTIONS[0];
+  document.getElementById("motion").value = value;
+  document.documentElement.dataset.motion = value;
+}
+
 function getAccentUI() {
   return ACCENTS.find((key) => document.getElementById("accent_" + key).checked) || ACCENTS[0];
 }
@@ -248,6 +256,7 @@ async function load({ keepProxy = false } = {}) {
   const navStyle = NAV_STYLES.includes(s.nav_style) ? s.nav_style : (s.page_overlays === false ? "top" : "minimal");
   setNavStyleUI(navStyle);
   setAccentUI(s.accent);
+  setMotionUI(s.motion);
   const sleep = document.getElementById("sleep_idle_hours");
   sleep.value = String(s.sleep_idle_hours || 0);
   if (sleep.value === "") sleep.value = "0";
@@ -406,6 +415,7 @@ function readPage(s, proxy) {
   s.page_overlays = s.nav_style === "minimal";
   s.accent = getAccentUI();
   s.logo = logo;
+  s.motion = document.getElementById("motion").value || "system";
   s.hotkey = window.HotkeyFmt.fromDisplay(document.getElementById("hotkey").value.trim()) || "CmdOrCtrl+Shift+W";
   s.blur_hotkey = window.HotkeyFmt.fromDisplay(document.getElementById("blur_hotkey").value.trim()) || "CmdOrCtrl+Shift+B";
   s.zoom = parseFloat(document.getElementById("zoom").value) || ZOOM_DEFAULT;
@@ -659,6 +669,7 @@ window.addEventListener("DOMContentLoaded", () => {
   for (const key of ACCENTS) {
     document.getElementById("accent_" + key).addEventListener("change", () => setAccentUI(key));
   }
+  document.getElementById("motion").addEventListener("change", (e) => setMotionUI(e.target.value));
   document.getElementById("quiet_hours").addEventListener("change", syncQuietRow);
   document.getElementById("export_backup").addEventListener("click", exportBackup);
   document.getElementById("import_backup").addEventListener("click", importBackup);
