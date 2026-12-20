@@ -95,9 +95,11 @@ pub struct Settings {
     /// `whatsapp` leaves its own and makes the account bar match them. Applies
     /// immediately. See `resources/look.js`.
     pub page_colors: String,
-    /// Settings → Look: the name above the chat list, `whatsapp` (default) or
-    /// `zeph`. Applies immediately.
+    /// Settings → Look: the name above the chat list, one of `WORDMARKS`:
+    /// `whatsapp` (default), `zeph` or `custom`. Applies immediately.
     pub wordmark: String,
+    /// The name shown for `custom`; empty shows WhatsApp's own.
+    pub wordmark_text: String,
     /// Linux: `auto` uses the GPU, except on GPUs too old for WebKit's GPU
     /// compositor; `software` always renders in software (issue #87). Read at
     /// startup, so a change applies after a restart. See `gpu`.
@@ -171,8 +173,9 @@ impl Default for Settings {
             accent: ACCENTS[0].to_string(),
             logo: crate::look::LOGO_ACCENT.to_string(),
             motion: MOTIONS[0].to_string(),
-            page_colors: BRANDS[0].to_string(),
-            wordmark: BRANDS[1].to_string(),
+            page_colors: PAGE_COLORS[0].to_string(),
+            wordmark: WORDMARKS[0].to_string(),
+            wordmark_text: String::new(),
             rendering: RENDERING_AUTO.to_string(),
             hide_app_banner: true,
             page_overlays: true,
@@ -212,12 +215,23 @@ pub fn sanitize_accent(value: &str) -> String {
     known.unwrap_or(&ACCENTS[0]).to_string()
 }
 
-/// Whose colours and name WhatsApp's page shows.
-pub const BRANDS: [&str; 2] = ["zeph", "whatsapp"];
+/// Whose colours and name WhatsApp's page shows; the first ones are the defaults.
+pub const PAGE_COLORS: [&str; 2] = ["zeph", "whatsapp"];
+pub const WORDMARKS: [&str; 3] = ["whatsapp", "zeph", "custom"];
+/// Longest own name above the chat list, also the `maxlength` in `index.html`.
+pub const WORDMARK_MAX: usize = 20;
 
-pub fn sanitize_brand(value: &str, default: &str) -> String {
-    let known = BRANDS.contains(&value);
-    if known { value } else { default }.to_string()
+/// Unknown values fall back to the first choice.
+pub fn sanitize_choice(value: &str, choices: &[&str]) -> String {
+    let known = choices.iter().find(|c| **c == value);
+    known.unwrap_or(&choices[0]).to_string()
+}
+
+/// One short line without control characters.
+pub fn sanitize_wordmark_text(value: &str) -> String {
+    let clean: String = value.chars().filter(|c| !c.is_control()).collect();
+    let cut: String = clean.trim().chars().take(WORDMARK_MAX).collect();
+    cut.trim_end().to_string()
 }
 
 /// Settings → Look animation choices; the first one is the default. What each one
@@ -391,8 +405,9 @@ impl Settings {
         self.accent = sanitize_accent(&self.accent);
         self.logo = crate::look::sanitize_logo(&self.logo);
         self.motion = sanitize_motion(&self.motion);
-        self.page_colors = sanitize_brand(&self.page_colors, BRANDS[0]);
-        self.wordmark = sanitize_brand(&self.wordmark, BRANDS[1]);
+        self.page_colors = sanitize_choice(&self.page_colors, &PAGE_COLORS);
+        self.wordmark = sanitize_choice(&self.wordmark, &WORDMARKS);
+        self.wordmark_text = sanitize_wordmark_text(&self.wordmark_text);
         self.rendering = sanitize_rendering(&self.rendering);
         self.nav_style = sanitize_nav_style(&self.nav_style, self.page_overlays);
         self.page_overlays = self.nav_style == NAV_STYLE_MINIMAL;
@@ -963,9 +978,15 @@ mod blur_shortcut_tests {
     fn page_look_defaults_and_rejects_unknown_values() {
         let s = Settings::default();
         assert_eq!((&*s.page_colors, &*s.wordmark), ("zeph", "whatsapp"));
-        use crate::settings::sanitize_brand;
-        assert_eq!(sanitize_brand("whatsapp", "zeph"), "whatsapp");
-        assert_eq!(sanitize_brand("\"});alert(1)//", "zeph"), "zeph");
+        use crate::settings::*;
+        assert_eq!(sanitize_choice("whatsapp", &PAGE_COLORS), "whatsapp");
+        assert_eq!(sanitize_choice("custom", &WORDMARKS), "custom");
+        assert_eq!(sanitize_choice("\"});alert(1)//", &PAGE_COLORS), "zeph");
+        assert_eq!(
+            sanitize_wordmark_text("  Ruang\n Kerja\u{7}  "),
+            "Ruang Kerja"
+        );
+        assert_eq!(sanitize_wordmark_text(&"é".repeat(50)).chars().count(), 20);
     }
 
     #[test]

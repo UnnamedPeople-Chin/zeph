@@ -108,6 +108,7 @@ function createHarness(opts = {}) {
       this._textContent = "";
       this.title = "";
       this.scrollTop = 0;
+      this.focus = () => {};
       this.parent = null;
       this.classList = { add() {}, remove() {}, toggle() {} };
     }
@@ -148,7 +149,7 @@ function createHarness(opts = {}) {
   const getEl = (id) => {
     if (!elements.has(id)) {
       const el = new FakeEl(id);
-      if (["close_to_tray", "language", "zoom", "theme", "motion", "page_colors", "wordmark", "nav_style_minimal", "nav_style_top", "nav_style_rail", "title_bar", "rendering", "sleep_idle_hours", "quiet_hours", "quiet_start", "quiet_end", "proxy_mode", "proxy_host", "proxy_port", "hotkey", "blur_hotkey", "auto_update_check", "auto_update_install", "startup_account", "lock_pw1", "lock_on_launch", "idle_min", "accent_breeze", "accent_ember"].includes(id)) {
+      if (["close_to_tray", "language", "zoom", "theme", "motion", "page_colors", "wordmark", "wordmark_text", "nav_style_minimal", "nav_style_top", "nav_style_rail", "title_bar", "rendering", "sleep_idle_hours", "quiet_hours", "quiet_start", "quiet_end", "proxy_mode", "proxy_host", "proxy_port", "hotkey", "blur_hotkey", "auto_update_check", "auto_update_install", "startup_account", "lock_pw1", "lock_on_launch", "idle_min", "accent_breeze", "accent_ember"].includes(id)) {
         el.parent = prefsEl;
       }
       if (id === "zoom") {
@@ -489,6 +490,12 @@ await scenario("WhatsApp's colours and name are chosen in Look", {}, async (h) =
   await h.changeControl("wordmark", "zeph");
   assert.equal(h.stored().page_colors, "whatsapp");
   assert.equal(h.stored().wordmark, "zeph");
+  assert.equal(h.ctx.document.getElementById("wordmark_text_row").hidden, true);
+  await h.changeControl("wordmark", "custom");
+  assert.equal(h.ctx.document.getElementById("wordmark_text_row").hidden, false);
+  await h.changeControl("wordmark_text", " Ruang Kerja ");
+  assert.equal(h.stored().wordmark, "custom");
+  assert.equal(h.stored().wordmark_text, "Ruang Kerja");
 });
 
 // The press on an open menu's button dismisses the popover before the click.

@@ -64,11 +64,11 @@ test('original colours and the Zeph name can be combined, and undone', () => {
   const p = page({ first: zeph });
   p.window.__zephLook({ accent: 'iris', page_colors: 'whatsapp', wordmark: 'zeph' });
   assert.doesNotMatch(p.css(), /--WDS-surface-default:/);
-  assert.match(p.css(), /content:'Zeph'/);
+  assert.match(p.css(), /content:"Zeph"/);
   assert.equal(p.state.props['--zeph-menu'], '#232626');
   p.window.__zephLook(zeph);
   assert.match(p.css(), /--WDS-surface-default:/);
-  assert.doesNotMatch(p.css(), /content:'Zeph'/);
+  assert.doesNotMatch(p.css(), /wordmark/);
 });
 
 test('the default chat theme is coloured too, a chosen one is not', () => {
@@ -81,6 +81,13 @@ test('the default chat theme is coloured too, a chosen one is not', () => {
     { cssRules: [rule('.page', '#144d37', '#21c063', '#161717')] }, rule('.other', '#144D37', '#21C063', '#0A1014'),
   ] }).css();
   assert.ok(css.startsWith(':root,.default,.page{'), css.slice(0, 80));
+});
+
+test('an own name cannot break out of the style, an empty one shows WhatsApp', () => {
+  const css = (wordmark_text) => page({ first: { ...zeph, wordmark: 'custom', wordmark_text } }).css();
+  assert.match(css('Ruang Kerja'), /content:"Ruang Kerja"/);
+  assert.match(css('a"}*{x:y} é🔥'), /content:"a\\22 \\7d \\2a \\7b x\\3a y\\7d  \\e9 \\1f525 "/);
+  assert.doesNotMatch(css(''), /wordmark/);
 });
 
 test('other sites are left alone', () => {

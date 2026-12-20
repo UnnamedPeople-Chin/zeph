@@ -139,6 +139,12 @@ async function resetNotificationSound() {
   await save();
 }
 
+function setWordmarkUI(value) {
+  const known = ["zeph", "custom"].includes(value) ? value : "whatsapp";
+  document.getElementById("wordmark").value = known;
+  document.getElementById("wordmark_text_row").hidden = known !== "custom";
+}
+
 // Logo: Zeph's own in one of two colours, or the user's PNG. Only
 // choose_app_icon / reset_app_icon switch the PNG on and off.
 let logo = "accent";
@@ -258,7 +264,8 @@ async function load({ keepProxy = false } = {}) {
   setAccentUI(s.accent);
   setMotionUI(s.motion);
   document.getElementById("page_colors").value = s.page_colors === "whatsapp" ? "whatsapp" : "zeph";
-  document.getElementById("wordmark").value = s.wordmark === "zeph" ? "zeph" : "whatsapp";
+  setWordmarkUI(s.wordmark);
+  document.getElementById("wordmark_text").value = s.wordmark_text || "";
   const sleep = document.getElementById("sleep_idle_hours");
   sleep.value = String(s.sleep_idle_hours || 0);
   if (sleep.value === "") sleep.value = "0";
@@ -420,6 +427,7 @@ function readPage(s, proxy) {
   s.motion = document.getElementById("motion").value || "system";
   s.page_colors = document.getElementById("page_colors").value || "zeph";
   s.wordmark = document.getElementById("wordmark").value || "whatsapp";
+  s.wordmark_text = document.getElementById("wordmark_text").value.trim();
   s.hotkey = window.HotkeyFmt.fromDisplay(document.getElementById("hotkey").value.trim()) || "CmdOrCtrl+Shift+W";
   s.blur_hotkey = window.HotkeyFmt.fromDisplay(document.getElementById("blur_hotkey").value.trim()) || "CmdOrCtrl+Shift+B";
   s.zoom = parseFloat(document.getElementById("zoom").value) || ZOOM_DEFAULT;
@@ -688,6 +696,10 @@ window.addEventListener("DOMContentLoaded", () => {
     document.getElementById("accent_" + key).addEventListener("change", () => setAccentUI(key));
   }
   document.getElementById("motion").addEventListener("change", (e) => setMotionUI(e.target.value));
+  document.getElementById("wordmark").addEventListener("change", (e) => {
+    setWordmarkUI(e.target.value);
+    if (e.target.value === "custom") document.getElementById("wordmark_text").focus();
+  });
   document.getElementById("quiet_hours").addEventListener("change", syncQuietRow);
   document.getElementById("export_backup").addEventListener("click", exportBackup);
   document.getElementById("import_backup").addEventListener("click", importBackup);

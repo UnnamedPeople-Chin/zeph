@@ -91,11 +91,19 @@
     var back = (dark ? "#0b1220" : "#edf2f9") + "!important;";
     return text + "}:root,body{--WDS-app-wash:" + back + "--app-background:" + back + "--navbar-background:" + back + "}";
   }
+  function wordmarkText() {
+    return look.wordmark === "zeph" ? "Zeph" : look.wordmark === "custom" ? String(look.wordmark_text || "") : "";
+  }
   // Only above the chat list: the sign-in page must keep saying whose it is.
-  var WORDMARK =
-    ":root:has(#pane-side) header [data-icon^=wa-wordmark]{position:relative}" +
-    ":root:has(#pane-side) header [data-icon^=wa-wordmark] svg{visibility:hidden}" +
-    ":root:has(#pane-side) header [data-icon^=wa-wordmark]::after{content:'Zeph';position:absolute;inset-inline-start:0;top:50%;transform:translateY(-50%);font:600 24px/1 system-ui,'Segoe UI',sans-serif;letter-spacing:-.01em;white-space:nowrap;color:var(--WDS-content-default,currentColor)}";
+  // The name takes the picture's place in the line instead of lying over it: the
+  // span is inline around a block picture, so nothing can be centred on it.
+  function wordmarkCss(text) {
+    var mark = ":root:has(#pane-side) header [data-icon^=wa-wordmark]";
+    var escaped = Array.from(text).map(function (c) { return /[\w ]/.test(c) ? c : "\\" + c.codePointAt(0).toString(16) + " "; }).join("");
+    return mark + "{display:inline-flex;align-items:center;max-width:100%}" + mark + " svg{display:none}" +
+      mark + "::after{content:\"" + escaped + "\";max-width:min(17rem,24vw);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" +
+      "font:600 24px/1.35 system-ui,'Segoe UI',sans-serif;letter-spacing:-.01em;color:var(--WDS-content-default,currentColor)}";
+  }
 
   var look = {}, sheet = null, timer = 0, tries = 0;
   // Asks WhatsApp's own colours, so ours must be off. Null before its styles load.
@@ -112,7 +120,7 @@
         document.adoptedStyleSheets = document.adoptedStyleSheets.concat(sheet);
       }
       sheet.replaceSync("");
-      var text = look.wordmark === "zeph" ? WORDMARK : "";
+      var name = wordmarkText(), text = name ? wordmarkCss(name) : "";
       if (look.page_colors !== "whatsapp") {
         var dark = pageIsDark();
         if (dark !== null) text += css(dark);

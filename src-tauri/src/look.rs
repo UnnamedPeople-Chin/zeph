@@ -121,7 +121,7 @@ pub fn init_script(app: &AppHandle) -> String {
 
 /// What `resources/look.js` needs on a WhatsApp page.
 fn page_look(s: &Settings) -> String {
-    serde_json::json!({ "accent": s.accent, "page_colors": s.page_colors, "wordmark": s.wordmark })
+    serde_json::json!({ "accent": s.accent, "page_colors": s.page_colors, "wordmark": s.wordmark, "wordmark_text": s.wordmark_text })
         .to_string()
 }
 
