@@ -214,7 +214,7 @@ pub fn initialize(app: &AppHandle, hidden: bool) -> tauri::Result<Window> {
         .inner_size(1100., 800.)
         .min_inner_size(560., 480.)
         .decorations(crate::decorations::show(app))
-        .icon(icon.clone())?
+        .icon(icon.big.clone())?
         .visible(!hidden)
         .build()?;
     crate::appicon::set_taskbar_icon(&w, &icon);
@@ -969,7 +969,7 @@ pub fn detach(app: &AppHandle, id: &str) -> Result<(), String> {
         .inner_size(1000., 760.)
         .min_inner_size(560., 480.)
         .decorations(crate::decorations::show(app))
-        .icon(icon.clone())
+        .icon(icon.big.clone())
         .map_err(|e| e.to_string())?
         .visible(false)
         .build()

@@ -11,6 +11,8 @@
 //! - Linux: the window icon. Wayland compositors ignore it and show the
 //!   `.desktop` file's icon instead, so there only X11 sessions change.
 //!
+//! Windows takes a pinned app's taskbar icon from its shortcut: see `shortcut`.
+//!
 //! Without a custom PNG the icon is Zeph's logo in the colour chosen in Settings
 //! (see `look`). The tray follows that colour but never shows the custom PNG.
 
@@ -20,7 +22,7 @@ use std::sync::Mutex;
 use tauri::image::Image;
 use tauri::{AppHandle, Manager};
 
-pub const DEFAULT_ICON: &[u8] = include_bytes!("../icons/128x128.png");
+pub const DEFAULT_ICON: &[u8] = include_bytes!("../icons/128x128@2x.png");
 const FILE_NAME: &str = "app-icon.png";
 pub const MAX_BYTES: usize = 5 * 1024 * 1024;
 pub const MAX_PIXELS: u32 = 1024;
@@ -30,7 +32,7 @@ pub const MIN_PIXELS: u32 = 32;
 /// do not touch the icon (zoom, language…) skip re-decoding the PNG.
 static APPLIED: Mutex<Option<String>> = Mutex::new(None);
 
-fn choice(s: &Settings) -> &str {
+pub fn choice(s: &Settings) -> &str {
     if s.custom_icon {
         "custom"
     } else {
@@ -95,6 +97,7 @@ fn custom_bytes(app: &AppHandle) -> Option<Vec<u8>> {
 
 /// Bytes of the icon the settings ask for; the default when there is no usable
 /// custom one.
+#[cfg(target_os = "macos")]
 fn wanted_bytes(app: &AppHandle, s: &Settings) -> Vec<u8> {
     if s.custom_icon {
         if let Some(b) = custom_bytes(app) {
@@ -104,28 +107,53 @@ fn wanted_bytes(app: &AppHandle, s: &Settings) -> Vec<u8> {
     crate::look::logo_png(s).to_vec()
 }
 
-/// The icon a newly built window should carry.
-pub fn current(app: &AppHandle) -> Image<'static> {
-    Image::from_bytes(&wanted_bytes(app, &crate::settings::load(app)))
-        .or_else(|_| Image::from_bytes(DEFAULT_ICON))
-        .expect("the bundled icon decodes")
+/// A window's icon: `big` for the taskbar and Alt+Tab, `small` (up to 32 px) for
+/// title bars, where Zeph's logo has its own, bolder artwork.
+#[derive(Clone)]
+pub struct AppIcon {
+    pub big: Image<'static>,
+    pub small: Image<'static>,
+}
+
+impl AppIcon {
+    pub fn same(image: Image<'static>) -> Self {
+        Self {
+            small: image.clone(),
+            big: image,
+        }
+    }
+}
+
+/// The icon the settings ask for.
+pub fn current(app: &AppHandle) -> AppIcon {
+    let s = crate::settings::load(app);
+    if s.custom_icon {
+        if let Some(image) = custom_bytes(app).and_then(|b| Image::from_bytes(&b).ok()) {
+            return AppIcon::same(image);
+        }
+    }
+    let decode = |png| Image::from_bytes(png).expect("the bundled icon decodes");
+    AppIcon {
+        big: decode(crate::look::logo_png(&s)),
+        small: decode(crate::look::small_png(&s)),
+    }
 }
 
 /// The icon of one account's own window (issue #54): the account's profile
 /// photo when it has one, so its taskbar entry and Alt+Tab tile tell accounts
 /// apart; otherwise the app icon. macOS has no per-window icons (the Dock icon
 /// is app-wide), so there it is always the app icon.
-pub fn for_account(app: &AppHandle, id: &str) -> Image<'static> {
+pub fn for_account(app: &AppHandle, id: &str) -> AppIcon {
     if cfg!(target_os = "macos") {
         return current(app);
     }
-    crate::accountphoto::image(app, id).unwrap_or_else(|| current(app))
+    crate::accountphoto::image(app, id).map_or_else(|| current(app), AppIcon::same)
 }
 
 /// `window.set_icon`, plus the Windows taskbar icon (see [`set_taskbar_icon`]).
-pub fn set_window_icon(window: &tauri::Window, image: &Image<'_>) {
-    let _ = window.set_icon(image.clone());
-    set_taskbar_icon(window, image);
+pub fn set_window_icon(window: &tauri::Window, icon: &AppIcon) {
+    let _ = window.set_icon(icon.big.clone());
+    set_taskbar_icon(window, icon);
 }
 
 /// `image` shrunk to `size` pixels by averaging every source pixel. Left to
@@ -175,39 +203,45 @@ pub fn shrink(image: &Image<'_>, size: u32) -> Image<'static> {
 
 /// `image` at the size Windows shows in the tray and in title bars (16 px at
 /// 100 % scaling, 20 px at 125 %…). Unchanged elsewhere.
-// ponytail: the main display's scaling; a display with another one rescales it.
 pub fn small(image: Image<'_>) -> Image<'_> {
     #[cfg(windows)]
-    {
-        use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CXSMICON};
-        // SAFETY: no arguments to get wrong; returns 0 on failure.
-        let size = unsafe { GetSystemMetrics(SM_CXSMICON) };
-        shrink(&image, size.max(0) as u32)
-    }
+    return at_metric(&image, windows::Win32::UI::WindowsAndMessaging::SM_CXSMICON);
     #[cfg(not(windows))]
     image
+}
+
+// ponytail: the main display's scaling; a display with another one rescales it.
+#[cfg(windows)]
+fn at_metric(
+    image: &Image<'_>,
+    metric: windows::Win32::UI::WindowsAndMessaging::SYSTEM_METRICS_INDEX,
+) -> Image<'static> {
+    // SAFETY: no pointers; returns 0 on failure, which leaves the image alone.
+    let size = unsafe { windows::Win32::UI::WindowsAndMessaging::GetSystemMetrics(metric) };
+    shrink(image, size.max(0) as u32)
 }
 
 /// Windows (issue #117): the taskbar button shows a window's ICON_BIG, but
 /// tauri's `icon()` / `set_icon()` go to tao's `set_window_icon`, which sets
 /// ICON_SMALL only. With no big icon and no class icon the taskbar falls back
-/// to the shell's blank-window icon. Put the same image on as the big icon,
-/// and redo the small one at its real size (see [`shrink`]).
+/// to the shell's blank-window icon. Put both on, at the size Windows asks for
+/// (see [`shrink`]).
 /// Call it after building a window and whenever its icon changes; elsewhere
 /// it does nothing.
-pub fn set_taskbar_icon(window: &tauri::Window, image: &Image<'_>) {
+pub fn set_taskbar_icon(window: &tauri::Window, icon: &AppIcon) {
     #[cfg(windows)]
     {
-        let (w, h) = (image.width(), image.height());
-        let owned = Image::new_owned(image.rgba().to_vec(), w, h);
+        use windows::Win32::UI::WindowsAndMessaging::{SM_CXICON, SM_CXSMICON};
+        let big = at_metric(&icon.big, SM_CXICON);
+        let small = at_metric(&icon.small, SM_CXSMICON);
         let target = window.clone();
         let _ = window.run_on_main_thread(move || {
-            win_icon::set(&target, &owned, win_icon::BIG);
-            win_icon::set(&target, &small(owned), win_icon::SMALL);
+            win_icon::set(&target, &big, win_icon::BIG);
+            win_icon::set(&target, &small, win_icon::SMALL);
         });
     }
     #[cfg(not(windows))]
-    let _ = (window, image);
+    let _ = (window, icon);
 }
 
 /// The WM_SETICON half of [`set_taskbar_icon`].
@@ -320,12 +354,14 @@ pub fn apply(app: &AppHandle, s: &Settings, force: bool) {
         *applied = Some(choice.to_string());
     }
     crate::tray::refresh_badge(app);
-    let bytes = wanted_bytes(app, s);
-    let Ok(image) = Image::from_bytes(&bytes) else {
-        return;
-    };
+    let icon = current(app);
     for window in app.windows().into_values() {
-        set_window_icon(&window, &image);
+        set_window_icon(&window, &icon);
+    }
+    #[cfg(windows)]
+    {
+        crate::shortcut::refresh(app);
+        crate::aumid::refresh_logo(app, s);
     }
     // Accounts with a photo keep it on their own window.
     for account in crate::accounts::load(app).accounts {
@@ -334,7 +370,7 @@ pub fn apply(app: &AppHandle, s: &Settings, force: bool) {
     #[cfg(target_os = "macos")]
     set_dock_icon(
         app,
-        (choice != crate::settings::ACCENTS[0]).then_some(bytes),
+        (choice != crate::settings::ACCENTS[0]).then(|| wanted_bytes(app, s)),
     );
 }
 
@@ -462,6 +498,6 @@ mod tests {
     #[test]
     fn reads_the_size_from_the_header() {
         assert_eq!(png_size(&header(300, 200)), Some((300, 200)));
-        assert_eq!(png_size(DEFAULT_ICON), Some((128, 128)));
+        assert_eq!(png_size(DEFAULT_ICON), Some((256, 256)));
     }
 }

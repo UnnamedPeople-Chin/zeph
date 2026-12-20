@@ -30,28 +30,44 @@ pub fn register(app: &AppHandle) {
         let config = app.config();
         let aumid = &config.identifier;
         let display = config.product_name.as_deref().unwrap_or("Zeph");
-        let icon =
-            app.path().app_local_data_dir().ok().and_then(|dir| {
-                write_icon(&dir, crate::look::logo_png(&crate::settings::load(app)))
-            });
+        let icon = logo_file(app, &crate::settings::load(app));
         win::register(aumid, display, icon.as_deref());
     }
+}
+
+/// Point the registration at the logo now chosen in Settings → Look.
+#[cfg(windows)]
+pub fn refresh_logo(app: &AppHandle, s: &crate::settings::Settings) {
+    let config = app.config();
+    let display = config.product_name.as_deref().unwrap_or("Zeph");
+    let icon = logo_file(app, s);
+    if let Err(e) = win::write_registry(&config.identifier, display, icon.as_deref()) {
+        crate::dlog::log(&format!("aumid: could not update the logo: {e:?}"));
+    }
+}
+
+/// One file per colour, so Windows never shows a cached one under the same name.
+#[cfg(windows)]
+fn logo_file(app: &AppHandle, s: &crate::settings::Settings) -> Option<std::path::PathBuf> {
+    let dir = app.path().app_local_data_dir().ok()?;
+    let name = format!("notification-logo-{}.png", crate::look::logo_accent(s));
+    write_icon(&dir.join(name), crate::look::toast_png(s))
 }
 
 /// The logo Windows shows in the toast header (issue #40). The registry's
 /// `IconUri` must name an image file, so the bundled PNG is written next to the
 /// app's data; it is rewritten only when its bytes differ.
 #[cfg(windows)]
-fn write_icon(dir: &std::path::Path, icon: &[u8]) -> Option<std::path::PathBuf> {
-    let path = dir.join("notification-logo.png");
-    if std::fs::read(&path).ok().as_deref() != Some(icon) {
-        let written = std::fs::create_dir_all(dir).and_then(|()| std::fs::write(&path, icon));
+fn write_icon(path: &std::path::Path, icon: &[u8]) -> Option<std::path::PathBuf> {
+    if std::fs::read(path).ok().as_deref() != Some(icon) {
+        let dir = path.parent()?;
+        let written = std::fs::create_dir_all(dir).and_then(|()| std::fs::write(path, icon));
         if let Err(e) = written {
             crate::dlog::log(&format!("aumid: could not write the toast logo: {e}"));
             return None;
         }
     }
-    Some(path)
+    Some(path.to_path_buf())
 }
 
 #[cfg(windows)]
@@ -95,7 +111,7 @@ mod win {
     /// and, when the logo was written, an `IconUri` (both REG_SZ). Idempotent —
     /// overwritten on every launch, which also self-heals a Start-Menu shortcut
     /// that lost its AUMID property.
-    fn write_registry(
+    pub fn write_registry(
         aumid: &str,
         display_name: &str,
         icon: Option<&Path>,

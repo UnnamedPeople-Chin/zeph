@@ -35,6 +35,7 @@ mod proxy;
 mod scrollbars;
 mod sessions;
 mod settings;
+mod shortcut;
 #[cfg(all(windows, debug_assertions))]
 mod smoke;
 mod sound;

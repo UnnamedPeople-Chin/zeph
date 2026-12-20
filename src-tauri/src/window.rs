@@ -659,7 +659,7 @@ pub(crate) fn build_account_window(
         .inner_size(1100.0, 800.0)
         .min_inner_size(560.0, 480.0)
         .decorations(crate::decorations::show(app))
-        .icon(icon.clone())?;
+        .icon(icon.big.clone())?;
     let builder = account_webview!(builder, app, label).visible(!start_hidden);
 
     // macOS: WKWebView can deliver Finder drops directly to WhatsApp's own drop

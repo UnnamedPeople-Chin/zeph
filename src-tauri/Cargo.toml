@@ -50,6 +50,7 @@ zbus_polkit = "5.0.0"
 webview2-com = "0.39"
 windows = { version = "0.62", features = [
   "Win32_Foundation",         # existing
+  "Win32_Storage_FileSystem", # IShellLinkW::GetPath (shortcut.rs)
   "Win32_System_Com",         # existing (webview2 permission handler)
   "Security_Credentials_UI",  # UserConsentVerifier + result/availability enums
   "Win32_System_WinRT",       # IUserConsentVerifierInterop

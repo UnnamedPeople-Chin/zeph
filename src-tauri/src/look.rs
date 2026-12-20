@@ -38,6 +38,28 @@ pub fn logo_png(s: &Settings) -> &'static [u8] {
     }
 }
 
+/// The logo drawn for 32 px and less, without an unread dot.
+pub fn small_png(s: &Settings) -> &'static [u8] {
+    match logo_accent(s) {
+        "ember" => include_bytes!("../icons/accents/ember-tray.png"),
+        "iris" => include_bytes!("../icons/accents/iris-tray.png"),
+        "moss" => include_bytes!("../icons/accents/moss-tray.png"),
+        _ => include_bytes!("../icons/tray.png"),
+    }
+}
+
+/// The logo in a notification's header: the small artwork at 40 px, from which
+/// Windows scales cleanly (it shows 16 px at 100 % scaling, 20 px at 125 %…).
+#[cfg(windows)]
+pub fn toast_png(s: &Settings) -> &'static [u8] {
+    match logo_accent(s) {
+        "ember" => include_bytes!("../icons/accents/ember-toast.png"),
+        "iris" => include_bytes!("../icons/accents/iris-toast.png"),
+        "moss" => include_bytes!("../icons/accents/moss-toast.png"),
+        _ => include_bytes!("../icons/toast.png"),
+    }
+}
+
 /// Windows and Linux; the macOS menu bar uses a template image (see `tray`).
 #[cfg(not(target_os = "macos"))]
 pub fn tray_png(s: &Settings, unread: bool) -> &'static [u8] {
@@ -45,11 +67,8 @@ pub fn tray_png(s: &Settings, unread: bool) -> &'static [u8] {
         ("ember", true) => include_bytes!("../icons/accents/ember-unread.png"),
         ("iris", true) => include_bytes!("../icons/accents/iris-unread.png"),
         ("moss", true) => include_bytes!("../icons/accents/moss-unread.png"),
-        ("ember", false) => include_bytes!("../icons/accents/ember-tray.png"),
-        ("iris", false) => include_bytes!("../icons/accents/iris-tray.png"),
-        ("moss", false) => include_bytes!("../icons/accents/moss-tray.png"),
         (_, true) => include_bytes!("../icons/tray-unread.png"),
-        (_, false) => include_bytes!("../icons/tray.png"),
+        (_, false) => small_png(s),
     }
 }
 

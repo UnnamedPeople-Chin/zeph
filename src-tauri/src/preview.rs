@@ -2919,7 +2919,7 @@ pub fn open_preview_window(app: &AppHandle, path: PathBuf, is_temp: bool) {
         {
             builder = builder.data_directory(dir);
         }
-        let built = builder.icon(icon.clone()).and_then(|b| b.build());
+        let built = builder.icon(icon.big.clone()).and_then(|b| b.build());
         match built {
             Ok(win) => {
                 crate::dlog::log("preview: window opened");
