@@ -250,7 +250,7 @@ fn announce(app: &AppHandle, rel: &Release) {
     crate::notify::show_update(
         app,
         &trf("Zeph {0} está disponível", &[&rel.version]),
-        &tr("Abra Configurações → Atualizações para ver as novidades e instalar."),
+        &tr("Abra Configurações → Sistema → Sobre o Zeph para ver as novidades e instalar."),
     );
 }
 
@@ -312,7 +312,7 @@ fn finish(app: &AppHandle, rel: &Release, outcome: Outcome, auto: bool) {
                 crate::notify::show_update(
                     app,
                     &trf("Zeph {0} foi instalado", &[&rel.version]),
-                    &tr("Reinicie o Zeph para usar a nova versão (Configurações → Atualizações)."),
+                    &tr("Reinicie o Zeph para usar a nova versão (Configurações → Sistema → Sobre o Zeph)."),
                 );
             }
         }
@@ -406,7 +406,7 @@ fn run_install(app: &AppHandle, auto: bool) {
         crate::notify::show_update(
             app,
             &trf("Zeph {0} está pronto para instalar", &[&rel.version]),
-            &tr("Abra Configurações → Atualizações e clique em Reiniciar e instalar."),
+            &tr("Abra Configurações → Sistema → Sobre o Zeph e clique em Reiniciar e instalar."),
         );
         return;
     }

@@ -1,0 +1,50 @@
+# Changelog
+
+All notable changes to Zeph. Each release's full notes are on the
+[Releases page](https://github.com/UnnamedPeople-Chin/zeph/releases), and
+Zeph shows them in **Settings → System → About Zeph** when an update is ready.
+
+## Unreleased
+
+### Added
+
+- **Report a problem** in Settings → System. It copies a report with the
+  version, system, WebView engine, account count, mode and the last 200 log
+  lines. Profile paths, the user name, emails, WhatsApp ids and phone
+  numbers are hidden first, and nothing is sent on its own: you check the
+  text and paste it on GitHub or in a message.
+- After a crash, Zeph offers to open that report the next time it starts.
+- A bug report form on GitHub, with the version and system filled in when you
+  open it from Zeph.
+
+### Fixed
+
+- Update notifications now point to Settings → System → About Zeph, where the
+  updates live since the new Settings.
+
+## 1.0.0 — 2026-12-21
+
+First release of Zeph, a desktop client for WhatsApp Web built on Rust and
+Tauri v2. It started as a fork of [whatRust](https://github.com/karem505/whatRust)
+by Karem (MIT).
+
+### Added
+
+- New Settings: an overview page, search across every setting, and changes
+  that save as you make them.
+- Accent colours (Breeze, Ember, Iris, Moss) and logo styles, followed by the
+  account bar, lock screen, preview window and optionally WhatsApp itself.
+  Light and dark themes, and animations with a reduced-motion setting.
+- A colour per account, shown on the avatar, window border and title.
+- Focus, Work and Personal modes from the account bar or the tray.
+- Quick-Peek previews for Word documents, slides and spreadsheets, with
+  search, zoom and `Esc` to close.
+- Any name above the chat list: WhatsApp, Zeph, or your own.
+
+### Fixed
+
+- `Esc` closes the preview window.
+- The Zeph name above the chat list is no longer clipped.
+- The taskbar icon follows the accent at once, and the account menu closes
+  when expected.
+- Flatpak: starting at login runs the right command.
