@@ -63,6 +63,9 @@ modules:
         dest: settings-ui
       - type: file
         path: LICENSE
+      # Built into the app for "What's new" (src-tauri/src/whatsnew.rs).
+      - type: file
+        path: CHANGELOG.md
       - flatpak/cargo-sources.json
       - type: file
         path: flatpak/io.github.unnamedpeoplechin.zeph.desktop
