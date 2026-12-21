@@ -29,7 +29,7 @@
 
 Official desktop messaging clients typically ship an entire Electron/Chromium runtime per app, consuming hundreds of megabytes of RAM before a single chat is opened. **Zeph** solves this by wrapping the official `web.whatsapp.com` inside your operating system's native webview (**WebView2** on Windows, **WKWebView** on macOS, **WebKitGTK** on Linux) powered by a lean **Rust + Tauri v2** core.
 
-Beyond low overhead, Zeph adds desktop-first capabilities that a browser tab cannot provide: isolated multi-account sessions, instant switching between 3 navigation layouts, sandboxed in-app document/archive Quick-Peek, Argon2id/biometric app lock with private locked notifications, and native `whatsapp://` deep-link handling (including chats, group invites, and channels).
+Beyond low overhead, Zeph adds desktop-first capabilities that a browser tab cannot provide: isolated multi-account sessions with a colour per account, one-click Focus, Work and Personal modes, instant switching between 3 navigation layouts, sandboxed in-app document/archive Quick-Peek, Argon2id/biometric app lock with private locked notifications, and native `whatsapp://` deep-link handling (including chats, group invites, and channels).
 
 > **Disclaimer:** Zeph is an independent, unofficial open-source project and is not affiliated with, endorsed by, or sponsored by WhatsApp or Meta.
 
@@ -40,22 +40,32 @@ Beyond low overhead, Zeph adds desktop-first capabilities that a browser tab can
 <table>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/screenshots/settings-appearance.png" alt="Zeph Settings — Appearance & 3 Navigation Styles" style="border-radius:10px;" /><br />
-      <sub><i>Settings → Appearance: instant switching between Minimal, Top Tabs, and Left Avatar Rail</i></sub>
+      <img src="docs/screenshots/settings-look.png" alt="Zeph Settings — Look" style="border-radius:10px;" /><br />
+      <sub><i>Settings → Look: accent colour, logo, theme and WhatsApp colours</i></sub>
     </td>
     <td align="center" width="50%">
-      <img src="docs/screenshots/settings-notifications.png" alt="Zeph Settings — Notifications & Private Locked Alerts" style="border-radius:10px;" /><br />
-      <sub><i>Settings → Notifications: native OS alerts, custom sound, quiet hours &amp; private locked notifications</i></sub>
+      <img src="docs/screenshots/settings-accounts.png" alt="Zeph Settings — Accounts" style="border-radius:10px;" /><br />
+      <sub><i>Settings → Accounts: a colour per account and work accounts for Work mode</i></sub>
     </td>
   </tr>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/screenshots/profile-picker.png" alt="Zeph Multi-Account Profile Picker" style="border-radius:10px;" /><br />
-      <sub><i>Multi-Account Profile Picker with isolated sessions and per-account unread badges</i></sub>
+      <img src="docs/screenshots/profile-picker.png" alt="Zeph account picker" style="border-radius:10px;" /><br />
+      <sub><i>Account picker with per-account colours, unread badges and the active mode</i></sub>
     </td>
     <td align="center" width="50%">
-      <img src="docs/screenshots/lock-screen.png" alt="Zeph App Lock Screen with Argon2id & Windows Hello" style="border-radius:10px;" /><br />
-      <sub><i>Frameless App Lock Screen with Argon2id password protection &amp; Windows Hello biometrics</i></sub>
+      <img src="docs/screenshots/lock-screen.png" alt="Zeph app lock screen" style="border-radius:10px;" /><br />
+      <sub><i>App lock with an Argon2id password, Windows Hello optional</i></sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/preview-document.png" alt="Zeph Quick-Peek — Word document" style="border-radius:10px;" /><br />
+      <sub><i>Quick-Peek: Word documents laid out page by page, with search and zoom</i></sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/preview-slides.png" alt="Zeph Quick-Peek — PowerPoint slides" style="border-radius:10px;" /><br />
+      <sub><i>Quick-Peek: slides with shapes, images and tables where PowerPoint puts them</i></sub>
     </td>
   </tr>
 </table>
@@ -66,11 +76,14 @@ Beyond low overhead, Zeph adds desktop-first capabilities that a browser tab can
 
 ### 🗂️ Multi-Account & Workspace Ergonomics
 - **Isolated Multi-Account Sessions:** Run multiple WhatsApp numbers simultaneously with separate storage/cookies, per-account unread badges, custom account avatars, and `Ctrl+1`–`Ctrl+9` (`Cmd` on macOS) quick switching.
-- **3 Instant Navigation Styles:** Switch live without restarting between **Minimal** (header controls), **Top Tabs**, and **Left Avatar Rail** in *Settings → Appearance*.
+- **A Colour per Account:** Pick one of six colours per account. The avatar, the window border and the window title all show it, so you always know which number is open.
+- **Focus, Work & Personal Modes:** One click in the account bar or the tray. *Focus* silences every account, *Work* lets only accounts marked as work notify and turns on the privacy blur and lock-on-hide, *Personal* keeps work accounts quiet.
+- **3 Instant Navigation Styles:** Switch live without restarting between **Minimal** (header controls), **Top Tabs**, and **Left Avatar Rail** in *Settings → Look*.
 - **Idle Account Sleep:** Optionally unload inactive background accounts after 1–24 hours to reclaim RAM, automatically waking them on switch.
 
 ### 🔍 In-App Quick-Peek & File Handling
 - **Sandboxed Quick-Peek Preview:** Inspect received `DOCX`, `XLSX`, `PPTX`, `ZIP`, images, text/code, audio, and video directly inside a dedicated local preview window without cluttering your Downloads folder.
+- **Documents as Their Apps Show Them:** Word files on real pages with margins, tabs, tables, headers and page numbers; slides with shapes and images where PowerPoint puts them; spreadsheets with sticky headers and formatted dates, percentages and currencies. Search with `Ctrl+F`, zoom around the pointer with `Ctrl` + scroll.
 - **Smart Transfer Guard & Batch ZIP Extraction:** Automatically skips Quick-Peek overlays while a file is uploading/downloading, and optionally extracts multi-file WhatsApp batch `.zip` downloads into a clean folder.
 - **Custom Download Directory & Native Save Dialogs:** Choose a persistent default download folder with automatic fallback to system Downloads if unavailable.
 
@@ -166,7 +179,7 @@ node settings-ui/i18n.test.mjs
 node settings-ui/panel.test.mjs
 node settings-ui/notes.test.mjs
 
-# 3. Run Rust formatting, linter, and unit tests (284 tests)
+# 3. Run Rust formatting, linter, and unit tests (319 tests)
 cargo fmt --manifest-path src-tauri/Cargo.toml --check
 cargo clippy --manifest-path src-tauri/Cargo.toml --locked -- -D warnings
 cargo test --manifest-path src-tauri/Cargo.toml --locked --lib
