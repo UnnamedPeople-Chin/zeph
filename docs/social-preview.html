@@ -1,96 +1,126 @@
 <!doctype html>
 <html><head><meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=VT323&family=Pixelify+Sans:wght@500;700&display=block" rel="stylesheet">
 <style>
-:root{--bg:#0b1220;--card:#131e31;--card2:#18253b;--fg:#e8eef8;--dim:#a3b3cb;--faint:#6b7f9e;--line:#24344e;--accent:#22d3ee;--accent-soft:#22d3ee1f;--accent-line:#22d3ee66;
---sans:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;--mono:"Cascadia Mono","Cascadia Code",Consolas,monospace}
+:root{--ink:#14062e;--night:#1b0b45;--lav:#c9b8ff;--pink:#ff6ad5;--cyan:#5cf2ff;--lime:#c6ff5c;--chrome1:#ffffff;--chrome2:#b9c2ff;--chrome3:#7d6bff;
+--px:"Pixelify Sans",monospace;--hd:"Silkscreen",monospace;--term:"VT323",monospace}
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{width:1280px;height:640px;background:var(--bg);color:var(--fg);font-family:var(--sans);-webkit-font-smoothing:antialiased;overflow:hidden}
-body{position:relative;background:radial-gradient(900px 520px at 88% 30%,#0e7490 0%,transparent 60%) , var(--bg);background-blend-mode:normal}
-body::before{content:"";position:absolute;inset:0;background:radial-gradient(700px 480px at 85% 35%,#22d3ee14,transparent 70%)}
-.left{position:absolute;left:66px;top:58px;width:590px;bottom:44px}
-.brand{display:flex;align-items:center;gap:16px}
-.logo{width:48px;height:48px;border-radius:12px;background:linear-gradient(135deg,#0b1220,#112238);box-shadow:inset 0 0 0 1px #22d3ee55;display:grid;place-items:center}
-.logo svg{width:34px;height:34px}
-.name{font-size:27px;font-weight:700;letter-spacing:-.01em;line-height:1}
-.meta{font-family:var(--mono);font-size:13.5px;color:var(--dim);margin-top:6px}
-h1{margin-top:84px;font-size:53px;line-height:1.04;font-weight:750;letter-spacing:-.025em}
-h1 em{font-style:normal;color:var(--accent)}
-.sub{margin-top:22px;font-size:19px;line-height:1.5;color:var(--dim);max-width:500px;text-wrap:pretty}
-.chips{position:absolute;left:0;bottom:58px;display:flex;gap:10px}
-.chip{white-space:nowrap;display:flex;align-items:center;gap:9px;height:36px;padding:0 12px 0 7px;border-radius:9px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line);font-size:14px;font-weight:600}
-.chip kbd{font-family:var(--mono);font-size:12.5px;font-weight:600;color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent-line);border-radius:6px;padding:3px 7px}
-.chip.plain{padding:0 12px;font-family:var(--mono);font-weight:500;color:var(--dim)}
-.foot{position:absolute;left:0;bottom:0;font-family:var(--mono);font-size:14px;color:var(--faint)}
-/* right: window mock */
-.win{position:absolute;left:676px;top:66px;width:540px;height:430px;border-radius:16px;background:var(--bg);box-shadow:0 0 0 1px #2c3f5c,0 30px 60px -20px #000c;overflow:hidden}
-.bar{height:50px;display:flex;align-items:center;gap:10px;padding:0 12px 0 14px;border-bottom:1px solid var(--line)}
-.bar .mark{width:22px;height:22px}
-.acct{display:flex;align-items:center;gap:7px;font-size:14px;font-weight:600;margin-left:6px}
-.acct svg{width:17px;height:17px;color:var(--dim)}
-.sp{flex:1}
-.mode{display:flex;align-items:center;gap:7px;height:32px;padding:0 12px;border-radius:9px;background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent-line);color:var(--accent);font-size:13.5px;font-weight:650}
-.mode svg,.set svg{width:16px;height:16px}
-.set{display:flex;align-items:center;gap:7px;height:32px;padding:0 8px;color:var(--fg);font-size:13.5px;font-weight:600}
-.body{padding:22px 24px}
-.ttl{font-size:13px;color:var(--dim);font-weight:600;letter-spacing:.02em;text-transform:uppercase;margin-bottom:12px}
-.rows{display:flex;flex-direction:column;gap:8px}
-.row{display:flex;align-items:center;gap:13px;height:60px;padding:0 14px;border-radius:12px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line)}
-.row.on{box-shadow:inset 0 0 0 1.5px var(--accent-line)}
-.av{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;font-weight:700;font-size:16px}
-.who{flex:1;min-width:0}
-.who b{display:block;font-size:15px;font-weight:650}
-.who span{display:block;font-size:12.5px;color:var(--dim);margin-top:2px}
-.badge{min-width:22px;height:22px;border-radius:11px;padding:0 7px;background:var(--accent);color:#0b1220;font-size:12px;font-weight:750;display:grid;place-items:center}
-.mute{font-family:var(--mono);font-size:11.5px;color:var(--faint);background:#ffffff0a;border-radius:6px;padding:3px 7px}
-.status{position:absolute;left:0;right:0;bottom:0;height:46px;display:flex;align-items:center;gap:10px;padding:0 18px;border-top:1px solid var(--line);font-family:var(--mono);font-size:12.5px;color:var(--dim)}
-.dot{width:7px;height:7px;border-radius:50%;background:var(--accent)}
-/* floating preview card */
-.peek{position:absolute;left:964px;top:388px;width:276px;border-radius:14px;background:var(--card2);box-shadow:0 0 0 1px #2c3f5c,0 24px 48px -12px #000d;overflow:hidden}
-.peek .hd{display:flex;align-items:center;gap:9px;height:42px;padding:0 12px;border-bottom:1px solid var(--line)}
-.tag{font-family:var(--mono);font-size:11px;font-weight:600;color:var(--accent);background:var(--accent-soft);border-radius:5px;padding:2px 6px}
-.peek .hd b{font-size:13px;font-weight:650}
-.page{margin:12px auto 0;width:150px;height:92px;background:#f6f7fb;border-radius:3px 3px 0 0;padding:12px 14px 0}
-.ln{height:5px;border-radius:3px;background:#c9cfdb;margin-bottom:6px}
-.ln.h{width:70%;margin:0 auto 9px;background:#8d96a8}
-.peek .ft{display:flex;justify-content:space-between;height:34px;align-items:center;padding:0 12px;border-top:1px solid var(--line);font-family:var(--mono);font-size:11.5px;color:var(--dim)}
+html,body{width:1280px;height:640px;overflow:hidden}
+body{position:relative;background:linear-gradient(180deg,#120530 0%,#2a0f6b 48%,#5b1d9e 70%,#ff5fc8 100%);font-family:var(--px);color:#fff}
+/* dithered stars */
+.stars{position:absolute;inset:0;background-image:radial-gradient(#fff 1px,transparent 1.5px),radial-gradient(#c9b8ff 1px,transparent 1.5px);background-size:96px 88px,140px 120px;background-position:10px 14px,60px 50px;opacity:.55;image-rendering:pixelated}
+/* sun with scanline bands */
+.sun{position:absolute;left:420px;top:340px;width:300px;height:300px;border-radius:50%;background:linear-gradient(180deg,#fff27a 0%,#ffb35c 40%,#ff5fc8 75%);
+ -webkit-mask:repeating-linear-gradient(180deg,#000 0 14px,transparent 14px 20px);mask:repeating-linear-gradient(180deg,#000 0 14px,transparent 14px 20px);opacity:.95}
+/* perspective grid floor */
+.floor{position:absolute;left:-200px;right:-200px;bottom:-40px;height:260px;transform:perspective(380px) rotateX(62deg);transform-origin:50% 100%;
+ background:linear-gradient(#ff6ad5 2px,transparent 2px) 0 0/100% 34px, linear-gradient(90deg,#ff6ad5 2px,transparent 2px) 0 0/64px 100%, linear-gradient(180deg,#2a0f6b,#14062e);opacity:.9}
+.floor::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#2a0f6b 0%,transparent 35%)}
+/* left */
+.left{position:absolute;left:64px;top:52px;width:600px}
+.logo-row{display:flex;align-items:center;gap:18px}
+canvas.logo{width:72px;height:72px;image-rendering:pixelated;background:#14062e;box-shadow:0 0 0 4px #fff,6px 6px 0 4px #14062e}
+.word{font-family:var(--hd);font-weight:700;font-size:96px;line-height:.9;letter-spacing:2px;
+ background:linear-gradient(180deg,#ffffff 0%,#e8e6ff 38%,#8f7bff 52%,#ffffff 60%,#c9b8ff 100%);-webkit-background-clip:text;background-clip:text;color:transparent;
+ filter:drop-shadow(5px 5px 0 #14062e) drop-shadow(0 0 0 #000)}
+.ver{font-family:var(--hd);font-size:15px;color:var(--lime);background:#14062e;padding:4px 8px;box-shadow:0 0 0 3px var(--lime);margin-left:6px;align-self:flex-start;margin-top:10px}
+.term{margin-top:30px;font-family:var(--term);font-size:42px;line-height:1;color:var(--cyan);text-shadow:3px 3px 0 #14062e}
+.term b{color:#fff;font-weight:400}
+.cur{display:inline-block;width:20px;height:34px;background:var(--cyan);vertical-align:-4px;margin-left:4px;box-shadow:3px 3px 0 #14062e}
+.sub{margin-top:14px;font-family:var(--term);font-size:28px;line-height:1.15;color:#efe9ff;text-shadow:2px 2px 0 #14062e;max-width:560px}
+.stickers{margin-top:28px;display:flex;gap:14px}
+.st{font-family:var(--hd);font-size:13px;padding:8px 10px 7px;white-space:nowrap;color:#14062e;box-shadow:inset -3px -3px 0 #0003,inset 3px 3px 0 #fff8,0 0 0 3px #14062e,4px 4px 0 3px #14062e}
+.st.a{background:var(--lime)}.st.b{background:var(--cyan)}.st.c{background:#ffd75c}.st.d{background:var(--pink);color:#fff}
+.url{position:absolute;left:64px;bottom:26px;font-family:var(--term);font-size:26px;color:#fff;background:#14062ecc;padding:3px 10px;box-shadow:0 0 0 3px #fff}
+/* retro window */
+.win{position:absolute;left:744px;top:58px;width:470px;background:#d9d2ff;box-shadow:inset -4px -4px 0 #7d6bff,inset 4px 4px 0 #fff,0 0 0 4px #14062e,10px 10px 0 4px #14062e}
+.tb{height:40px;margin:6px 6px 0;display:flex;align-items:center;gap:10px;padding:0 6px 0 10px;background:linear-gradient(90deg,#ff3fc1,#8f5cff 55%,#3fd9ff);color:#fff;font-family:var(--hd);font-size:17px;text-shadow:2px 2px 0 #14062e}
+.tb .sp{flex:1}
+.tbtn{width:26px;height:24px;background:#d9d2ff;color:#14062e;font-family:var(--hd);font-size:14px;display:grid;place-items:center;text-shadow:none;box-shadow:inset -3px -3px 0 #7d6bff,inset 3px 3px 0 #fff,0 0 0 2px #14062e}
+.menu{display:flex;gap:18px;padding:8px 14px 6px;font-family:var(--term);font-size:24px;color:#14062e}
+.menu u{text-decoration:none;border-bottom:2px solid #14062e}
+.pane{margin:0 10px 10px;background:#14062e;padding:14px;box-shadow:inset 3px 3px 0 #7d6bff}
+.row{display:flex;align-items:center;gap:14px;padding:9px 10px;margin-bottom:8px;background:#22104f;box-shadow:inset -3px -3px 0 #0006,inset 3px 3px 0 #ffffff1a}
+.row.on{background:#33137a;box-shadow:inset -3px -3px 0 #0006,inset 3px 3px 0 #ffffff1a,0 0 0 3px var(--cyan)}
+.av{width:44px;height:44px;display:grid;place-items:center;font-family:var(--px);font-weight:700;font-size:26px;color:#14062e;box-shadow:inset -4px -4px 0 #0004,inset 4px 4px 0 #fff7}
+.nm{flex:1;font-family:var(--hd);font-size:17px;line-height:1.05}
+.nm span{display:block;font-family:var(--term);font-size:21px;color:#b9a8ff;margin-top:2px}
+.ub{font-family:var(--hd);font-size:15px;background:var(--pink);color:#fff;padding:5px 8px 4px;box-shadow:0 0 0 2px #fff}
+.zz{font-family:var(--term);font-size:24px;color:#8f7bd8}
+.bar{margin-top:6px;font-family:var(--term);font-size:22px;color:var(--lime);display:flex;align-items:center;gap:10px}
+.prog{flex:1;height:20px;background:#22104f;box-shadow:0 0 0 2px var(--lime);display:flex;gap:3px;padding:3px}
+.prog i{width:14px;background:var(--lime)}
+/* popup dialog */
+.pop{position:absolute;left:676px;top:432px;width:350px;background:#fff6a8;box-shadow:inset -4px -4px 0 #e0b84a,inset 4px 4px 0 #fff,0 0 0 4px #14062e,8px 8px 0 4px #14062e}
+.pop .ptb{height:30px;margin:5px 5px 0;background:linear-gradient(90deg,#14062e,#5b1d9e);color:#fff;font-family:var(--hd);font-size:14px;display:flex;align-items:center;padding:0 8px;gap:8px}
+.pop p{padding:10px 14px 12px;font-family:var(--term);font-size:25px;line-height:1.05;color:#14062e}
+.pop p b{font-family:var(--hd);font-weight:700;font-size:16px}
+/* sparkles */
+.spk{position:absolute;width:30px;height:30px;image-rendering:pixelated}
+.spk::before,.spk::after{content:"";position:absolute;background:#fff}
+.spk::before{left:12px;top:0;width:6px;height:30px}
+.spk::after{left:0;top:12px;width:30px;height:6px}
+.spk.s{transform:scale(.6)}.spk.c::before,.spk.c::after{background:var(--cyan)}.spk.p::before,.spk.p::after{background:var(--pink)}
+/* pixel cursor */
+canvas.cursor{position:absolute;left:1150px;top:196px;width:40px;height:56px;image-rendering:pixelated}
 </style></head><body>
+<div class="stars"></div>
+<div class="sun"></div>
+<div class="floor"></div>
+
 <div class="left">
-  <div class="brand">
-    <div class="logo"><svg viewBox="0 0 34 34" fill="none" stroke="#22d3ee" stroke-width="3" stroke-linecap="round"><path d="M7 11c6-4 11 3 19-1 M6 18c6-4 13 3 21-1 M9 25c6-4 9 2 15-1"/></svg></div>
-    <div><div class="name">Zeph</div><div class="meta">Windows · macOS · Linux · Tauri v2 + Rust · MIT</div></div>
+  <div class="logo-row">
+    <canvas class="logo" id="logo" width="18" height="18"></canvas>
+    <div class="word">ZEPH</div>
+    <div class="ver">v1.0</div>
   </div>
-  <h1>WhatsApp on desktop,<br><em>without the bloat.</em></h1>
-  <p class="sub">A light, native WhatsApp Web client: every account in its own colour, one-click Focus and Work modes, file previews and an app lock.</p>
-  <div class="chips">
-    <div class="chip"><kbd>Ctrl 1–9</kbd>Switch accounts</div>
-    <div class="chip"><kbd>Ctrl+Shift+P</kbd>Privacy blur</div>
-    <div class="chip plain">~3 MB</div>
+  <div class="term">&gt; <b>whatsapp</b>, but make it desktop<span class="cur"></span></div>
+  <div class="sub">tiny native client for windows, mac &amp; linux.<br>all ur accounts, one window. no electron bloat.</div>
+  <div class="stickers">
+    <span class="st a">★ MULTI-ACCOUNT</span>
+    <span class="st b">☾ FOCUS MODE</span>
+    <span class="st c">▣ FILE PEEK</span>
+    <span class="st d">♥ APP LOCK</span>
   </div>
-  <div class="foot">github.com/UnnamedPeople-Chin/zeph · v1.0.0</div>
 </div>
+<div class="url">github.com/UnnamedPeople-Chin/zeph</div>
 
 <div class="win">
-  <div class="bar">
-    <svg class="mark" viewBox="0 0 34 34" fill="none" stroke="#22d3ee" stroke-width="3" stroke-linecap="round"><path d="M7 11c6-4 11 3 19-1 M6 18c6-4 13 3 21-1 M9 25c6-4 9 2 15-1"/></svg>
-    <div class="acct"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14c2.2.6 3.5 2.6 3.5 6"/></svg>Work Studio · 4</div>
-    <div class="sp"></div>
-    <div class="mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/></svg>Work</div>
-    <div class="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</div>
+  <div class="tb">ZEPH.EXE<span class="sp"></span><span class="tbtn">_</span><span class="tbtn">□</span><span class="tbtn">×</span></div>
+  <div class="menu"><span><u>F</u>ile</span><span><u>A</u>ccounts</span><span><u>M</u>ode: WORK</span><span><u>H</u>elp</span></div>
+  <div class="pane">
+    <div class="row on"><div class="av" style="background:#5cf2ff">W</div><div class="nm">WORK STUDIO<span>3 new msgs !!</span></div><span class="ub">★3</span></div>
+    <div class="row"><div class="av" style="background:#c6ff5c">P</div><div class="nm">PERSONAL<span>shh... muted rn</span></div><span class="zz">zZz</span></div>
+    <div class="row"><div class="av" style="background:#ff9ce5">D</div><div class="nm">DEV CREW<span>shh... muted rn</span></div><span class="zz">zZz</span></div>
+    <div class="bar">LOADING VIBES<div class="prog"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
   </div>
-  <div class="body">
-    <div class="ttl">Accounts</div>
-    <div class="rows">
-      <div class="row on"><div class="av" style="background:#172a4d;color:#93b8fb">W</div><div class="who"><b>Work Studio</b><span>Work account · notifying</span></div><div class="badge">4</div></div>
-      <div class="row"><div class="av" style="background:#183b29;color:#6ee7a8">P</div><div class="who"><b>Personal</b><span>Quiet in Work mode</span></div><span class="mute">muted</span></div>
-      <div class="row"><div class="av" style="background:#31204a;color:#d3a8fb">D</div><div class="who"><b>Dev Community</b><span>Quiet in Work mode</span></div><span class="mute">muted</span></div>
-    </div>
-  </div>
-  <div class="status"><span class="dot"></span>Work mode · blur on</div>
 </div>
 
-<div class="peek">
-  <div class="hd"><span class="tag">DOCX</span><b>report.docx</b></div>
-  <div class="page"><div class="ln h"></div><div class="ln"></div><div class="ln" style="width:85%"></div><div class="ln"></div><div class="ln" style="width:60%"></div></div>
-  <div class="ft"><span>Page 1 of 3</span><span>95%</span></div>
+<div class="pop">
+  <div class="ptb">☾ FOCUS.EXE</div>
+  <p><b>do not disturb: ON</b><br>notifs paused. u got this ♥</p>
 </div>
+
+<i class="spk" style="left:690px;top:40px"></i>
+<i class="spk s c" style="left:1226px;top:24px"></i>
+<i class="spk p" style="left:610px;top:250px"></i>
+<i class="spk s" style="left:560px;top:420px"></i>
+<i class="spk s p" style="left:1230px;top:520px"></i>
+<i class="spk c" style="left:1040px;top:470px"></i>
+<canvas class="cursor" id="cursor" width="10" height="14"></canvas>
+
+<script>
+// Pixel Zeph logo: the three waves drawn small, then scaled up with crisp pixels.
+const c=document.getElementById('logo').getContext('2d');
+c.fillStyle='#14062e';c.fillRect(0,0,18,18);
+const waves=[[3,5,'#5cf2ff'],[2,9,'#ff6ad5'],[4,13,'#c6ff5c']];
+for(const [x0,y,col] of waves){c.fillStyle=col;
+  const len= y===9?14:(y===5?12:10);
+  for(let i=0;i<len;i++){const x=x0+i;const dy=[0,-1,-1,0,0,1,1,0][i%8];c.fillRect(x,y+dy,1,2);} }
+// Pixel arrow cursor.
+const k=document.getElementById('cursor').getContext('2d');
+const art=["X.........","XX........","XWX.......","XWWX......","XWWWX.....","XWWWWX....","XWWWWWX...","XWWWWWWX..","XWWWWWWWX.","XWWWWXXXXX","XWWXWX....","XWX.XWX...","XX..XWX...","X....XX..."];
+art.forEach((r,y)=>[...r].forEach((ch,x)=>{if(ch==='.')return;k.fillStyle=ch==='X'?'#14062e':'#fff';k.fillRect(x,y,1,1);}));
+</script>
 </body></html>
