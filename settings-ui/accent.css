@@ -27,3 +27,25 @@
   --t4-bg: light-dark(#d5eff2, #17373c); --t4-fg: light-dark(#11555c, #67d9e3);
   --t5-bg: light-dark(#fae3de, #42211c); --t5-fg: light-dark(#7d281c, #f59d8e);
 }
+
+/* Backgrounds of the dark theme (Settings -> Look -> Background), for every
+   Zeph page. Each page names its own dark colours with the same tokens; these
+   rules are more specific, so they win wherever the page is dark. The same
+   surfaces go to WhatsApp's page (src-tauri/resources/look.js). zeph, the
+   default, is each page's own midnight blue. */
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"])[data-backdrop="abyss"] { --bg: #03151a; --panel: #061e25; --card: #0a2830; --hover: #10363f; --border: #1a4a55; --line: #1a4a55; --input-border: #5f8e96; --edge: #5f8e96; --switch-off: #5f8e96; --fg: #e3f2f3; --dim: #9cc3c9; --bg-glass: rgba(3, 21, 26, 0.88); } }
+:root[data-theme="dark"][data-backdrop="abyss"] { --bg: #03151a; --panel: #061e25; --card: #0a2830; --hover: #10363f; --border: #1a4a55; --line: #1a4a55; --input-border: #5f8e96; --edge: #5f8e96; --switch-off: #5f8e96; --fg: #e3f2f3; --dim: #9cc3c9; --bg-glass: rgba(3, 21, 26, 0.88); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"])[data-backdrop="graphite"] { --bg: #000000; --panel: #0b0b0c; --card: #141416; --hover: #1e1e21; --border: #2a2a2e; --line: #2a2a2e; --input-border: #6e6e76; --edge: #6e6e76; --switch-off: #6e6e76; --fg: #ececef; --dim: #a6a6ad; --bg-glass: rgba(0, 0, 0, 0.88); } }
+:root[data-theme="dark"][data-backdrop="graphite"] { --bg: #000000; --panel: #0b0b0c; --card: #141416; --hover: #1e1e21; --border: #2a2a2e; --line: #2a2a2e; --input-border: #6e6e76; --edge: #6e6e76; --switch-off: #6e6e76; --fg: #ececef; --dim: #a6a6ad; --bg-glass: rgba(0, 0, 0, 0.88); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"])[data-backdrop="pixel"] { --bg: #120b26; --panel: #1a1136; --card: #221744; --hover: #2f2058; --border: #4a3585; --line: #4a3585; --input-border: #7d6bb8; --edge: #7d6bb8; --switch-off: #7d6bb8; --fg: #efe9ff; --dim: #b8a9e0; --bg-glass: rgba(18, 11, 38, 0.88); } }
+:root[data-theme="dark"][data-backdrop="pixel"] { --bg: #120b26; --panel: #1a1136; --card: #221744; --hover: #2f2058; --border: #4a3585; --line: #4a3585; --input-border: #7d6bb8; --edge: #7d6bb8; --switch-off: #7d6bb8; --fg: #efe9ff; --dim: #b8a9e0; --bg-glass: rgba(18, 11, 38, 0.88); }
+
+/* Pixel also squares every corner and sets headings in a monospaced face, in
+   either theme; the dark theme gets a dot grid behind the page. */
+:root[data-backdrop="pixel"] { --pixel-font: "Cascadia Mono", "JetBrains Mono", ui-monospace, Consolas, "DejaVu Sans Mono", monospace; --pixel-shadow: 4px 4px 0 color-mix(in srgb, var(--accent) 45%, transparent); }
+:root[data-backdrop="pixel"] *, :root[data-backdrop="pixel"] *::before, :root[data-backdrop="pixel"] *::after { border-radius: 0 !important; }
+:root[data-backdrop="pixel"] :is(h1, h2, h3, button, .brand-name, .accent-name) { font-family: var(--pixel-font); letter-spacing: 0; }
+:root[data-backdrop="pixel"] svg { stroke-linecap: square; stroke-linejoin: miter; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"])[data-backdrop="pixel"] body { background-image: radial-gradient(color-mix(in srgb, var(--accent) 22%, transparent) 1px, transparent 1.5px); background-size: 16px 16px; } }
+:root[data-theme="dark"][data-backdrop="pixel"] body { background-image: radial-gradient(color-mix(in srgb, var(--accent) 22%, transparent) 1px, transparent 1.5px); background-size: 16px 16px; }
+:root[data-backdrop="pixel"] :is(.boxed-list, .tile, .upd-panel, .dlg, .lock-card) { box-shadow: var(--pixel-shadow); }

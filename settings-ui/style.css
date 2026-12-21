@@ -217,6 +217,17 @@ button.result:focus-visible { outline-offset: -3px; }
 .accent-card[data-swatch="ember"] { --swatch: #f08058; }
 .accent-card[data-swatch="iris"] { --swatch: #9d88f5; }
 .accent-card[data-swatch="moss"] { --swatch: #82b030; }
+/* Background cards: a small window in each background's own colours. */
+.backdrop-card { --swatch: var(--accent); }
+.backdrop-swatch { display: block; height: 40px; overflow: hidden; border: 1px solid var(--s3); border-radius: 8px; background: linear-gradient(90deg, var(--s1) 0 30%, var(--s0) 30%); }
+.backdrop-swatch svg { display: block; width: 70%; height: 100%; margin-inline-start: 30%; stroke-width: 6; }
+.backdrop-card[data-backdrop-swatch="zeph"] { --s0: #0b1220; --s1: #131e31; --s3: #24344e; }
+.backdrop-card[data-backdrop-swatch="abyss"] { --s0: #03151a; --s1: #0a2830; --s3: #1a4a55; }
+.backdrop-card[data-backdrop-swatch="graphite"] { --s0: #000000; --s1: #141416; --s3: #2a2a2e; }
+.backdrop-card[data-backdrop-swatch="pixel"] { --s0: #120b26; --s1: #221744; --s3: #4a3585; }
+.backdrop-card[data-backdrop-swatch="pixel"] .backdrop-swatch { border-radius: 0; background-image: radial-gradient(color-mix(in srgb, var(--accent) 35%, transparent) 1px, transparent 1.5px), linear-gradient(90deg, var(--s1) 0 30%, var(--s0) 30%); background-size: 8px 8px, auto; }
+.backdrop-card[data-backdrop-swatch="pixel"] :is(.backdrop-swatch svg) { stroke-linecap: square; }
+.backdrop-card[data-backdrop-swatch="pixel"] .accent-name { font-family: "Cascadia Mono", "JetBrains Mono", ui-monospace, Consolas, monospace; }
 :is(.accent-card, .nav-style-card):has(input:checked) { border-color: var(--accent-text); }
 :is(.accent-card, .nav-style-card):has(input:checked)::after { content: ""; position: absolute; inset-inline-end: 12px; bottom: 15px; width: 12px; height: 6px; border: solid var(--accent-text); border-width: 0 0 2.5px 2.5px; transform: rotate(-45deg); }
 :is(.accent-card, .nav-style-card):has(input:focus-visible) { outline: 2px solid var(--accent-text); outline-offset: 2px; }

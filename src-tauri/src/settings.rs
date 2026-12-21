@@ -85,6 +85,11 @@ pub struct Settings {
     /// Accent colour of the settings page: `breeze` (default), `ember`, `iris` or
     /// `moss`. Applies immediately.
     pub accent: String,
+    /// Settings → Look: the dark theme's background, one of `BACKDROPS`: `zeph`
+    /// (default, midnight blue), `abyss`, `graphite` or `pixel` (which also
+    /// squares every corner). Applies immediately, to WhatsApp's page too when
+    /// its colours are Zeph's. See `settings-ui/accent.css`.
+    pub backdrop: String,
     /// Settings → Look: `accent` draws Zeph's logo in the accent colour,
     /// `original` keeps the teal one. `custom_icon` wins over both.
     pub logo: String,
@@ -171,6 +176,7 @@ impl Default for Settings {
             title_bar: crate::decorations::AUTO.to_string(),
             theme: crate::theme::SYSTEM.to_string(),
             accent: ACCENTS[0].to_string(),
+            backdrop: BACKDROPS[0].to_string(),
             logo: crate::look::LOGO_ACCENT.to_string(),
             motion: MOTIONS[0].to_string(),
             page_colors: PAGE_COLORS[0].to_string(),
@@ -208,6 +214,8 @@ pub fn sanitize_rendering(value: &str) -> String {
 /// themselves are in `settings-ui/accent.css`; `resources/integration.js` has
 /// the one WhatsApp pages use and `icons/accents` the logos.
 pub const ACCENTS: [&str; 4] = ["breeze", "ember", "iris", "moss"];
+/// Backgrounds of the dark theme, the default first (see `Settings::backdrop`).
+pub const BACKDROPS: [&str; 4] = ["zeph", "abyss", "graphite", "pixel"];
 
 /// Unknown accents fall back to the default.
 pub fn sanitize_accent(value: &str) -> String {
@@ -403,6 +411,7 @@ impl Settings {
         self.title_bar = crate::decorations::sanitize(&self.title_bar);
         self.theme = crate::theme::sanitize(&self.theme);
         self.accent = sanitize_accent(&self.accent);
+        self.backdrop = sanitize_choice(&self.backdrop, &BACKDROPS);
         self.logo = crate::look::sanitize_logo(&self.logo);
         self.motion = sanitize_motion(&self.motion);
         self.page_colors = sanitize_choice(&self.page_colors, &PAGE_COLORS);

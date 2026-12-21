@@ -34,6 +34,18 @@ function setAccentUI(accent) {
   document.documentElement.dataset.accent = value;
 }
 
+const BACKDROPS = ["zeph", "abyss", "graphite", "pixel"];
+
+function setBackdropUI(backdrop) {
+  const value = BACKDROPS.includes(backdrop) ? backdrop : BACKDROPS[0];
+  for (const key of BACKDROPS) document.getElementById("backdrop_" + key).checked = key === value;
+  document.documentElement.dataset.backdrop = value;
+}
+
+function getBackdropUI() {
+  return BACKDROPS.find((key) => document.getElementById("backdrop_" + key).checked) || BACKDROPS[0];
+}
+
 const MOTIONS = ["system", "full", "reduced", "off"];
 
 function setMotionUI(motion) {
@@ -262,6 +274,7 @@ async function load({ keepProxy = false } = {}) {
   const navStyle = NAV_STYLES.includes(s.nav_style) ? s.nav_style : (s.page_overlays === false ? "top" : "minimal");
   setNavStyleUI(navStyle);
   setAccentUI(s.accent);
+  setBackdropUI(s.backdrop);
   setMotionUI(s.motion);
   document.getElementById("page_colors").value = s.page_colors === "whatsapp" ? "whatsapp" : "zeph";
   setWordmarkUI(s.wordmark);
@@ -423,6 +436,7 @@ function readPage(s, proxy) {
   s.nav_style = getNavStyleUI();
   s.page_overlays = s.nav_style === "minimal";
   s.accent = getAccentUI();
+  s.backdrop = getBackdropUI();
   s.logo = logo;
   s.motion = document.getElementById("motion").value || "system";
   s.page_colors = document.getElementById("page_colors").value || "zeph";
@@ -714,6 +728,9 @@ window.addEventListener("DOMContentLoaded", () => {
   }
   for (const key of ACCENTS) {
     document.getElementById("accent_" + key).addEventListener("change", () => setAccentUI(key));
+  }
+  for (const key of BACKDROPS) {
+    document.getElementById("backdrop_" + key).addEventListener("change", () => setBackdropUI(key));
   }
   document.getElementById("motion").addEventListener("change", (e) => setMotionUI(e.target.value));
   document.getElementById("wordmark").addEventListener("change", (e) => {

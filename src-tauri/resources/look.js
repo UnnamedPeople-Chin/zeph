@@ -13,6 +13,16 @@
     iris: ["#b7a4ff", "#8f78ee", "#5a3fc0"],
     moss: ["#a9d65c", "#68921f", "#476712"],
   };
+  // The dark theme's surfaces, darkest first, as in settings-ui/accent.css.
+  var BACKDROPS = {
+    zeph: ["#0b1220", "#0f192a", "#131e31", "#1b2940"],
+    abyss: ["#03151a", "#061e25", "#0a2830", "#10363f"],
+    graphite: ["#000000", "#0b0b0c", "#141416", "#1e1e21"],
+    pixel: ["#120b26", "#1a1136", "#221744", "#2f2058"]
+  };
+  function surfaces() {
+    return BACKDROPS[look.backdrop] || BACKDROPS.zeph;
+  }
   function rgb(hex) {
     return [1, 3, 5].map(function (i) { return parseInt(hex.slice(i, i + 2), 16); });
   }
@@ -21,19 +31,19 @@
     return rgb(a).map(function (v, i) { return Math.round(v * share + b[i] * (1 - share)); });
   }
   function colours(dark, name) {
-    var accent = ACCENTS[name] || ACCENTS.breeze, out = {};
+    var accent = ACCENTS[name] || ACCENTS.breeze, b = surfaces(), out = {};
     function set(value, names) {
       names.split(" ").forEach(function (n) { out[n] = typeof value === "string" ? rgb(value) : value; });
     }
     if (dark) {
-      set("#0b1220", "surface-default background-wash-inset background-wash-plain components-surface-nav-bar systems-chat-surface-tray systems-chat-background-wallpaper");
-      set("#0f192a", "background-elevated-wash-inset background-elevated-wash-plain");
-      set("#131e31", "surface-emphasized surface-elevated-default systems-bubble-surface-business systems-bubble-surface-e2e systems-bubble-surface-system");
-      set("#1b2940", "surface-elevated-emphasized systems-bubble-surface-incoming systems-chat-surface-composer components-profile-photo-surface-gray components-member-label-surface-gray");
+      set(b[0], "surface-default background-wash-inset background-wash-plain components-surface-nav-bar systems-chat-surface-tray systems-chat-background-wallpaper");
+      set(b[1], "background-elevated-wash-inset background-elevated-wash-plain");
+      set(b[2], "surface-emphasized surface-elevated-default systems-bubble-surface-business systems-bubble-surface-e2e systems-bubble-surface-system");
+      set(b[3], "surface-elevated-emphasized systems-bubble-surface-incoming systems-chat-surface-composer components-profile-photo-surface-gray components-member-label-surface-gray");
       set(accent[0], "accent content-action-emphasized content-external-link persistent-activity-indicator");
-      set(mix(accent[0], "#0b1220", 0.24), "accent-deemphasized components-filter-surface-selected secondary-positive-deemphasized");
+      set(mix(accent[0], b[0], 0.24), "accent-deemphasized components-filter-surface-selected secondary-positive-deemphasized");
       set(mix(accent[0], "#ffffff", 0.4), "accent-emphasized");
-      set(mix(accent[0], "#0b1220", 0.28), "systems-bubble-surface-outgoing");
+      set(mix(accent[0], b[0], 0.28), "systems-bubble-surface-outgoing");
     } else {
       set("#edf2f9", "background-wash-inset background-elevated-wash-inset components-surface-nav-bar surface-emphasized surface-elevated-emphasized systems-chat-surface-tray");
       set("#e3ebf6", "systems-chat-background-wallpaper");
@@ -88,7 +98,7 @@
       text += "--WDS-" + name + ":rgb(" + all[name] + ")!important;--WDS-" + name + "-RGB:" + all[name] + "!important;";
     }
     // Names that WhatsApp sets on <body>, not on the root.
-    var back = (dark ? "#0b1220" : "#edf2f9") + "!important;";
+    var back = (dark ? surfaces()[0] : "#edf2f9") + "!important;";
     return text + "}:root,body{--WDS-app-wash:" + back + "--app-background:" + back + "--navbar-background:" + back + "}";
   }
   function wordmarkText() {
@@ -128,7 +138,7 @@
       }
       sheet.replaceSync(text);
       // The account menu (integration.js) sits on the same page.
-      document.documentElement.style.setProperty("--zeph-menu", look.page_colors === "whatsapp" ? "#232626" : "#131e31");
+      document.documentElement.style.setProperty("--zeph-menu", look.page_colors === "whatsapp" ? "#232626" : surfaces()[2]);
     } catch (e) { /* an older engine: WhatsApp keeps its own look */ }
   }
   function later(ms) { if (!timer) timer = setTimeout(paint, ms); }
