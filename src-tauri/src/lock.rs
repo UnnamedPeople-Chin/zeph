@@ -186,6 +186,7 @@ fn lock_on_main(app: &AppHandle, trigger: LockTrigger) {
     }
     crate::notify::on_lock(app);
     crate::integration::broadcast(app);
+    let front = crate::sessions::window_of_active(app);
     let mut hidden = Vec::new();
     for (label, w) in app.windows() {
         if should_hide(&label) && w.is_visible().unwrap_or(false) {
@@ -196,10 +197,17 @@ fn lock_on_main(app: &AppHandle, trigger: LockTrigger) {
             hidden.push(label);
         }
     }
+    front_last(&mut hidden, front.as_deref());
     *guard(&state.hidden) = hidden;
     if should_prompt_on_lock(trigger) {
         show_lock_window(app);
     }
+}
+
+/// Puts `front` at the end, keeping the other windows in their order. Unlocking
+/// shows the windows in this order and gives the focus to the last one only.
+fn front_last(hidden: &mut [String], front: Option<&str>) {
+    hidden.sort_by_key(|label| Some(label.as_str()) == front);
 }
 
 /// Unlock the app: mark unlocked, destroy the lock window, and restore the windows
@@ -228,7 +236,13 @@ fn unlock_on_main(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("lock") {
         let _ = w.destroy();
     }
-    let hidden = std::mem::take(&mut *guard(&state.hidden));
+    let mut hidden = std::mem::take(&mut *guard(&state.hidden));
+    // An account asked for while locked (a notification, the tray) wins over the
+    // one that was in use.
+    let asked = crate::sessions::window_of_pending(app);
+    if asked.is_some() {
+        front_last(&mut hidden, asked.as_deref());
+    }
     if hidden.is_empty() {
         // A dismissed menu-bar panel (or a launch straight into locked
         // menu-bar mode) must not pop open on unlock; the tray icon is the
@@ -239,7 +253,8 @@ fn unlock_on_main(app: &AppHandle) {
         }
         crate::window::show_active(app);
     } else {
-        for label in hidden {
+        let last = hidden.len() - 1;
+        for (i, label) in hidden.into_iter().enumerate() {
             // A menu-bar window goes back to how it was: presented panel or dismissed.
             #[cfg(target_os = "macos")]
             if crate::menubar::restore_after_lock(app, &label) {
@@ -251,7 +266,12 @@ fn unlock_on_main(app: &AppHandle) {
                 if crate::sessions::enabled() {
                     crate::sessions::layout(app, &label);
                 }
-                let _ = w.set_focus();
+                // Each focused window makes its account the active one, and the
+                // event arrives after `restore_pending`: focus just one, and none
+                // when `restore_pending` is about to do it.
+                if i == last && asked.is_none() {
+                    let _ = w.set_focus();
+                }
             }
         }
     }
@@ -480,6 +500,26 @@ pub fn hide_lock_prompt(app: &AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_window_in_use_is_restored_last_and_gets_the_focus() {
+        let windows = || {
+            vec![
+                "detached-acct-1".to_string(),
+                "main".into(),
+                "settings".into(),
+            ]
+        };
+        let mut hidden = windows();
+        front_last(&mut hidden, Some("detached-acct-1"));
+        assert_eq!(hidden, ["main", "settings", "detached-acct-1"]);
+        // Nothing in use, or a window that was not visible: the order stays.
+        for front in [None, Some("gone")] {
+            let mut hidden = windows();
+            front_last(&mut hidden, front);
+            assert_eq!(hidden, windows());
+        }
+    }
 
     #[test]
     fn should_hide_covers_accounts_and_settings() {

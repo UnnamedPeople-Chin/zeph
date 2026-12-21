@@ -1303,6 +1303,19 @@ pub fn toggle(app: &AppHandle) {
         crate::window::show_active(app);
     }
 }
+/// The window that holds the account in use.
+pub fn window_of_active(app: &AppHandle) -> Option<String> {
+    let label = crate::lock::guard(&app.state::<ActiveAccount>()).clone();
+    window_of(app, &label)
+}
+/// The window that holds the account asked for while the app was locked.
+pub fn window_of_pending(app: &AppHandle) -> Option<String> {
+    let label = crate::lock::guard(&state(app).pending).clone()?;
+    window_of(app, &label)
+}
+fn window_of(app: &AppHandle, label: &str) -> Option<String> {
+    app.get_webview(label).map(|v| v.window().label().into())
+}
 pub fn restore_pending(app: &AppHandle) {
     let label = crate::lock::guard(&state(app).pending).take();
     if let Some(label) = label {
