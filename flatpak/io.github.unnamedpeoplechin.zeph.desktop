@@ -1,0 +1,14 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Zeph
+Comment=Lightweight unofficial WhatsApp Web client
+Icon=io.github.unnamedpeoplechin.zeph
+Exec=zeph %u
+Terminal=false
+MimeType=x-scheme-handler/whatsapp;
+Categories=Network;InstantMessaging;
+Keywords=WhatsApp;WhatsApp Web;chat;messaging;multi-account;
+StartupWMClass=zeph
+X-GNOME-UsesNotifications=true
+X-Flatpak=io.github.unnamedpeoplechin.zeph

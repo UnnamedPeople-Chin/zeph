@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright 2026 JizdanYr, based on whatRust (c) 2026 Karem -->
+<component type="desktop-application">
+  <id>io.github.unnamedpeoplechin.zeph</id>
+  <name>Zeph</name>
+  <summary>Lightweight unofficial WhatsApp Web client</summary>
+
+  <developer id="io.github.unnamedpeoplechin">
+    <name>JizdanYr</name>
+  </developer>
+
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+
+  <url type="homepage">https://github.com/UnnamedPeople-Chin/zeph</url>
+  <url type="vcs-browser">https://github.com/UnnamedPeople-Chin/zeph</url>
+  <url type="bugtracker">https://github.com/UnnamedPeople-Chin/zeph/issues</url>
+
+  <branding>
+    <color type="primary" scheme_preference="light">#A78BFA</color>
+    <color type="primary" scheme_preference="dark">#0B1220</color>
+  </branding>
+
+  <description>
+    <p>
+      Zeph is an unofficial, independent desktop client that loads the official
+      WhatsApp Web interface in the system WebKitGTK webview. It is not affiliated
+      with, endorsed by, or sponsored by WhatsApp or Meta.
+    </p>
+    <p>It adds desktop features beyond a browser tab:</p>
+    <ul>
+      <li>Multiple isolated WhatsApp accounts, each with its own colour</li>
+      <li>Focus, Work and Personal modes that decide which accounts may notify</li>
+      <li>Previews of Word, Excel, PowerPoint, PDF and other files without saving them</li>
+      <li>Native notifications, system tray integration, and close to tray</li>
+      <li>Optional password lock, automatic idle locking and a privacy blur</li>
+      <li>Accent colours, light and dark themes, and configurable shortcuts</li>
+    </ul>
+    <p>
+      Voice messages work on Linux. Voice and video calls normally do not because
+      mainstream Linux WebKitGTK runtimes are built without compatible WebRTC support.
+    </p>
+  </description>
+
+  <launchable type="desktop-id">io.github.unnamedpeoplechin.zeph.desktop</launchable>
+
+  <requires>
+    <internet>always</internet>
+    <display_length compare="ge">600</display_length>
+  </requires>
+
+  <recommends>
+    <control>keyboard</control>
+    <control>pointing</control>
+  </recommends>
+
+  <screenshots>
+    <screenshot type="default">
+      <image>https://raw.githubusercontent.com/UnnamedPeople-Chin/zeph/v1.0.0/docs/screenshots/profile-picker.png</image>
+      <caption>Pick an account, each with its own colour</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/UnnamedPeople-Chin/zeph/v1.0.0/docs/screenshots/settings-look.png</image>
+      <caption>Choose the accent colour, logo and theme</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/UnnamedPeople-Chin/zeph/v1.0.0/docs/screenshots/preview-document.png</image>
+      <caption>Preview a Word document without saving it</caption>
+    </screenshot>
+  </screenshots>
+
+  <releases>
+    <release type="stable" version="1.0.0" date="2026-12-21">
+      <url type="details">https://github.com/UnnamedPeople-Chin/zeph/releases/tag/v1.0.0</url>
+      <description>
+        <p>First release of Zeph: redesigned settings, accent colours, a colour per account, Focus, Work and Personal modes, and file previews that look like the apps that made them.</p>
+      </description>
+    </release>
+  </releases>
+
+  <content_rating type="oars-1.1">
+    <content_attribute id="social-chat">intense</content_attribute>
+    <content_attribute id="social-audio">intense</content_attribute>
+    <content_attribute id="social-contacts">intense</content_attribute>
+  </content_rating>
+</component>
