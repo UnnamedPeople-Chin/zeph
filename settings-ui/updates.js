@@ -101,14 +101,35 @@
     if (s.state === "opened" && s.opened) message += " " + s.opened;
     if (m.needsPassword && install) message = t("Pede sua senha de administrador ao instalar.");
 
+    if (s.state === "current") {
+      message = !$("auto_update_check").checked ? t("A verificação automática está desligada. Use Verificar agora.")
+        : $("auto_update_install").checked && m.autoInstall ? t("As novas versões são baixadas sozinhas.")
+        : t("Você será avisado quando sair uma nova versão.");
+    }
+
     show("upd_panel", !!title);
     $("upd_title").textContent = title;
-    // The logo's waves lead the panel: they draw in once, and flow while
-    // something is under way (whatsnew.js makes them, style.css moves them).
-    let wave = $("upd_head").querySelector(".wave-mark");
-    if (!wave && window.ZephWave) $("upd_head").prepend((wave = ZephWave("is-drawing")));
     const working = busy || s.state === "checking" || s.state === "handoff";
-    if (wave) wave.classList.toggle("is-busy", working);
+    const tone = working ? "busy" : s.state === "current" ? "ok" : s.state === "error" && !s.newer ? "error" : "new";
+    const panel = $("upd_panel");
+    // The logo leads the panel: a faint copy of its waves is the track, the
+    // other fills with the download, flows while the end is unknown and draws
+    // in again when something new arrives (style.css moves them).
+    const badge = $("upd_badge");
+    if (!badge.firstChild && window.ZephWave) badge.append(ZephWave("wave-track"), ZephWave("wave-fill"));
+    const fill = badge.querySelector(".wave-fill");
+    if (fill) {
+      const known = progress !== null && progress >= 0;
+      fill.classList.toggle("is-progress", known);
+      fill.style.setProperty("--p", known ? progress / 100 : 0);
+      fill.classList.toggle("is-busy", working && !known);
+      if (tone === "new" && panel.dataset.tone !== "new") {
+        fill.classList.remove("is-drawing");
+        void fill.getBoundingClientRect(); // restart the drawing
+        fill.classList.add("is-drawing");
+      }
+    }
+    panel.dataset.tone = tone;
     show("upd_percent", progress !== null && progress >= 0);
     $("upd_percent").textContent = progress !== null && progress >= 0 ? progress + "%" : "";
     $("upd_message").textContent = message;
@@ -136,6 +157,8 @@
       ReleaseNotes.render(document, $("upd_notes"), notes);
     }
   }
+
+  window.ZephUpdatePanel = render; // draws a given state; also for checking the panel by hand
 
   async function refresh() {
     try {
@@ -194,6 +217,7 @@
     if (ev) ev.listen("zeph-update-status", (e) => render(e.payload)).catch(() => {});
     window.addEventListener("focus", refresh);
     window.addEventListener("i18n", () => st && render(st));
+    for (const id of ["auto_update_check", "auto_update_install"]) $(id).addEventListener("change", () => st && render(st));
     refresh();
   });
 })();

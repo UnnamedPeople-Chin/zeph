@@ -242,16 +242,40 @@ button.result:focus-visible { outline-offset: -3px; }
 .contributors { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
 .contributors a { display: inline-block; padding: 6px 12px; border-radius: 10px; background: var(--card); color: inherit; text-decoration: none; font-size: 13px; }
 #notification-history .row-title, #upd_message { font-variant-numeric: tabular-nums; }
-.upd-panel { margin-top: 16px; padding: 18px 20px; border: 1px solid var(--accent); background: var(--card); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 14px; background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 10%, var(--card)), var(--card) 60%); animation: motion-fade var(--motion-fade) ease-out; }
-.upd-head { display: flex; align-items: center; gap: 12px; }
-.upd-panel h3 { margin: 0; font-size: 16px; flex: 1; min-width: 0; text-wrap: balance; }
-.upd-percent { font-size: 13px; font-weight: 600; color: var(--accent-text); font-variant-numeric: tabular-nums; }
-.upd-panel progress { width: 100%; height: 6px; accent-color: var(--accent); margin: 14px 0 4px; border-radius: 99px; overflow: hidden; }
+.upd-panel { position: relative; isolation: isolate; overflow: hidden; margin-top: 16px; padding: 20px 20px 22px; border: 1px solid var(--border); border-radius: 16px; background: var(--card); animation: motion-fade var(--motion-fade) ease-out, motion-rise var(--motion-move) var(--motion-ease); }
+.upd-panel:is([data-tone="new"], [data-tone="busy"]) { border-color: var(--accent); border-color: color-mix(in srgb, var(--accent) 50%, transparent); background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 13%, var(--card)), var(--card) 65%); }
+.upd-panel[data-tone="error"] { border-color: color-mix(in srgb, var(--danger) 45%, transparent); }
+/* The sea: the logo's waves repeated along the bottom, drifting while work is under way. */
+.upd-panel::before { content: ""; position: absolute; inset: auto 0 0; height: 56px; z-index: -1; background: var(--accent); opacity: .06; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='56' fill='none' stroke='black' stroke-width='4' stroke-linecap='round'%3E%3Cpath d='M0 12C20 2 40 2 60 12S100 22 120 12'/%3E%3Cpath stroke-opacity='.6' d='M0 28C20 18 40 18 60 28S100 38 120 28'/%3E%3Cpath stroke-opacity='.3' d='M0 44C20 34 40 34 60 44S100 54 120 44'/%3E%3C/svg%3E") 0 0 / 120px 56px repeat-x; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='56' fill='none' stroke='black' stroke-width='4' stroke-linecap='round'%3E%3Cpath d='M0 12C20 2 40 2 60 12S100 22 120 12'/%3E%3Cpath stroke-opacity='.6' d='M0 28C20 18 40 18 60 28S100 38 120 28'/%3E%3Cpath stroke-opacity='.3' d='M0 44C20 34 40 34 60 44S100 54 120 44'/%3E%3C/svg%3E") 0 0 / 120px 56px repeat-x; animation: upd-sea calc(var(--motion-loop) * 3) linear infinite paused; }
+.upd-panel[data-tone="busy"]::before { opacity: .14; animation-play-state: running; }
+.upd-panel[data-tone="new"]::before { opacity: .1; }
+@keyframes upd-sea { to { -webkit-mask-position: 120px 0; mask-position: 120px 0; } }
+.upd-head { display: flex; align-items: center; gap: 16px; }
+.upd-heading { flex: 1; min-width: 0; }
+.upd-panel h3 { margin: 0; font-size: 17px; text-wrap: balance; }
+.upd-sub { margin: 4px 0 0; font-size: 13px; color: var(--dim); text-wrap: pretty; }
+.upd-sub:empty { display: none; }
+.upd-percent { font-size: 24px; font-weight: 700; color: var(--accent-text); font-variant-numeric: tabular-nums; }
+/* The badge: the logo on a tinted tile, with a mark for where things stand. */
+.upd-badge { position: relative; flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 14px; background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.upd-badge .wave-mark { grid-area: 1 / 1; width: 34px; height: 34px; }
+.upd-badge .wave-track { opacity: .22; }
+.upd-panel[data-tone="ok"] .upd-badge { background: var(--hover); }
+.upd-panel[data-tone="error"] .upd-badge { background: var(--danger-bg); }
+.upd-panel[data-tone="error"] .wave-mark { stroke: var(--danger); }
+.upd-badge::after { content: ""; position: absolute; right: -5px; bottom: -5px; display: none; place-items: center; width: 20px; height: 20px; border: 3px solid var(--card); border-radius: 50%; box-sizing: border-box; font: 700 10px/1 system-ui, sans-serif; }
+.upd-panel[data-tone="ok"] .upd-badge::after { content: "\2713"; display: grid; background: var(--green); color: var(--on-green); }
+.upd-panel[data-tone="new"] .upd-badge::after { display: block; width: 16px; height: 16px; background: var(--accent); animation: upd-ping calc(var(--motion-loop) * 1.5) ease-out infinite; }
+@keyframes upd-ping { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent); } to { box-shadow: 0 0 0 10px transparent; } }
+.wave-mark.is-progress path { stroke-dasharray: 1; stroke-dashoffset: calc(1 - var(--p, 0)); transition: stroke-dashoffset var(--motion-move) var(--motion-ease); }
+.upd-panel progress { width: 100%; height: 6px; accent-color: var(--accent); margin: 18px 0 2px; border-radius: 99px; overflow: hidden; }
 .upd-panel progress[value] { appearance: none; border: 0; background: var(--hover); }
 .upd-panel progress[value]::-webkit-progress-bar { background: var(--hover); border-radius: 99px; }
 .upd-panel progress[value]::-webkit-progress-value { background: var(--accent); border-radius: 99px; transition: width var(--motion-move) var(--motion-ease); }
 .upd-panel progress[value]::-moz-progress-bar { background: var(--accent); border-radius: 99px; }
-.upd-panel .group-note { margin: 8px 0; }
+.upd-panel .hotkey-hint { margin: 12px 0 0; }
+.upd-panel .group-actions { margin-top: 18px; }
+.upd-panel .group-actions:not(:has(> :not([hidden]))) { display: none; }
 .upd-flatpak { display: flex; align-items: center; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
 .upd-flatpak code { flex: 1; min-width: 0; overflow-wrap: anywhere; font: 12px ui-monospace, Menlo, Consolas, monospace; background: var(--hover); padding: 8px 10px; border-radius: 8px; user-select: all; }
 .notes { font-size: 13px; line-height: 1.55; max-height: 320px; overflow-y: auto; overscroll-behavior: contain; padding: 4px 0; overflow-wrap: anywhere; }

@@ -514,9 +514,12 @@
           </div>
         </div>
         <div id="upd_panel" class="upd-panel" hidden>
-          <div class="upd-head" id="upd_head"><h3 id="upd_title"></h3><span id="upd_percent" class="upd-percent" hidden></span></div>
+          <div class="upd-head">
+            <span class="upd-badge" id="upd_badge" aria-hidden="true"></span>
+            <div class="upd-heading"><h3 id="upd_title"></h3><p id="upd_message" class="upd-sub" role="status" aria-live="polite"></p></div>
+            <span id="upd_percent" class="upd-percent" hidden></span>
+          </div>
           <progress id="upd_progress" max="100" hidden></progress>
-          <p id="upd_message" class="group-note" role="status" aria-live="polite"></p>
           <p id="upd_error" class="hotkey-hint" role="alert" hidden></p>
           <div class="group-actions">
             <button type="button" id="upd_install" hidden>Baixar e instalar</button>
