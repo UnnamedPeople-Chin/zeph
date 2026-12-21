@@ -70,6 +70,12 @@
   </screenshots>
 
   <releases>
+    <release type="stable" version="1.1.0" date="2026-12-21">
+      <url type="details">https://github.com/UnnamedPeople-Chin/zeph/releases/tag/v1.1.0</url>
+      <description>
+        <p>Backgrounds for the dark theme (Midnight, Abyss, Graphite and Pixel), what's new after every update, background updates for the .deb, a listed set of app shortcuts and a new update panel.</p>
+      </description>
+    </release>
     <release type="stable" version="1.0.1" date="2026-12-21">
       <url type="details">https://github.com/UnnamedPeople-Chin/zeph/releases/tag/v1.0.1</url>
       <description>

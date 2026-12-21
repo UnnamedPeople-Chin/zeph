@@ -4,6 +4,35 @@ All notable changes to Zeph. Each release's full notes are on the
 [Releases page](https://github.com/UnnamedPeople-Chin/zeph/releases), and
 Zeph shows them in **Settings → System → About Zeph** when an update is ready.
 
+## 1.1.0 — 2026-12-21
+
+### Added
+
+- **Backgrounds** in Settings → Look: Midnight, Abyss (deep-sea teal),
+  Graphite (true black for OLED screens) and Pixel (indigo with a dot grid
+  and square corners). They color the dark theme across Zeph, and WhatsApp
+  too when its colors are set to "Match Zeph".
+- **What's new** after every update: Zeph shows the new version's notes once,
+  after the app lock is open.
+- **Updates download by themselves** with the MSI and the .deb too. Zeph
+  checks the file and waits for your one click, which asks for an
+  administrator's permission.
+- **App shortcuts** are listed in Settings → System → Shortcuts, and Ctrl+1 to
+  Ctrl+9 (⌘ on a Mac) also switch accounts from the account bar.
+
+### Changed
+
+- The update panel carries Zeph's waves: they fill as an update downloads and
+  flow while Zeph checks or installs. When you are up to date, it says
+  whether updates arrive by themselves.
+
+### Fixed
+
+- Release notes on the About page scroll with the page, not in a box of
+  their own.
+- "Install updates automatically" shows as unavailable where it cannot act,
+  instead of on.
+
 ## 1.0.1 — 2026-12-21
 
 ### Added
