@@ -70,6 +70,12 @@
   </screenshots>
 
   <releases>
+    <release type="stable" version="1.0.1" date="2026-12-21">
+      <url type="details">https://github.com/UnnamedPeople-Chin/zeph/releases/tag/v1.0.1</url>
+      <description>
+        <p>Report a problem from Settings, with personal details hidden, and an offer to report after a crash. Update notices point to the right page.</p>
+      </description>
+    </release>
     <release type="stable" version="1.0.0" date="2026-12-21">
       <url type="details">https://github.com/UnnamedPeople-Chin/zeph/releases/tag/v1.0.0</url>
       <description>

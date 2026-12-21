@@ -4,7 +4,7 @@ All notable changes to Zeph. Each release's full notes are on the
 [Releases page](https://github.com/UnnamedPeople-Chin/zeph/releases), and
 Zeph shows them in **Settings → System → About Zeph** when an update is ready.
 
-## Unreleased
+## 1.0.1 — 2026-12-21
 
 ### Added
 
