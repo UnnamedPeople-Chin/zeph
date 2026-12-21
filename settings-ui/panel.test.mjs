@@ -11,9 +11,9 @@ import assert from "node:assert/strict";
 const here = dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
 const realI18n = require("./i18n.js");
-const hotkeySrc = readFileSync(join(here, "hotkey.js"), "utf8");
-const mainSrc = readFileSync(join(here, "main.js"), "utf8");
-const panelSrc = readFileSync(join(here, "panel.js"), "utf8");
+const hotkeySrc = readFileSync(join(here, "hotkey.js"), "utf8").replace(/\r\n/g, "\n");
+const mainSrc = readFileSync(join(here, "main.js"), "utf8").replace(/\r\n/g, "\n");
+const panelSrc = readFileSync(join(here, "panel.js"), "utf8").replace(/\r\n/g, "\n");
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
 

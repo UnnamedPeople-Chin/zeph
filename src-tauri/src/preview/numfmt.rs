@@ -15,6 +15,7 @@ pub struct Locale {
 
 impl Locale {
     pub fn system() -> Self {
+        #[cfg_attr(not(windows), allow(unused_mut))]
         let mut out = Self {
             decimal: ".".into(),
             group: ",".into(),
