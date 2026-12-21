@@ -1,0 +1,96 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+:root{--bg:#0b1220;--card:#131e31;--card2:#18253b;--fg:#e8eef8;--dim:#a3b3cb;--faint:#6b7f9e;--line:#24344e;--accent:#22d3ee;--accent-soft:#22d3ee1f;--accent-line:#22d3ee66;
+--sans:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;--mono:"Cascadia Mono","Cascadia Code",Consolas,monospace}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1280px;height:640px;background:var(--bg);color:var(--fg);font-family:var(--sans);-webkit-font-smoothing:antialiased;overflow:hidden}
+body{position:relative;background:radial-gradient(900px 520px at 88% 30%,#0e7490 0%,transparent 60%) , var(--bg);background-blend-mode:normal}
+body::before{content:"";position:absolute;inset:0;background:radial-gradient(700px 480px at 85% 35%,#22d3ee14,transparent 70%)}
+.left{position:absolute;left:66px;top:58px;width:590px;bottom:44px}
+.brand{display:flex;align-items:center;gap:16px}
+.logo{width:48px;height:48px;border-radius:12px;background:linear-gradient(135deg,#0b1220,#112238);box-shadow:inset 0 0 0 1px #22d3ee55;display:grid;place-items:center}
+.logo svg{width:34px;height:34px}
+.name{font-size:27px;font-weight:700;letter-spacing:-.01em;line-height:1}
+.meta{font-family:var(--mono);font-size:13.5px;color:var(--dim);margin-top:6px}
+h1{margin-top:84px;font-size:53px;line-height:1.04;font-weight:750;letter-spacing:-.025em}
+h1 em{font-style:normal;color:var(--accent)}
+.sub{margin-top:22px;font-size:19px;line-height:1.5;color:var(--dim);max-width:500px;text-wrap:pretty}
+.chips{position:absolute;left:0;bottom:58px;display:flex;gap:10px}
+.chip{white-space:nowrap;display:flex;align-items:center;gap:9px;height:36px;padding:0 12px 0 7px;border-radius:9px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line);font-size:14px;font-weight:600}
+.chip kbd{font-family:var(--mono);font-size:12.5px;font-weight:600;color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent-line);border-radius:6px;padding:3px 7px}
+.chip.plain{padding:0 12px;font-family:var(--mono);font-weight:500;color:var(--dim)}
+.foot{position:absolute;left:0;bottom:0;font-family:var(--mono);font-size:14px;color:var(--faint)}
+/* right: window mock */
+.win{position:absolute;left:676px;top:66px;width:540px;height:430px;border-radius:16px;background:var(--bg);box-shadow:0 0 0 1px #2c3f5c,0 30px 60px -20px #000c;overflow:hidden}
+.bar{height:50px;display:flex;align-items:center;gap:10px;padding:0 12px 0 14px;border-bottom:1px solid var(--line)}
+.bar .mark{width:22px;height:22px}
+.acct{display:flex;align-items:center;gap:7px;font-size:14px;font-weight:600;margin-left:6px}
+.acct svg{width:17px;height:17px;color:var(--dim)}
+.sp{flex:1}
+.mode{display:flex;align-items:center;gap:7px;height:32px;padding:0 12px;border-radius:9px;background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent-line);color:var(--accent);font-size:13.5px;font-weight:650}
+.mode svg,.set svg{width:16px;height:16px}
+.set{display:flex;align-items:center;gap:7px;height:32px;padding:0 8px;color:var(--fg);font-size:13.5px;font-weight:600}
+.body{padding:22px 24px}
+.ttl{font-size:13px;color:var(--dim);font-weight:600;letter-spacing:.02em;text-transform:uppercase;margin-bottom:12px}
+.rows{display:flex;flex-direction:column;gap:8px}
+.row{display:flex;align-items:center;gap:13px;height:60px;padding:0 14px;border-radius:12px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line)}
+.row.on{box-shadow:inset 0 0 0 1.5px var(--accent-line)}
+.av{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;font-weight:700;font-size:16px}
+.who{flex:1;min-width:0}
+.who b{display:block;font-size:15px;font-weight:650}
+.who span{display:block;font-size:12.5px;color:var(--dim);margin-top:2px}
+.badge{min-width:22px;height:22px;border-radius:11px;padding:0 7px;background:var(--accent);color:#0b1220;font-size:12px;font-weight:750;display:grid;place-items:center}
+.mute{font-family:var(--mono);font-size:11.5px;color:var(--faint);background:#ffffff0a;border-radius:6px;padding:3px 7px}
+.status{position:absolute;left:0;right:0;bottom:0;height:46px;display:flex;align-items:center;gap:10px;padding:0 18px;border-top:1px solid var(--line);font-family:var(--mono);font-size:12.5px;color:var(--dim)}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--accent)}
+/* floating preview card */
+.peek{position:absolute;left:964px;top:388px;width:276px;border-radius:14px;background:var(--card2);box-shadow:0 0 0 1px #2c3f5c,0 24px 48px -12px #000d;overflow:hidden}
+.peek .hd{display:flex;align-items:center;gap:9px;height:42px;padding:0 12px;border-bottom:1px solid var(--line)}
+.tag{font-family:var(--mono);font-size:11px;font-weight:600;color:var(--accent);background:var(--accent-soft);border-radius:5px;padding:2px 6px}
+.peek .hd b{font-size:13px;font-weight:650}
+.page{margin:12px auto 0;width:150px;height:92px;background:#f6f7fb;border-radius:3px 3px 0 0;padding:12px 14px 0}
+.ln{height:5px;border-radius:3px;background:#c9cfdb;margin-bottom:6px}
+.ln.h{width:70%;margin:0 auto 9px;background:#8d96a8}
+.peek .ft{display:flex;justify-content:space-between;height:34px;align-items:center;padding:0 12px;border-top:1px solid var(--line);font-family:var(--mono);font-size:11.5px;color:var(--dim)}
+</style></head><body>
+<div class="left">
+  <div class="brand">
+    <div class="logo"><svg viewBox="0 0 34 34" fill="none" stroke="#22d3ee" stroke-width="3" stroke-linecap="round"><path d="M7 11c6-4 11 3 19-1 M6 18c6-4 13 3 21-1 M9 25c6-4 9 2 15-1"/></svg></div>
+    <div><div class="name">Zeph</div><div class="meta">Windows · macOS · Linux · Tauri v2 + Rust · MIT</div></div>
+  </div>
+  <h1>WhatsApp on desktop,<br><em>without the bloat.</em></h1>
+  <p class="sub">A light, native WhatsApp Web client: every account in its own colour, one-click Focus and Work modes, file previews and an app lock.</p>
+  <div class="chips">
+    <div class="chip"><kbd>Ctrl 1–9</kbd>Switch accounts</div>
+    <div class="chip"><kbd>Ctrl+Shift+P</kbd>Privacy blur</div>
+    <div class="chip plain">~3 MB</div>
+  </div>
+  <div class="foot">github.com/UnnamedPeople-Chin/zeph · v1.0.0</div>
+</div>
+
+<div class="win">
+  <div class="bar">
+    <svg class="mark" viewBox="0 0 34 34" fill="none" stroke="#22d3ee" stroke-width="3" stroke-linecap="round"><path d="M7 11c6-4 11 3 19-1 M6 18c6-4 13 3 21-1 M9 25c6-4 9 2 15-1"/></svg>
+    <div class="acct"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14c2.2.6 3.5 2.6 3.5 6"/></svg>Work Studio · 4</div>
+    <div class="sp"></div>
+    <div class="mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/></svg>Work</div>
+    <div class="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</div>
+  </div>
+  <div class="body">
+    <div class="ttl">Accounts</div>
+    <div class="rows">
+      <div class="row on"><div class="av" style="background:#172a4d;color:#93b8fb">W</div><div class="who"><b>Work Studio</b><span>Work account · notifying</span></div><div class="badge">4</div></div>
+      <div class="row"><div class="av" style="background:#183b29;color:#6ee7a8">P</div><div class="who"><b>Personal</b><span>Quiet in Work mode</span></div><span class="mute">muted</span></div>
+      <div class="row"><div class="av" style="background:#31204a;color:#d3a8fb">D</div><div class="who"><b>Dev Community</b><span>Quiet in Work mode</span></div><span class="mute">muted</span></div>
+    </div>
+  </div>
+  <div class="status"><span class="dot"></span>Work mode · blur on</div>
+</div>
+
+<div class="peek">
+  <div class="hd"><span class="tag">DOCX</span><b>report.docx</b></div>
+  <div class="page"><div class="ln h"></div><div class="ln"></div><div class="ln" style="width:85%"></div><div class="ln"></div><div class="ln" style="width:60%"></div></div>
+  <div class="ft"><span>Page 1 of 3</span><span>95%</span></div>
+</div>
+</body></html>
