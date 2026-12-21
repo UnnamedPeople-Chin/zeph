@@ -35,16 +35,7 @@
   document.getElementById("clear-activity").onclick=async()=>{try{await invoke("clear_activity_log");}catch(err){document.getElementById("diagnostic-note").textContent=String(err);}await diagnostics();};
   document.getElementById("test-notification").onclick=async()=>{try{document.getElementById("diagnostic-note").textContent=await invoke("test_notification");await diagnostics();}catch(e){document.getElementById("diagnostic-note").textContent=String(e);}};
   document.getElementById("windows-notifications").onclick=()=>invoke("open_notification_settings").catch(e=>{document.getElementById("diagnostic-note").textContent=String(e);});
-  if(!isWindows){document.getElementById("windows-notifications").hidden=true;}
-  const paths={
-    inicio:'M4 4h7v9H4z M13 4h7v5h-7z M13 11h7v9h-7z M4 15h7v5H4z',
-    contas:'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M2 21c0-4 3-7 7-7s7 3 7 7 M16 4a4 4 0 0 1 0 7 M18 14c2.500 1 4 3.500 4 7',
-    avisos:'M6 16V10a6 6 0 0 1 12 0v6l2 2H4z M10 21h4',
-    visual:'M3 8c4-3 7 3 11 0s5-1 7-2 M3 13c4-3 7 3 11 0s5-1 7-2 M3 18c4-3 7 3 11 0s5-1 7-2',
-    privacidade:'M5 11h14v10H5z M8 11V7a4 4 0 0 1 8 0v4 M12 15v2',
-    sistema:'M4 7h9 M17 7h3 M4 17h3 M11 17h9 M15 5v4 M9 15v4',
-    atualizacoes:'M12 4v11 M7 10l5 5 5-5 M4 20h16'
-  };
+  if(!isWindows){document.getElementById("windows-notifications").closest(".row").hidden=true;}
   // Pages of the top bar and the sections each one holds, in sub-nav order.
   const PAGES={
     "sec-inicio":["sec-inicio"],
@@ -73,11 +64,8 @@
     window.dispatchEvent(new Event("zeph:section"));
   }
   // Search (search.js) borrows the page area and gives it back.
-  window.ZephNav={show:showSection,current:()=>currentSection,search:on=>display(on?SEARCH:currentSection)};
-  for(const el of document.querySelectorAll('[data-icon]')){
-    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),path=document.createElementNS('http://www.w3.org/2000/svg','path');
-    svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');path.setAttribute('d',paths[el.dataset.icon]);svg.appendChild(path);el.prepend(svg);
-  }
+  window.ZephNav={show:showSection,pageOf,current:()=>currentSection,search:on=>display(on?SEARCH:currentSection)};
+  for(const el of document.querySelectorAll('[data-icon]'))el.prepend(window.ZephIcons.icon(el.dataset.icon));
   for(const link of document.querySelectorAll('a[href^="#sec-"]'))link.onclick=e=>{e.preventDefault();showSection(link.hash.slice(1));};
   showSection(location.hash.slice(1));
   diagnostics();timer=setInterval(diagnostics,3000);window.addEventListener("pagehide",()=>clearInterval(timer));

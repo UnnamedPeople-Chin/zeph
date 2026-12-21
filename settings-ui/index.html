@@ -31,10 +31,10 @@
          used by main.js and by the Rust side; keep them stable. -->
     <main class="prefs">
       <nav class="sub-nav" data-page="sec-notificacoes" aria-label="Avisos" hidden>
-        <a href="#sec-notificacoes">Notificações</a><a href="#sec-diagnostico">Diagnóstico</a>
+        <a href="#sec-notificacoes" data-icon="avisos">Notificações</a><a href="#sec-diagnostico" data-icon="atividade">Diagnóstico</a>
       </nav>
       <nav class="sub-nav" data-page="sec-sistema" aria-label="Sistema" hidden>
-        <a href="#sec-sistema">Comportamento</a><a href="#sec-rede">Rede</a><a href="#sec-atalhos">Atalhos</a><a href="#sec-atualizacoes">Sobre o Zeph</a><a href="#sec-relatorio">Relatar um problema</a>
+        <a href="#sec-sistema" data-icon="sistema">Comportamento</a><a href="#sec-rede" data-icon="rede">Rede</a><a href="#sec-atalhos" data-icon="teclado">Atalhos</a><a href="#sec-atualizacoes" data-icon="info">Sobre o Zeph</a><a href="#sec-relatorio" data-icon="problema">Relatar um problema</a>
       </nav>
 
       <section class="group" id="search-results" hidden>
@@ -60,12 +60,19 @@
 
       <section class="group" id="sec-contas">
         <h2 class="group-title">Contas</h2>
-        <label class="row startup-row">
+        <div class="boxed-list">
+          <label class="row startup-row" data-icon="casa">
           <span class="row-text"><span class="row-title">Conta ao iniciar</span></span>
           <select id="startup_account" aria-label="Conta ao iniciar"></select>
         </label>
+          <label class="row" data-icon="perfis">
+            <span class="row-text"><span class="row-title">Mostrar a escolha de perfis ao iniciar</span>
+              <span class="row-subtitle">Com mais de uma conta, abre a tela com um cartão por conta em vez de abrir direto a conta inicial (janela única). Vale ao reiniciar o Zeph.</span></span>
+            <input type="checkbox" class="switch" id="show_profile_picker" />
+          </label>
+        </div>
         <div class="boxed-list" id="single_window_row" hidden>
-          <label class="row">
+          <label class="row" data-icon="janela">
             <span class="row-text"><span class="row-title">Mostrar todas as contas em uma janela</span>
               <span class="row-subtitle" id="single_window_subtitle">Uma janela com um seletor de contas; as contas ocultas continuam conectadas. Requer reiniciar o Zeph.</span></span>
             <input type="checkbox" class="switch" id="single_window" />
@@ -80,9 +87,22 @@
         <p id="accounts-note" class="group-note" role="status" aria-live="polite"></p>
       </section>
 
-      <section class="group" id="sec-notificacoes"><h2 class="group-title">Notificações</h2><div class="boxed-list">
-<label class="row"><span class="row-text"><span class="row-title">Receber notificações</span><span class="row-subtitle">Ativa os avisos de mensagens do Zeph.</span></span><input type="checkbox" class="switch" id="notifications"></label><label class="row"><span class="row-text"><span class="row-title">Som de notificação</span><span class="row-subtitle">Silencia os avisos sonoros de mensagens do WhatsApp. O toque de chamadas continua.</span></span><input type="checkbox" class="switch" id="notification_sound"></label>
-<div class="row" id="notification_sound_file_row" hidden>
+      <section class="group" id="sec-notificacoes">
+        <h2 class="group-title">Notificações</h2>
+        <div class="boxed-list">
+          <label class="row" data-icon="avisos"><span class="row-text"><span class="row-title">Receber notificações</span><span class="row-subtitle">Ativa os avisos de mensagens do Zeph.</span></span><input type="checkbox" class="switch" id="notifications"></label>
+        </div>
+        <h3>Quando avisar</h3>
+        <div class="boxed-list">
+          <label class="row" data-icon="janela"><span class="row-text"><span class="row-title">Avisar com o aplicativo aberto</span><span class="row-subtitle">Receber avisos mesmo com a janela em primeiro plano.</span></span><input type="checkbox" class="switch" id="notify_when_focused"></label>
+          <label class="row" data-icon="conversa"><span class="row-text"><span class="row-title">Avisar na conversa que estou lendo</span><span class="row-subtitle">Também avisar mensagens novas na conversa aberta.</span></span><input type="checkbox" class="switch" id="notify_active_chat"></label>
+          <label class="row" data-icon="privacidade"><span class="row-text"><span class="row-title">Avisar com o aplicativo bloqueado</span><span class="row-subtitle">Mostrar um aviso genérico sem remetente nem prévia da mensagem enquanto estiver bloqueado.</span></span><input type="checkbox" class="switch" id="notify_when_locked"></label>
+          <label class="row" data-icon="sinomudo"><span class="row-text"><span class="row-title">Respeitar conversas silenciadas</span><span class="row-subtitle">Conversas que você silenciou no WhatsApp não geram avisos do Zeph.</span></span><input type="checkbox" class="switch" id="respect_muted"></label>
+        </div>
+        <h3>Sons</h3>
+        <div class="boxed-list">
+          <label class="row" data-icon="som"><span class="row-text"><span class="row-title">Som de notificação</span><span class="row-subtitle">Toca um som quando chega mensagem. Desligado, só as chamadas tocam.</span></span><input type="checkbox" class="switch" id="notification_sound"></label>
+          <div class="row sub" id="notification_sound_file_row" hidden>
   <span class="row-text"><span class="row-title">Som do aviso</span>
     <span class="row-subtitle" id="notification_sound_file_subtitle">Som padrão do Windows</span></span>
   <div class="hotkey-row">
@@ -90,18 +110,35 @@
     <button type="button" id="reset_notification_sound" class="secondary">Restaurar padrão</button>
   </div>
 </div>
-<label class="row">
+          <label class="row" data-icon="mudo">
   <span class="row-text">
     <span class="row-title">Silenciar som interno do WhatsApp Web</span>
     <span class="row-subtitle">Silencia o som interno das notificações do WhatsApp Web sem alterar os sons nativos de notificação do sistema. Requer reiniciar o Zeph.</span>
   </span>
   <input type="checkbox" class="switch" id="suppress_web_notification_sounds">
-</label><label class="row"><span class="row-text"><span class="row-title">Avisar com o aplicativo aberto</span><span class="row-subtitle">Receber avisos mesmo com a janela em primeiro plano.</span></span><input type="checkbox" class="switch" id="notify_when_focused"></label><label class="row"><span class="row-text"><span class="row-title">Avisar na conversa que estou lendo</span><span class="row-subtitle">Também avisar mensagens novas na conversa aberta.</span></span><input type="checkbox" class="switch" id="notify_active_chat"></label><label class="row"><span class="row-text"><span class="row-title">Avisar com o aplicativo bloqueado</span><span class="row-subtitle">Mostrar um aviso genérico sem remetente nem prévia da mensagem enquanto estiver bloqueado.</span></span><input type="checkbox" class="switch" id="notify_when_locked"></label><label class="row"><span class="row-text"><span class="row-title">Respeitar conversas silenciadas</span><span class="row-subtitle">Quando o silenciamento não puder ser confirmado, o detector adicional permanece silencioso.</span></span><input type="checkbox" class="switch" id="respect_muted"></label><label class="row"><span class="row-text"><span class="row-title">Não perturbe</span><span class="row-subtitle">Sem avisos do Zeph neste horário. As mensagens continuam chegando.</span></span><input type="checkbox" class="switch" id="quiet_hours"></label><div class="row" id="quiet_times_row"><span class="row-text"><span class="row-title">Horário do não perturbe</span><span class="row-subtitle">Pode passar da meia-noite, por exemplo 22:00 até 08:00.</span></span><div class="hotkey-row"><input type="time" id="quiet_start" aria-label="Início do não perturbe"><input type="time" id="quiet_end" aria-label="Fim do não perturbe"></div></div></div><p class="group-note">O detector adicional só usa mensagens novas identificáveis. Conversas silenciadas, histórico e estados desconhecidos não geram avisos adicionais.</p></section>
+</label>
+        </div>
+        <h3>Horário silencioso</h3>
+        <div class="boxed-list">
+          <label class="row" data-icon="naoperturbe"><span class="row-text"><span class="row-title">Não perturbe</span><span class="row-subtitle">Sem avisos do Zeph neste horário. As mensagens continuam chegando.</span></span><input type="checkbox" class="switch" id="quiet_hours"></label>
+          <div class="row sub" id="quiet_times_row"><span class="row-text"><span class="row-title">Horário do não perturbe</span><span class="row-subtitle">Pode passar da meia-noite, por exemplo 22:00 até 08:00.</span></span><div class="hotkey-row"><input type="time" id="quiet_start" aria-label="Início do não perturbe"><input type="time" id="quiet_end" aria-label="Fim do não perturbe"></div></div>
+        </div>
+      </section>
 
       <section class="group" id="sec-aparencia">
         <h2 class="group-title">Visual</h2>
+        <h3>Cores</h3>
         <div class="boxed-list">
-          <div class="row accent-row">
+          <label class="row" data-icon="tema">
+            <span class="row-text"><span class="row-title">Tema</span>
+              <span class="row-subtitle">O WhatsApp segue esta opção quando o tema dele está em "Padrão do sistema".</span></span>
+            <select id="theme">
+              <option value="system">Sistema</option>
+              <option value="light">Claro</option>
+              <option value="dark">Escuro</option>
+            </select>
+          </label>
+          <div class="row accent-row" data-icon="gota">
             <div class="row-text"><span class="row-title">Cor de destaque</span>
               <span class="row-subtitle">Vale para todo o Zeph, e para o WhatsApp quando as cores dele estão "Iguais às do Zeph".</span></div>
             <fieldset class="accent-grid">
@@ -128,7 +165,7 @@
               </label>
             </fieldset>
           </div>
-          <div class="row accent-row">
+          <div class="row accent-row" data-icon="camadas">
             <div class="row-text"><span class="row-title">Fundo</span>
               <span class="row-subtitle">As cores valem no tema escuro, e no WhatsApp quando as cores dele estão "Iguais às do Zeph". Pixel também deixa os cantos retos.</span></div>
             <fieldset class="accent-grid">
@@ -155,7 +192,18 @@
               </label>
             </fieldset>
           </div>
-          <div class="row accent-row">
+          <label class="row" data-icon="conversa">
+            <span class="row-text"><span class="row-title">Cores do WhatsApp</span>
+              <span class="row-subtitle">Com as originais, a barra de contas usa os tons do WhatsApp.</span></span>
+            <select id="page_colors">
+              <option value="zeph">Iguais às do Zeph</option>
+              <option value="whatsapp">Originais</option>
+            </select>
+          </label>
+        </div>
+        <h3>Logo e nome</h3>
+        <div class="boxed-list">
+          <div class="row accent-row" data-icon="ondas">
             <div class="row-text"><span class="row-title">Logo do Zeph</span>
               <span class="row-subtitle">Aparece na janela, na barra de tarefas, na bandeja e, no Windows, nos atalhos e nas notificações.</span></div>
             <fieldset class="accent-grid logo-grid">
@@ -178,26 +226,10 @@
             </fieldset>
             <div class="hotkey-row" id="custom_logo_row" hidden>
               <button type="button" id="choose_icon" class="secondary">Escolher PNG…</button>
+              <p class="group-note" id="icon_note">Imagem PNG quadrada, de 32 a 1024 px e até 5 MB. Vale para o aplicativo todo; a bandeja não muda. No Linux com Wayland, o ícone da janela vem do arquivo .desktop e não muda.</p>
             </div>
           </div>
-          <label class="row">
-            <span class="row-text"><span class="row-title">Tema</span>
-              <span class="row-subtitle">O WhatsApp segue esta opção quando o tema dele está em "Padrão do sistema".</span></span>
-            <select id="theme">
-              <option value="system">Sistema</option>
-              <option value="light">Claro</option>
-              <option value="dark">Escuro</option>
-            </select>
-          </label>
-          <label class="row">
-            <span class="row-text"><span class="row-title">Cores do WhatsApp</span>
-              <span class="row-subtitle">Com as originais, a barra de contas usa os tons do WhatsApp.</span></span>
-            <select id="page_colors">
-              <option value="zeph">Iguais às do Zeph</option>
-              <option value="whatsapp">Originais</option>
-            </select>
-          </label>
-          <label class="row">
+          <label class="row" data-icon="texto">
             <span class="row-text"><span class="row-title">Nome acima das conversas</span>
               <span class="row-subtitle">Só aparece no Zeph. A tela de entrada continua mostrando WhatsApp.</span></span>
             <select id="wordmark">
@@ -206,37 +238,15 @@
               <option value="custom">Personalizado</option>
             </select>
           </label>
-          <label class="row" id="wordmark_text_row" hidden>
+          <label class="row sub" id="wordmark_text_row" hidden>
             <span class="row-text"><span class="row-title">Seu nome</span>
               <span class="row-subtitle">Até 20 caracteres. Vazio mostra WhatsApp.</span></span>
             <input type="text" id="wordmark_text" maxlength="20" autocomplete="off" spellcheck="false" />
           </label>
-          <label class="row">
-            <span class="row-text"><span class="row-title">Animações</span>
-              <span class="row-subtitle">Vale para as telas do Zeph, não para o WhatsApp. "Seguir o sistema" também reduz na economia de bateria.</span></span>
-            <select id="motion">
-              <option value="system">Seguir o sistema</option>
-              <option value="full">Completas</option>
-              <option value="reduced">Reduzidas</option>
-              <option value="off">Desligadas</option>
-            </select>
-          </label>
-          <label class="row">
-            <span class="row-text"><span class="row-title">Tamanho da interface</span>
-              <span class="row-subtitle">Ajusta o tamanho do WhatsApp sem alterar as outras contas.</span></span>
-            <select id="zoom">
-              <option value="0.75">Muito pequeno</option>
-              <option value="0.85">Pequeno</option>
-              <option value="1">Padrão</option>
-              <option value="1.15">Grande</option>
-            </select>
-          </label>
-          <label class="row">
-            <span class="row-text"><span class="row-title">Ocultar anúncios do app do WhatsApp</span>
-              <span class="row-subtitle">Esconde os convites para baixar o WhatsApp para Windows ou Mac. Vale ao reiniciar o Zeph.</span></span>
-            <input type="checkbox" class="switch" id="hide_app_banner" />
-          </label>
-          <div class="row nav-style-row">
+        </div>
+        <h3>Janela e idioma</h3>
+        <div class="boxed-list">
+          <div class="row nav-style-row" data-icon="painel">
             <div class="row-text">
               <span class="row-title">Estilo da barra</span>
               <span class="row-subtitle">Escolha onde o seletor de contas e os controles do Zeph aparecem (Windows e janela única). Aplica imediatamente.</span>
@@ -273,17 +283,37 @@
               </label>
             </fieldset>
           </div>
-          <label class="row">
+          <label class="row" data-icon="zoom">
+            <span class="row-text"><span class="row-title">Tamanho da interface</span>
+              <span class="row-subtitle">Ajusta o tamanho do WhatsApp sem alterar as outras contas.</span></span>
+            <select id="zoom">
+              <option value="0.75">Muito pequeno</option>
+              <option value="0.85">Pequeno</option>
+              <option value="1">Padrão</option>
+              <option value="1.15">Grande</option>
+            </select>
+          </label>
+          <label class="row" data-icon="contador">
             <span class="row-text"><span class="row-title">Mostrar contagem de não lidas</span>
               <span class="row-subtitle">Mostra o número de conversas não lidas no ícone da bandeja, no ícone do app, no título da janela e nas contas dentro do Zeph. Os avisos de mensagens não mudam.</span></span>
             <input type="checkbox" class="switch" id="show_unread_counts" />
           </label>
-          <label class="row">
-            <span class="row-text"><span class="row-title">Mostrar a escolha de perfis ao iniciar</span>
-              <span class="row-subtitle">Com mais de uma conta, abre a tela com um cartão por conta em vez de abrir direto a conta inicial (janela única). Vale ao reiniciar o Zeph.</span></span>
-            <input type="checkbox" class="switch" id="show_profile_picker" />
+          <label class="row" data-icon="ocultar">
+            <span class="row-text"><span class="row-title">Ocultar anúncios do app do WhatsApp</span>
+              <span class="row-subtitle">Esconde os convites para baixar o WhatsApp para Windows ou Mac. Vale ao reiniciar o Zeph.</span></span>
+            <input type="checkbox" class="switch" id="hide_app_banner" />
           </label>
-          <label class="row linux-only" id="title_bar_row" hidden>
+          <label class="row" data-icon="movimento">
+            <span class="row-text"><span class="row-title">Animações</span>
+              <span class="row-subtitle">Vale para as telas do Zeph, não para o WhatsApp. "Seguir o sistema" também reduz na economia de bateria.</span></span>
+            <select id="motion">
+              <option value="system">Seguir o sistema</option>
+              <option value="full">Completas</option>
+              <option value="reduced">Reduzidas</option>
+              <option value="off">Desligadas</option>
+            </select>
+          </label>
+          <label class="row linux-only" data-icon="janela" id="title_bar_row" hidden>
             <span class="row-text"><span class="row-title">Barra de título</span>
               <span class="row-subtitle" id="title_bar_subtitle">Gerenciadores de janelas lado a lado, como o Hyprland, não usam barra de título.</span></span>
             <select id="title_bar">
@@ -292,7 +322,7 @@
               <option value="hide">Ocultar</option>
             </select>
           </label>
-          <label class="row linux-only" id="rendering_row" hidden>
+          <label class="row linux-only" data-icon="chip" id="rendering_row" hidden>
             <span class="row-text"><span class="row-title">Renderização</span>
               <span class="row-subtitle" id="rendering_subtitle">Use o modo compatível se a janela ficar em branco em placas de vídeo antigas. Vale ao reiniciar o Zeph.</span></span>
             <select id="rendering">
@@ -300,7 +330,7 @@
               <option value="software">Compatível (sem GPU)</option>
             </select>
           </label>
-          <label class="row">
+          <label class="row" data-icon="idioma">
             <span class="row-text"><span class="row-title">Idioma</span>
               <span class="row-subtitle">Idioma da interface do Zeph.</span></span>
             <select id="language">
@@ -311,21 +341,20 @@
               <option value="id">Bahasa Indonesia</option>
             </select>
           </label>
-          </div>
         </div>
-        <p class="group-note" id="icon_note">Imagem PNG quadrada, de 32 a 1024 px e até 5 MB. Vale para o aplicativo todo; a bandeja não muda. No Linux com Wayland, o ícone da janela vem do arquivo .desktop e não muda.</p>
       </section>
 
       <section class="group" id="sec-seguranca">
         <h2 class="group-title">Privacidade</h2>
 
         <div id="lock-disabled">
+          <p class="group-note lock-intro">Crie uma senha para proteger suas conversas</p>
           <div class="boxed-list">
-            <label class="row entry-row">
+            <label class="row entry-row" data-icon="chave">
               <span class="row-title">Senha</span>
               <input type="password" id="lock_pw1" autocomplete="new-password" placeholder="Pelo menos 6 caracteres" />
             </label>
-            <label class="row entry-row">
+            <label class="row sub entry-row">
               <span class="row-title">Confirmar</span>
               <input type="password" id="lock_pw2" autocomplete="new-password" />
             </label>
@@ -337,19 +366,19 @@
 
         <div id="lock-enabled" hidden>
           <div class="boxed-list">
-            <label class="row" id="biometric_row" hidden>
+            <label class="row" data-icon="digital" id="biometric_row" hidden>
               <span class="row-text"><span class="row-title" id="biometric_label">Usar biometria</span></span>
               <input type="checkbox" class="switch" id="biometric_enabled" />
             </label>
-            <label class="row">
+            <label class="row" data-icon="energia">
               <span class="row-text"><span class="row-title">Bloquear ao iniciar</span></span>
               <input type="checkbox" class="switch" id="lock_on_launch" />
             </label>
-            <label class="row">
+            <label class="row" data-icon="minimizar">
               <span class="row-text"><span class="row-title">Bloquear ao ocultar</span></span>
               <input type="checkbox" class="switch" id="lock_on_hide" />
             </label>
-            <label class="row">
+            <label class="row" data-icon="relogio">
               <span class="row-text"><span class="row-title">Bloquear por inatividade</span>
                 <span class="row-subtitle">Minutos; 0 desativa</span></span>
               <input type="number" id="idle_min" min="0" step="1" value="0" />
@@ -368,37 +397,41 @@
 
       <section class="group" id="sec-sistema">
         <h2 class="group-title">Comportamento</h2>
+        <h3>Abrir e fechar</h3>
         <div class="boxed-list">
-          <label class="row">
-            <span class="row-text"><span class="row-title">Continuar em segundo plano ao fechar</span>
-              <span class="row-subtitle">Mantém suas contas conectadas ao fechar a janela</span></span>
-            <input type="checkbox" class="switch" id="close_to_tray" />
+          <label class="row" data-icon="energia">
+            <span class="row-text"><span class="row-title">Iniciar com o sistema</span></span>
+            <input type="checkbox" class="switch" id="autostart" />
           </label>
-          <label class="row">
+          <label class="row" data-icon="minimizar">
             <span class="row-text"><span class="row-title">Iniciar minimizado</span>
               <span class="row-subtitle">Iniciar sem abrir a janela principal</span></span>
             <input type="checkbox" class="switch" id="start_minimized" />
           </label>
-          <label class="row">
-            <span class="row-text"><span class="row-title">Iniciar com o sistema</span></span>
-            <input type="checkbox" class="switch" id="autostart" />
+          <label class="row" data-icon="segundoplano">
+            <span class="row-text"><span class="row-title">Continuar em segundo plano ao fechar</span>
+              <span class="row-subtitle">Mantém suas contas conectadas ao fechar a janela</span></span>
+            <input type="checkbox" class="switch" id="close_to_tray" />
           </label>
-          <label class="row mac-only" id="menu_bar_icon_row" hidden>
+          <label class="row mac-only" data-icon="painel" id="menu_bar_icon_row" hidden>
             <span class="row-text"><span class="row-title">Mostrar ícone na barra de menus</span>
               <span class="row-subtitle" id="menu_bar_icon_subtitle">Quando desativado, clique no ícone do Dock para abrir o Zeph</span></span>
             <input type="checkbox" class="switch" id="menu_bar_icon" />
           </label>
-          <label class="row mac-only" hidden>
+          <label class="row mac-only" data-icon="janela" hidden>
             <span class="row-text"><span class="row-title">Somente na barra de menus</span>
               <span class="row-subtitle" id="menubar_only_subtitle">Sem ícone no Dock nem janela principal — todas as contas continuam conectadas para notificações e cada uma abre como painel pela bandeja</span></span>
             <input type="checkbox" class="switch" id="menubar_only" />
           </label>
-          <label class="row mac-only" hidden>
+          <label class="row mac-only" data-icon="ocultar" hidden>
             <span class="row-text"><span class="row-title">Ocultar ícone do Dock</span>
               <span class="row-subtitle">Mantém a janela principal; o ícone da barra de menus passa a ser a forma de reabrir o Zeph</span></span>
             <input type="checkbox" class="switch" id="hide_dock_icon" />
           </label>
-          <div class="row">
+        </div>
+        <h3>Downloads</h3>
+        <div class="boxed-list">
+          <div class="row" data-icon="pasta">
             <span class="row-text"><span class="row-title">Pasta de downloads</span>
               <span class="row-subtitle" id="download_dir_subtitle">Pasta Downloads do sistema</span></span>
             <div class="hotkey-row">
@@ -406,12 +439,15 @@
               <button type="button" id="reset_download_dir" class="secondary">Restaurar Downloads</button>
             </div>
           </div>
-          <label class="row">
+          <label class="row" data-icon="zip">
             <span class="row-text"><span class="row-title">Extrair downloads em lote automaticamente</span>
               <span class="row-subtitle">Ao baixar vários arquivos do WhatsApp (.zip), pede a pasta de destino e salva os arquivos já extraídos.</span></span>
             <input type="checkbox" class="switch" id="extract_batch_zips" />
           </label>
-          <label class="row">
+        </div>
+        <h3>Memória e backup</h3>
+        <div class="boxed-list">
+          <label class="row" data-icon="dormir">
             <span class="row-text"><span class="row-title">Suspender contas sem uso</span>
               <span class="row-subtitle">Libera memória de contas em segundo plano. Uma conta suspensa não recebe avisos até ser aberta de novo.</span></span>
             <select id="sleep_idle_hours">
@@ -422,7 +458,7 @@
               <option value="24">Após 24 horas</option>
             </select>
           </label>
-          <div class="row">
+          <div class="row" data-icon="backup">
             <span class="row-text"><span class="row-title">Backup das configurações</span>
               <span class="row-subtitle">Salva as preferências e a lista de contas. Não inclui logins, conversas nem a senha de bloqueio.</span></span>
             <div class="hotkey-row">
@@ -436,7 +472,7 @@
       <section class="group" id="sec-rede">
         <h2 class="group-title">Rede</h2>
         <div class="boxed-list">
-          <label class="row">
+          <label class="row" data-icon="servidor">
             <span class="row-text"><span class="row-title">Proxy</span>
               <span class="row-subtitle">Encaminha todo o tráfego das contas do WhatsApp por um proxy.</span></span>
             <select id="proxy_mode">
@@ -445,11 +481,11 @@
               <option value="http">HTTP</option>
             </select>
           </label>
-          <label class="row entry-row proxy-field">
+          <label class="row sub entry-row proxy-field">
             <span class="row-title">Servidor</span>
             <input type="text" id="proxy_host" autocomplete="off" spellcheck="false" placeholder="127.0.0.1" />
           </label>
-          <label class="row entry-row proxy-field">
+          <label class="row sub entry-row proxy-field">
             <span class="row-title">Porta</span>
             <input type="text" id="proxy_port" inputmode="numeric" autocomplete="off" placeholder="1080" />
           </label>
@@ -465,27 +501,27 @@
       <section class="group" id="sec-atalhos">
         <h2 class="group-title">Atalhos</h2>
         <div class="boxed-list">
-          <label class="row">
+          <label class="row" data-icon="janela">
             <span class="row-text"><span class="row-title">Atalho para mostrar ou ocultar</span>
               <span class="row-subtitle">Uma combinação de teclas para mostrar ou ocultar o aplicativo</span></span>
             <input type="checkbox" class="switch" id="hotkey_enabled" />
           </label>
-          <div class="row">
-            <span class="row-text"><span class="row-title">Atalho</span></span>
+          <div class="row sub">
+            <span class="row-text"><span class="row-title">Teclas para mostrar ou ocultar</span></span>
             <div class="hotkey-row">
-              <input type="text" id="hotkey" placeholder="Cmd/Ctrl+Shift+W" aria-label="Atalho" />
+              <input type="text" id="hotkey" placeholder="Cmd/Ctrl+Shift+W" aria-label="Teclas para mostrar ou ocultar" />
               <button type="button" id="record_hotkey" class="secondary">Gravar</button>
             </div>
           </div>
-          <label class="row">
+          <label class="row" data-icon="olho">
             <span class="row-text"><span class="row-title">Atalho para desfocar</span>
               <span class="row-subtitle">Liga ou desliga o desfoque de privacidade em todas as contas. Para escolher o que é desfocado, pressione Ctrl+Shift+P (⌘+Shift+P no Mac) numa janela do WhatsApp.</span></span>
             <input type="checkbox" class="switch" id="blur_hotkey_enabled" />
           </label>
-          <div class="row">
-            <span class="row-text"><span class="row-title">Atalho</span></span>
+          <div class="row sub">
+            <span class="row-text"><span class="row-title">Teclas para desfocar</span></span>
             <div class="hotkey-row">
-              <input type="text" id="blur_hotkey" placeholder="Cmd/Ctrl+Shift+B" aria-label="Atalho" />
+              <input type="text" id="blur_hotkey" placeholder="Cmd/Ctrl+Shift+B" aria-label="Teclas para desfocar" />
               <button type="button" id="record_blur_hotkey" class="secondary">Gravar</button>
             </div>
           </div>
@@ -493,53 +529,25 @@
         <p id="hotkey_hint" class="hotkey-hint" hidden></p>
         <h3>Atalhos do aplicativo</h3>
         <div class="boxed-list">
-          <div class="row"><span class="row-text"><span class="row-title">Abrir a conta 1 a 9</span>
+          <div class="row" data-icon="contas"><span class="row-text"><span class="row-title">Abrir a conta 1 a 9</span>
             <span class="row-subtitle">Na ordem da barra de contas.</span></span><code class="keys">Ctrl+1 … Ctrl+9</code></div>
-          <div class="row"><span class="row-text"><span class="row-title">Abrir as configurações</span></span><code class="keys">Ctrl+,</code></div>
-          <div class="row"><span class="row-text"><span class="row-title">Aumentar, diminuir ou redefinir o zoom</span></span><code class="keys">Ctrl + / - / 0</code></div>
-          <div class="row"><span class="row-text"><span class="row-title">Escolher o que é desfocado</span></span><code class="keys">Ctrl+Shift+P</code></div>
+          <div class="row" data-icon="sistema"><span class="row-text"><span class="row-title">Abrir as configurações</span></span><code class="keys">Ctrl+,</code></div>
+          <div class="row" data-icon="zoom"><span class="row-text"><span class="row-title">Aumentar, diminuir ou redefinir o zoom</span></span><code class="keys">Ctrl + / - / 0</code></div>
+          <div class="row" data-icon="olho"><span class="row-text"><span class="row-title">Escolher o que é desfocado</span></span><code class="keys">Ctrl+Shift+P</code></div>
         </div>
         <p class="group-note">No Mac, use ⌘ no lugar de Ctrl.</p>
         <p class="group-note">No Linux/Wayland, configure <code>zeph --toggle</code> nos atalhos do sistema.</p>
       </section>
 
       <section class="group" id="sec-diagnostico"><h2 class="group-title">Diagnóstico de notificações</h2>
-      <div class="boxed-list"><div class="row"><span class="row-text"><span class="row-title">Verificar avisos do Windows</span><span class="row-subtitle">O teste confirma o envio; confira se o Windows exibe o banner.</span></span><button id="test-notification" type="button">Testar</button></div><div class="row"><span class="row-text">Permissões e Não perturbe</span><button id="windows-notifications" class="secondary" type="button">Abrir no Windows</button></div></div>
+      <div class="boxed-list"><div class="row" data-icon="avisos"><span class="row-text"><span class="row-title">Testar os avisos do sistema</span><span class="row-subtitle">Envia um aviso de teste. Confira se ele aparece na tela.</span></span><button id="test-notification" type="button">Testar</button></div><div class="row" data-icon="naoperturbe"><span class="row-text"><span class="row-title">Permissões e Não perturbe</span></span><button id="windows-notifications" class="secondary" type="button">Abrir no Windows</button></div></div>
       <p id="diagnostic-note" class="group-note" role="status"></p><div id="route-status" class="boxed-list"></div>
       <h3>Atividade desta sessão</h3><p class="group-note">Somente horário, conta e resultado. Não armazena o texto das mensagens.</p>
-      <div class="boxed-list"><label class="row"><span class="row-text"><span class="row-title">Registrar atividade</span><span class="row-subtitle">Desative para pausar: novos eventos não aparecem aqui. O registro volta a vazio ao reiniciar o Zeph.</span></span><input type="checkbox" class="switch" id="activity-recording" checked></label><div class="row"><span class="row-text">Apagar o registro atual</span><button id="clear-activity" class="secondary" type="button">Limpar</button></div></div><div id="notification-history" class="boxed-list"></div>
+      <div class="boxed-list"><label class="row" data-icon="atividade"><span class="row-text"><span class="row-title">Registrar atividade</span><span class="row-subtitle">Desative para pausar: novos eventos não aparecem aqui. O registro volta a vazio ao reiniciar o Zeph.</span></span><input type="checkbox" class="switch" id="activity-recording" checked></label><div class="row" data-icon="lixeira"><span class="row-text"><span class="row-title">Apagar o registro atual</span></span><button id="clear-activity" class="secondary" type="button">Limpar</button></div></div><div id="notification-history" class="boxed-list"></div>
       </section>
 
       <section class="group" id="sec-atualizacoes">
         <h2 class="group-title">Sobre o Zeph</h2>
-        <h3>Atualizações</h3>
-        <div class="boxed-list">
-          <label class="row">
-            <span class="row-text"><span class="row-title">Verificar atualizações automaticamente</span>
-              <span class="row-subtitle">Consulta o GitHub (api.github.com) um minuto após iniciar e a cada 6 horas. Só pergunta qual é a versão mais recente.</span></span>
-            <input type="checkbox" class="switch" id="auto_update_check" />
-          </label>
-          <label class="row">
-            <span class="row-text"><span class="row-title">Instalar atualizações automaticamente</span>
-              <span class="row-subtitle" id="auto_update_install_subtitle">Só age quando não é preciso senha.</span></span>
-            <input type="checkbox" class="switch" id="auto_update_install" />
-          </label>
-        </div>
-        <div class="boxed-list">
-          <div class="row">
-            <span class="row-text"><span class="row-title">Versão instalada</span>
-              <span class="row-subtitle" id="upd_current"></span></span>
-            <button type="button" id="upd_check" class="secondary">Verificar agora</button>
-          </div>
-          <div class="row">
-            <span class="row-text"><span class="row-title">Tipo de instalação</span>
-              <span class="row-subtitle" id="upd_method"></span></span>
-          </div>
-          <div class="row">
-            <span class="row-text"><span class="row-title">Última verificação</span>
-              <span class="row-subtitle" id="upd_last"></span></span>
-          </div>
-        </div>
         <div id="upd_panel" class="upd-panel" hidden>
           <div class="upd-head">
             <span class="upd-badge" id="upd_badge" aria-hidden="true"></span>
@@ -563,7 +571,35 @@
           <h3>Novidades</h3>
           <div id="upd_notes" class="notes"></div>
         </div>
-        <p class="group-note">Versões 0.6.10 e anteriores não atualizam sozinhas: instale esta versão manualmente uma vez. Cada arquivo baixado é conferido com a soma de verificação (SHA-256) publicada na versão antes de ser instalado.</p>
+        <h3>Atualizações</h3>
+        <div class="boxed-list">
+          <label class="row" data-icon="procurar">
+            <span class="row-text"><span class="row-title">Verificar atualizações automaticamente</span>
+              <span class="row-subtitle">Consulta o GitHub (api.github.com) um minuto após iniciar e a cada 6 horas. Só pergunta qual é a versão mais recente.</span></span>
+            <input type="checkbox" class="switch" id="auto_update_check" />
+          </label>
+          <label class="row" data-icon="atualizacoes">
+            <span class="row-text"><span class="row-title">Instalar atualizações automaticamente</span>
+              <span class="row-subtitle" id="auto_update_install_subtitle">Só age quando não é preciso senha.</span></span>
+            <input type="checkbox" class="switch" id="auto_update_install" />
+          </label>
+        </div>
+        <div class="boxed-list">
+          <div class="row" data-icon="etiqueta">
+            <span class="row-text"><span class="row-title">Versão instalada</span>
+              <span class="row-subtitle" id="upd_current"></span></span>
+            <button type="button" id="upd_check" class="secondary">Verificar agora</button>
+          </div>
+          <div class="row" data-icon="pacote">
+            <span class="row-text"><span class="row-title">Tipo de instalação</span>
+              <span class="row-subtitle" id="upd_method"></span></span>
+          </div>
+          <div class="row" data-icon="relogio">
+            <span class="row-text"><span class="row-title">Última verificação</span>
+              <span class="row-subtitle" id="upd_last"></span></span>
+          </div>
+        </div>
+        <p class="group-note">Cada arquivo baixado é conferido com a soma de verificação (SHA-256) publicada na versão antes de ser instalado.</p>
         <h3>Contribuidores</h3>
         <p class="group-note">Obrigado a todas as pessoas que contribuíram com código para o Zeph.</p>
         <ul id="contributors" class="contributors"></ul>
@@ -574,17 +610,17 @@
         <p class="group-note">Nada é enviado sozinho. Copie o relatório, confira e cole onde quiser: no GitHub ou numa mensagem.</p>
         <p id="report_crash" class="hotkey-hint" role="status" hidden>A última sessão do Zeph terminou com um erro. O relatório inclui o registro dela.</p>
         <div class="boxed-list">
-          <div class="row">
+          <div class="row" data-icon="copiar">
             <span class="row-text"><span class="row-title">Relatório</span>
               <span class="row-subtitle">Versão, sistema e as últimas 200 linhas do registro. Caminhos, nomes de usuário, e-mails e números de telefone ficam ocultos.</span></span>
             <button type="button" id="report_copy">Copiar relatório</button>
           </div>
-          <div class="row">
+          <div class="row" data-icon="externo">
             <span class="row-text"><span class="row-title">Formulário no GitHub</span>
               <span class="row-subtitle">Abre no navegador com a versão e o sistema preenchidos. Cole o relatório no campo do registro. Precisa de uma conta no GitHub.</span></span>
             <button type="button" id="report_github" class="secondary">Abrir no GitHub</button>
           </div>
-          <div class="row">
+          <div class="row" data-icon="pasta">
             <span class="row-text"><span class="row-title">Pasta de registros</span>
               <span class="row-subtitle">O registro desta sessão e o da anterior.</span></span>
             <button type="button" id="report_folder" class="secondary">Abrir pasta</button>
@@ -607,6 +643,7 @@
     <script src="dialog.js"></script>
     <script src="hotkey.js"></script>
     <script src="main.js"></script>
+    <script src="icons.js"></script>
     <script src="panel.js"></script>
     <script src="overview.js"></script>
     <script src="search.js"></script>

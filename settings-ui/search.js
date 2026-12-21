@@ -17,16 +17,39 @@
     return false;
   }
 
+  // Where a setting lives, as the user gets there: "System › Network".
+  function place(row, group) {
+    const page = window.ZephNav.pageOf(group.id);
+    const label = (nav, id) => {
+      const link = document.querySelector(nav + ' a[href="#' + id + '"]');
+      return link ? link.textContent.trim() : "";
+    };
+    let part = label(".sub-nav", group.id);
+    if (!part) {
+      // A page with one section: name the heading above the row.
+      for (const h of group.querySelectorAll("h3")) {
+        if (h.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING) part = h.textContent.trim();
+      }
+    }
+    return [label(".settings-nav", page), part].filter(Boolean).join(" \u203a ");
+  }
+
+  // A row that belongs to the one above it (class "sub") shows that row's icon.
+  function iconOf(row) {
+    let el = row;
+    while (el && !el.dataset.icon) el = el.previousElementSibling;
+    return el ? el.dataset.icon : "sistema";
+  }
+
   function settings() {
     const out = [];
     for (const group of document.querySelectorAll('.prefs>.group[id^="sec-"]')) {
-      const heading = group.querySelector(".group-title");
       for (const row of group.querySelectorAll(".row")) {
         const title = row.querySelector(".row-title");
         // The diagnostics lists hold log lines, not settings.
         if (!title || hiddenInside(row, group) || row.closest("#route-status, #notification-history")) continue;
         const sub = row.querySelector(".row-subtitle");
-        out.push({ row, group: group.id, title: title.textContent.trim(), page: heading.textContent.trim(), sub: sub ? sub.textContent : "" });
+        out.push({ row, group: group.id, title: title.textContent.trim(), page: place(row, group), icon: iconOf(row), sub: sub ? sub.textContent : "" });
       }
     }
     return out;
@@ -71,7 +94,10 @@
       const page = document.createElement("span");
       page.className = "row-subtitle";
       page.textContent = item.page;
-      button.append(title, page);
+      const text = document.createElement("span");
+      text.className = "row-text";
+      text.append(title, page);
+      button.append(window.ZephIcons.icon(item.icon), text);
       button.onclick = () => open(item);
       list.appendChild(button);
     }
