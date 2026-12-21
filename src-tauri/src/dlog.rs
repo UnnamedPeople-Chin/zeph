@@ -22,6 +22,10 @@ const MAX_LINE_CHARS: usize = 500;
 /// Serializes writes across the per-account notification threads.
 static LOCK: Mutex<()> = Mutex::new(());
 
+/// Starts the line the panic hook writes; report.rs looks for it in the
+/// previous run's log. Page lines start with `js:`, so the page cannot fake it.
+pub const PANIC_MARK: &str = "PANIC:";
+
 fn log_path() -> Option<PathBuf> {
     if cfg!(test) {
         return None;
@@ -43,17 +47,56 @@ fn log_path() -> Option<PathBuf> {
     Some(dir.join("zeph.log"))
 }
 
+/// This run's log and the previous run's copy.
+pub fn paths() -> Option<(PathBuf, PathBuf)> {
+    let p = log_path()?;
+    let previous = p.with_file_name(format!(
+        "{}.previous.log",
+        p.file_stem().unwrap_or_default().to_string_lossy()
+    ));
+    Some((p, previous))
+}
+
+/// Write panics to the log before the process ends (release builds abort on
+/// panic, so this line is the only trace a crash leaves). Keeps the default
+/// hook's output.
+pub fn install_panic_hook() {
+    let previous = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let msg = format!("{PANIC_MARK} {info}").replace('\n', " | ");
+        // try_lock: a panic inside `log` itself must not wait for its own lock.
+        if let (Some(p), Ok(_g)) = (log_path(), LOCK.try_lock()) {
+            if let Ok(mut f) = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(&p)
+            {
+                let _ = writeln!(
+                    f,
+                    "[{}] {}",
+                    now(),
+                    msg.chars().take(MAX_LINE_CHARS).collect::<String>()
+                );
+            }
+        }
+        previous(info);
+    }));
+}
+
+fn now() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
 /// Start a fresh log for this launch (truncate). Best-effort.
 pub fn init() {
     if let Some(p) = log_path() {
         let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
         // Keep the preceding run: a forced termination must not erase the
         // last control-flow evidence as soon as the user opens the app again.
-        if p.exists() {
-            let previous = p.with_file_name(format!(
-                "{}.previous.log",
-                p.file_stem().unwrap_or_default().to_string_lossy()
-            ));
+        if let (true, Some((_, previous))) = (p.exists(), paths()) {
             let _ = std::fs::copy(&p, previous);
         }
         let _ = std::fs::File::create(&p);
@@ -65,10 +108,7 @@ pub fn init() {
 /// fails, and never panics (mutex poison is recovered).
 pub fn log(msg: &str) {
     let Some(p) = log_path() else { return };
-    let ts = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0);
+    let ts = now();
     let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
     if std::fs::metadata(&p).is_ok_and(|m| m.len() >= MAX_LOG_BYTES) {
         return;

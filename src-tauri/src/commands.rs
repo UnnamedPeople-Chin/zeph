@@ -506,6 +506,49 @@ pub fn open_release_page(window: tauri::Webview, app: tauri::AppHandle) -> Resul
     Ok(())
 }
 
+/// The bug report text (Settings → About → Report a problem), with personal
+/// details hidden. The page shows it and copies it; nothing is sent.
+#[tauri::command]
+pub fn bug_report(
+    window: tauri::Webview,
+    app: tauri::AppHandle,
+) -> Result<serde_json::Value, String> {
+    if is_remote(&window) {
+        return Err("forbidden".into());
+    }
+    lock::require_unlocked(&app)?;
+    Ok(serde_json::json!({
+        "text": crate::report::build(&app),
+        "crashed": crate::report::check_previous_run().is_some(),
+        "focus": crate::report::take_focus(),
+    }))
+}
+
+/// GitHub's bug form in the browser, version and system filled in.
+#[tauri::command]
+pub fn open_bug_report_page(window: tauri::Webview, app: tauri::AppHandle) -> Result<(), String> {
+    if is_remote(&window) {
+        return Err("forbidden".into());
+    }
+    lock::require_unlocked(&app)?;
+    let url = crate::report::issue_url(crate::updater::REPO, &crate::report::facts(&app));
+    let url = tauri::Url::parse(&url).map_err(|e| e.to_string())?;
+    crate::opener::open_url(&app, url);
+    Ok(())
+}
+
+/// Show the log file in the system's file manager.
+#[tauri::command]
+pub fn open_log_folder(window: tauri::Webview, app: tauri::AppHandle) -> Result<(), String> {
+    if is_remote(&window) {
+        return Err("forbidden".into());
+    }
+    lock::require_unlocked(&app)?;
+    let (log, _) = crate::dlog::paths().ok_or("no log")?;
+    crate::opener::reveal_file(&app, log);
+    Ok(())
+}
+
 /// Ask for a download folder with the system's folder picker. Returns the
 /// chosen path (already checked as writable), or `None` if cancelled. The UI
 /// saves it with the other settings. In the Flatpak the picker is the

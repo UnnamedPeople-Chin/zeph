@@ -52,7 +52,7 @@
     "sec-notificacoes":["sec-notificacoes","sec-diagnostico"],
     "sec-aparencia":["sec-aparencia"],
     "sec-seguranca":["sec-seguranca"],
-    "sec-sistema":["sec-sistema","sec-rede","sec-atalhos","sec-atualizacoes"]
+    "sec-sistema":["sec-sistema","sec-rede","sec-atalhos","sec-atualizacoes","sec-relatorio"]
   };
   const HOME="sec-inicio", SEARCH="search-results";
   const pageOf=id=>Object.keys(PAGES).find(page=>PAGES[page].includes(id));

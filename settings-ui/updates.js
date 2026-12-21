@@ -164,6 +164,8 @@
     setTimeout(refresh, 150);
   }
 
+  window.ZephCopy = copy; // report.js copies the bug report the same way
+
   window.addEventListener("DOMContentLoaded", () => {
     $("upd_check").addEventListener("click", () => act("check_for_updates"));
     $("upd_install").addEventListener("click", () => act("install_update"));

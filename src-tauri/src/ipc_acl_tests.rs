@@ -66,6 +66,9 @@ const SETTINGS_COMMANDS: &[&str] = &[
     "install_update",
     "restart_to_update",
     "open_release_page",
+    "bug_report",
+    "open_bug_report_page",
+    "open_log_folder",
     "set_activity_recording",
     "clear_activity_log",
 ];

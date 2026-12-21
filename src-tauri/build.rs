@@ -79,6 +79,9 @@ fn main() {
             "install_update",
             "restart_to_update",
             "open_release_page",
+            "bug_report",
+            "open_bug_report_page",
+            "open_log_folder",
             // settings window and lock screen
             "get_lock_status",
             // lock screen

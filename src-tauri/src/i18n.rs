@@ -399,6 +399,11 @@ static EN_TABLE: &[(&str, &str)] = &[
     ("Este tipo de arquivo não pode ser aberto diretamente; abrindo na pasta.", "This file type cannot be opened directly; revealing its folder instead."),
     ("Nenhum arquivo para salvar.", "No file to save."),
     ("Salve o arquivo antes de abrir a pasta.", "Save the file before opening its folder."),
+    // bug report (report.rs)
+    ("Na última vez, o Zeph parou por causa de um erro. Quer abrir o relatório para enviá-lo? Nada é enviado sem você.", "Last time, Zeph stopped because of an error. Open the report to send it? Nothing is sent without you."),
+    ("O Zeph fechou inesperadamente", "Zeph closed unexpectedly"),
+    ("Abrir relatório", "Open report"),
+    ("Agora não", "Not now"),
 ];
 
 /// Spanish text for each Portuguese source string (same keys as `EN_TABLE`).
@@ -574,6 +579,11 @@ static ES_TABLE: &[(&str, &str)] = &[
     ("Este tipo de arquivo não pode ser aberto diretamente; abrindo na pasta.", "Este tipo de archivo no se puede abrir directamente; abriendo su carpeta."),
     ("Nenhum arquivo para salvar.", "No hay ningún archivo para guardar."),
     ("Salve o arquivo antes de abrir a pasta.", "Guarda el archivo antes de abrir la carpeta."),
+    // bug report (report.rs)
+    ("Na última vez, o Zeph parou por causa de um erro. Quer abrir o relatório para enviá-lo? Nada é enviado sem você.", "La última vez, Zeph se detuvo por un error. ¿Abrir el informe para enviarlo? No se envía nada sin ti."),
+    ("O Zeph fechou inesperadamente", "Zeph se cerró inesperadamente"),
+    ("Abrir relatório", "Abrir informe"),
+    ("Agora não", "Ahora no"),
 ];
 
 /// Arabic text for each Portuguese source string. A key missing here falls back to English.
@@ -748,6 +758,11 @@ static AR_TABLE: &[(&str, &str)] = &[
     ("Este tipo de arquivo não pode ser aberto diretamente; abrindo na pasta.", "لا يمكن فتح هذا النوع من الملفات مباشرة؛ يتم فتح مجلده بدلًا من ذلك."),
     ("Nenhum arquivo para salvar.", "لا يوجد ملف لحفظه."),
     ("Salve o arquivo antes de abrir a pasta.", "احفظ الملف قبل فتح مجلده."),
+    // bug report (report.rs)
+    ("Na última vez, o Zeph parou por causa de um erro. Quer abrir o relatório para enviá-lo? Nada é enviado sem você.", "في المرة الأخيرة توقف Zeph بسبب خطأ. هل تريد فتح التقرير لإرساله؟ لا يُرسل شيء من دونك."),
+    ("O Zeph fechou inesperadamente", "أُغلق Zeph بشكل غير متوقع"),
+    ("Abrir relatório", "فتح التقرير"),
+    ("Agora não", "ليس الآن"),
 ];
 
 /// Indonesian text for each Portuguese source string. A key missing here falls back to English.
@@ -922,6 +937,11 @@ static ID_TABLE: &[(&str, &str)] = &[
     ("Este tipo de arquivo não pode ser aberto diretamente; abrindo na pasta.", "Jenis berkas ini tidak dapat dibuka langsung; membuka foldernya."),
     ("Nenhum arquivo para salvar.", "Tidak ada berkas untuk disimpan."),
     ("Salve o arquivo antes de abrir a pasta.", "Simpan berkas sebelum membuka foldernya."),
+    // bug report (report.rs)
+    ("Na última vez, o Zeph parou por causa de um erro. Quer abrir o relatório para enviá-lo? Nada é enviado sem você.", "Terakhir kali Zeph berhenti karena error. Buka laporannya untuk dikirim? Tidak ada yang terkirim tanpa kamu."),
+    ("O Zeph fechou inesperadamente", "Zeph tertutup tiba-tiba"),
+    ("Abrir relatório", "Buka laporan"),
+    ("Agora não", "Nanti saja"),
 ];
 
 #[cfg(test)]
@@ -1072,6 +1092,7 @@ mod tests {
             include_str!("lock.rs"),
             include_str!("notify.rs"),
             include_str!("opener.rs"),
+            include_str!("report.rs"),
             include_str!("preview.rs"),
             include_str!("sessions.rs"),
             include_str!("settings.rs"),

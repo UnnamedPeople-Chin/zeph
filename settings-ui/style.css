@@ -255,6 +255,9 @@ button.result:focus-visible { outline-offset: -3px; }
 .notes code, .notes pre { font: 12px ui-monospace, Menlo, Consolas, monospace; background: var(--hover); border-radius: 4px; }
 .notes code { padding: 1px 4px; }
 .notes pre { padding: 8px 10px; overflow-x: auto; white-space: pre-wrap; }
+.report-preview { margin-top: 12px; }
+.report-preview summary { cursor: pointer; font-size: 13px; color: var(--accent-text); padding: 6px 0; }
+.report-preview pre { margin: 6px 0 0; max-height: 280px; overflow: auto; overscroll-behavior: contain; white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; background: var(--hover); padding: 8px 10px; border-radius: 8px; user-select: text; }
 
 /* Footer: save status, or the hint while there is none */
 .footer { display: flex; align-items: center; gap: 12px; padding-block: 8px; border-top: 1px solid var(--border); }

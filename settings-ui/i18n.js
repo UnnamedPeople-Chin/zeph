@@ -482,7 +482,21 @@
     "Tamanho": "Size",
     "Salvo como {0}.": "Saved as {0}.",
     "{0} arquivo extraído em {1}.": "{0} file extracted to {1}.",
-    "{0} arquivos extraídos em {1}.": "{0} files extracted to {1}."
+    "{0} arquivos extraídos em {1}.": "{0} files extracted to {1}.",
+    // settings: report a problem (report.js)
+    "Relatar um problema": "Report a problem",
+    "Nada é enviado sozinho. Copie o relatório, confira e cole onde quiser: no GitHub ou numa mensagem.": "Nothing is sent on its own. Copy the report, check it and paste it where you like: on GitHub or in a message.",
+    "A última sessão do Zeph terminou com um erro. O relatório inclui o registro dela.": "Zeph's last session ended with an error. The report includes its log.",
+    "Relatório": "Report",
+    "Versão, sistema e as últimas 200 linhas do registro. Caminhos, nomes de usuário, e-mails e números de telefone ficam ocultos.": "Version, system and the last 200 lines of the log. Paths, user names, emails and phone numbers are hidden.",
+    "Copiar relatório": "Copy report",
+    "Formulário no GitHub": "GitHub form",
+    "Abre no navegador com a versão e o sistema preenchidos. Cole o relatório no campo do registro. Precisa de uma conta no GitHub.": "Opens in your browser with the version and system filled in. Paste the report into the log field. Needs a GitHub account.",
+    "Abrir no GitHub": "Open on GitHub",
+    "Pasta de registros": "Log folder",
+    "O registro desta sessão e o da anterior.": "This session's log and the previous one's.",
+    "Abrir pasta": "Open folder",
+    "Ver o relatório": "See the report",
   };
 
 
@@ -944,6 +958,20 @@
     "Salvo como {0}.": "Guardado como {0}.",
     "{0} arquivo extraído em {1}.": "{0} archivo extraído en {1}.",
     "{0} arquivos extraídos em {1}.": "{0} archivos extraídos en {1}.",
+    // settings: report a problem (report.js)
+    "Relatar um problema": "Informar un problema",
+    "Nada é enviado sozinho. Copie o relatório, confira e cole onde quiser: no GitHub ou numa mensagem.": "No se envía nada por sí solo. Copia el informe, revísalo y pégalo donde quieras: en GitHub o en un mensaje.",
+    "A última sessão do Zeph terminou com um erro. O relatório inclui o registro dela.": "La última sesión de Zeph terminó con un error. El informe incluye su registro.",
+    "Relatório": "Informe",
+    "Versão, sistema e as últimas 200 linhas do registro. Caminhos, nomes de usuário, e-mails e números de telefone ficam ocultos.": "Versión, sistema y las últimas 200 líneas del registro. Las rutas, los nombres de usuario, los correos y los números de teléfono quedan ocultos.",
+    "Copiar relatório": "Copiar informe",
+    "Formulário no GitHub": "Formulario en GitHub",
+    "Abre no navegador com a versão e o sistema preenchidos. Cole o relatório no campo do registro. Precisa de uma conta no GitHub.": "Se abre en el navegador con la versión y el sistema rellenados. Pega el informe en el campo del registro. Necesita una cuenta de GitHub.",
+    "Abrir no GitHub": "Abrir en GitHub",
+    "Pasta de registros": "Carpeta de registros",
+    "O registro desta sessão e o da anterior.": "El registro de esta sesión y el de la anterior.",
+    "Abrir pasta": "Abrir carpeta",
+    "Ver o relatório": "Ver el informe",
   };
 
   // Arabic and Indonesian; a key missing here falls back to English.
@@ -1403,6 +1431,20 @@
     "Salvo como {0}.": "تم الحفظ باسم {0}.",
     "{0} arquivo extraído em {1}.": "تم استخراج {0} ملف إلى {1}.",
     "{0} arquivos extraídos em {1}.": "تم استخراج {0} ملفات إلى {1}.",
+    // settings: report a problem (report.js)
+    "Relatar um problema": "الإبلاغ عن مشكلة",
+    "Nada é enviado sozinho. Copie o relatório, confira e cole onde quiser: no GitHub ou numa mensagem.": "لا يُرسل شيء تلقائيًا. انسخ التقرير وراجعه ثم الصقه حيث تشاء: في GitHub أو في رسالة.",
+    "A última sessão do Zeph terminou com um erro. O relatório inclui o registro dela.": "انتهت جلسة Zeph الأخيرة بخطأ. يتضمن التقرير سجلها.",
+    "Relatório": "التقرير",
+    "Versão, sistema e as últimas 200 linhas do registro. Caminhos, nomes de usuário, e-mails e números de telefone ficam ocultos.": "الإصدار والنظام وآخر 200 سطر من السجل. تُخفى المسارات وأسماء المستخدمين وعناوين البريد وأرقام الهاتف.",
+    "Copiar relatório": "نسخ التقرير",
+    "Formulário no GitHub": "نموذج GitHub",
+    "Abre no navegador com a versão e o sistema preenchidos. Cole o relatório no campo do registro. Precisa de uma conta no GitHub.": "يُفتح في المتصفح مع تعبئة الإصدار والنظام. الصق التقرير في حقل السجل. يتطلب حسابًا على GitHub.",
+    "Abrir no GitHub": "فتح في GitHub",
+    "Pasta de registros": "مجلد السجلات",
+    "O registro desta sessão e o da anterior.": "سجل هذه الجلسة والجلسة السابقة.",
+    "Abrir pasta": "فتح المجلد",
+    "Ver o relatório": "عرض التقرير",
   };
 
   var ID = {
@@ -1861,6 +1903,20 @@
     "Salvo como {0}.": "Disimpan sebagai {0}.",
     "{0} arquivo extraído em {1}.": "{0} berkas diekstrak ke {1}.",
     "{0} arquivos extraídos em {1}.": "{0} berkas diekstrak ke {1}.",
+    // settings: report a problem (report.js)
+    "Relatar um problema": "Laporkan masalah",
+    "Nada é enviado sozinho. Copie o relatório, confira e cole onde quiser: no GitHub ou numa mensagem.": "Tidak ada yang terkirim sendiri. Salin laporannya, periksa, lalu tempel di mana saja: di GitHub atau di pesan.",
+    "A última sessão do Zeph terminou com um erro. O relatório inclui o registro dela.": "Sesi Zeph terakhir berhenti karena error. Laporan ini menyertakan log sesi itu.",
+    "Relatório": "Laporan",
+    "Versão, sistema e as últimas 200 linhas do registro. Caminhos, nomes de usuário, e-mails e números de telefone ficam ocultos.": "Versi, sistem, dan 200 baris terakhir log. Path, nama pengguna, email, dan nomor telepon disembunyikan.",
+    "Copiar relatório": "Salin laporan",
+    "Formulário no GitHub": "Formulir GitHub",
+    "Abre no navegador com a versão e o sistema preenchidos. Cole o relatório no campo do registro. Precisa de uma conta no GitHub.": "Terbuka di browser dengan versi dan sistem sudah terisi. Tempel laporannya di kolom log. Perlu akun GitHub.",
+    "Abrir no GitHub": "Buka di GitHub",
+    "Pasta de registros": "Folder log",
+    "O registro desta sessão e o da anterior.": "Log sesi ini dan sesi sebelumnya.",
+    "Abrir pasta": "Buka folder",
+    "Ver o relatório": "Lihat laporan",
   };
 
   var TABLES = { en: EN, es: ES, ar: AR, id: ID };

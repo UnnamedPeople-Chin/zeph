@@ -1,0 +1,46 @@
+name: Bug report
+description: Something in Zeph is broken or behaves strangely.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. In Zeph, **Settings → System → Report a problem → Copy report** copies everything below the description, with paths, user names, emails and phone numbers hidden. Please read it before you paste it: this page is public.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: And what did you expect instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen again
+      placeholder: |
+        1. Open …
+        2. Click …
+        3. See …
+  - type: input
+    id: version
+    attributes:
+      label: Zeph version
+      placeholder: 1.0.0 (nsis)
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System
+      placeholder: Windows 11 (build 26100.2605) x86_64 · WebView2 143.0 · nsis
+  - type: textarea
+    id: report
+    attributes:
+      label: Report
+      description: Paste what "Copy report" put on your clipboard.
+      placeholder: "**Zeph** 1.0.0 (nsis) …"
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots
+      description: Optional. Hide chats and phone numbers before you attach them.

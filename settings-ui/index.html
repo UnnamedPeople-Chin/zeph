@@ -34,7 +34,7 @@
         <a href="#sec-notificacoes">Notificações</a><a href="#sec-diagnostico">Diagnóstico</a>
       </nav>
       <nav class="sub-nav" data-page="sec-sistema" aria-label="Sistema" hidden>
-        <a href="#sec-sistema">Comportamento</a><a href="#sec-rede">Rede</a><a href="#sec-atalhos">Atalhos</a><a href="#sec-atualizacoes">Sobre o Zeph</a>
+        <a href="#sec-sistema">Comportamento</a><a href="#sec-rede">Rede</a><a href="#sec-atalhos">Atalhos</a><a href="#sec-atualizacoes">Sobre o Zeph</a><a href="#sec-relatorio">Relatar um problema</a>
       </nav>
 
       <section class="group" id="search-results" hidden>
@@ -529,6 +529,34 @@
         <p class="group-note">Obrigado a todas as pessoas que contribuíram com código para o Zeph.</p>
         <ul id="contributors" class="contributors"></ul>
       </section>
+
+      <section class="group" id="sec-relatorio">
+        <h2 class="group-title">Relatar um problema</h2>
+        <p class="group-note">Nada é enviado sozinho. Copie o relatório, confira e cole onde quiser: no GitHub ou numa mensagem.</p>
+        <p id="report_crash" class="hotkey-hint" role="status" hidden>A última sessão do Zeph terminou com um erro. O relatório inclui o registro dela.</p>
+        <div class="boxed-list">
+          <div class="row">
+            <span class="row-text"><span class="row-title">Relatório</span>
+              <span class="row-subtitle">Versão, sistema e as últimas 200 linhas do registro. Caminhos, nomes de usuário, e-mails e números de telefone ficam ocultos.</span></span>
+            <button type="button" id="report_copy">Copiar relatório</button>
+          </div>
+          <div class="row">
+            <span class="row-text"><span class="row-title">Formulário no GitHub</span>
+              <span class="row-subtitle">Abre no navegador com a versão e o sistema preenchidos. Cole o relatório no campo do registro. Precisa de uma conta no GitHub.</span></span>
+            <button type="button" id="report_github" class="secondary">Abrir no GitHub</button>
+          </div>
+          <div class="row">
+            <span class="row-text"><span class="row-title">Pasta de registros</span>
+              <span class="row-subtitle">O registro desta sessão e o da anterior.</span></span>
+            <button type="button" id="report_folder" class="secondary">Abrir pasta</button>
+          </div>
+        </div>
+        <details class="report-preview" id="report_preview">
+          <summary>Ver o relatório</summary>
+          <pre id="report_text"></pre>
+        </details>
+        <p id="report_error" class="hotkey-hint" role="alert" hidden></p>
+      </section>
     </main>
 
     <footer class="footer">
@@ -545,5 +573,6 @@
     <script src="search.js"></script>
     <script src="notes.js"></script>
     <script src="updates.js"></script>
+    <script src="report.js"></script>
   </body>
 </html>

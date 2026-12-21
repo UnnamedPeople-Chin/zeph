@@ -32,6 +32,7 @@ mod notify;
 mod opener;
 mod preview;
 mod proxy;
+mod report;
 mod scrollbars;
 mod sessions;
 mod settings;
@@ -58,6 +59,9 @@ use tauri::Manager;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let _ = integration::STARTED.set(std::time::Instant::now());
+    // Panics go to the log first: release builds abort, and the next launch
+    // offers a report from that line (report.rs).
+    dlog::install_panic_hook();
     // macOS: force overlay scrollers BEFORE any window/webview is created —
     // AppKit caches NSScroller.preferredScrollerStyle on first use, and
     // WKWebView's page scrollers are native, so web CSS cannot fix them.
@@ -290,6 +294,9 @@ pub fn run() {
             commands::install_update,
             commands::restart_to_update,
             commands::open_release_page,
+            commands::bug_report,
+            commands::open_bug_report_page,
+            commands::open_log_folder,
             commands::unlock_password,
             commands::unlock_biometric,
             commands::reset_app_lock,
@@ -312,6 +319,7 @@ pub fn run() {
             // way to see notification failures on a Windows GUI build with no
             // console. See dlog.rs.
             dlog::init();
+            report::offer_after_crash(handle);
             #[cfg(target_os = "macos")]
             dlog::log(if scrollers_forced {
                 "scrollers: forced overlay (AppleShowScrollBars=WhenScrolling in app domain)"
