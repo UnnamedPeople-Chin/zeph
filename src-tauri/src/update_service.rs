@@ -394,9 +394,9 @@ fn run_install(app: &AppHandle, auto: bool) {
         Ok(s) => s,
         Err(e) => return fail(app, e),
     };
-    // A Windows installer restarts the app, so unattended runs stop after the
-    // verified download and wait for the click.
-    if auto && matches!(m, Method::WindowsNsis) {
+    // An installer that restarts the app or asks for a password: unattended
+    // runs stop after the verified download and wait for the click.
+    if auto && m.stages_first() {
         set(|s| {
             s.state = "staged";
             s.staged = Some(staged);

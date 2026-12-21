@@ -69,6 +69,8 @@ const SETTINGS_COMMANDS: &[&str] = &[
     "bug_report",
     "open_bug_report_page",
     "open_log_folder",
+    "whats_new",
+    "whats_new_seen",
     "set_activity_recording",
     "clear_activity_log",
 ];

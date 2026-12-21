@@ -46,6 +46,7 @@ mod ui_health;
 mod unread;
 mod update_service;
 mod updater;
+mod whatsnew;
 mod window;
 
 // Linux only: the capability files are the same on every OS, and a second
@@ -297,6 +298,8 @@ pub fn run() {
             commands::bug_report,
             commands::open_bug_report_page,
             commands::open_log_folder,
+            commands::whats_new,
+            commands::whats_new_seen,
             commands::unlock_password,
             commands::unlock_biometric,
             commands::reset_app_lock,
@@ -320,6 +323,7 @@ pub fn run() {
             // console. See dlog.rs.
             dlog::init();
             report::offer_after_crash(handle);
+            whatsnew::init(handle);
             #[cfg(target_os = "macos")]
             dlog::log(if scrollers_forced {
                 "scrollers: forced overlay (AppleShowScrollBars=WhenScrolling in app domain)"

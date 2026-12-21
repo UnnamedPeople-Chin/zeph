@@ -311,6 +311,16 @@ document.addEventListener("keydown", (e) => {
     e.preventDefault();
     invoke("open_app_panel");
   }
+  // Ctrl+1..9 here too, as in the WhatsApp page (bridge.js), so the shortcut
+  // works whichever part of the window has the focus.
+  const n = /^(?:Digit|Numpad)([1-9])$/.exec(e.code || "");
+  if (n && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && select.options.length > 1) {
+    const option = select.options[Number(n[1]) - 1];
+    if (!option) return;
+    e.preventDefault();
+    select.value = option.value;
+    select.onchange();
+  }
 });
 select.onchange = () => {
   fitSelectedName();

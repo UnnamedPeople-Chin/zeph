@@ -497,6 +497,19 @@
     "O registro desta sessão e o da anterior.": "This session's log and the previous one's.",
     "Abrir pasta": "Open folder",
     "Ver o relatório": "See the report",
+    // settings: app shortcuts
+    "Atalhos do aplicativo": "App shortcuts",
+    "Abrir a conta 1 a 9": "Open account 1 to 9",
+    "Na ordem da barra de contas.": "In the order of the account bar.",
+    "Abrir as configurações": "Open settings",
+    "Aumentar, diminuir ou redefinir o zoom": "Zoom in, out or reset",
+    "Escolher o que é desfocado": "Choose what is blurred",
+    "No Mac, use ⌘ no lugar de Ctrl.": "On a Mac, use ⌘ instead of Ctrl.",
+    // settings: updates for installs that need a password
+    "Baixa e confere em segundo plano. Você só confirma a instalação, que pede a senha de administrador.": "Downloads and checks it in the background. You only confirm the install, which asks for an administrator's password.",
+    // settings: what's new after an update (whatsnew.js)
+    "Novidades desta versão": "What's new in this version",
+    "Entendi": "Got it",
   };
 
 
@@ -972,6 +985,19 @@
     "O registro desta sessão e o da anterior.": "El registro de esta sesión y el de la anterior.",
     "Abrir pasta": "Abrir carpeta",
     "Ver o relatório": "Ver el informe",
+    // settings: app shortcuts
+    "Atalhos do aplicativo": "Atajos de la app",
+    "Abrir a conta 1 a 9": "Abrir la cuenta 1 a 9",
+    "Na ordem da barra de contas.": "En el orden de la barra de cuentas.",
+    "Abrir as configurações": "Abrir la configuración",
+    "Aumentar, diminuir ou redefinir o zoom": "Acercar, alejar o restablecer el zoom",
+    "Escolher o que é desfocado": "Elegir qué se difumina",
+    "No Mac, use ⌘ no lugar de Ctrl.": "En Mac, usa ⌘ en lugar de Ctrl.",
+    // settings: updates for installs that need a password
+    "Baixa e confere em segundo plano. Você só confirma a instalação, que pede a senha de administrador.": "Lo descarga y lo comprueba en segundo plano. Solo confirmas la instalación, que pide la contraseña de administrador.",
+    // settings: what's new after an update (whatsnew.js)
+    "Novidades desta versão": "Novedades de esta versión",
+    "Entendi": "Entendido",
   };
 
   // Arabic and Indonesian; a key missing here falls back to English.
@@ -1445,6 +1471,19 @@
     "O registro desta sessão e o da anterior.": "سجل هذه الجلسة والجلسة السابقة.",
     "Abrir pasta": "فتح المجلد",
     "Ver o relatório": "عرض التقرير",
+    // settings: app shortcuts
+    "Atalhos do aplicativo": "اختصارات التطبيق",
+    "Abrir a conta 1 a 9": "فتح الحساب 1 إلى 9",
+    "Na ordem da barra de contas.": "بترتيب شريط الحسابات.",
+    "Abrir as configurações": "فتح الإعدادات",
+    "Aumentar, diminuir ou redefinir o zoom": "التكبير أو التصغير أو إعادة الضبط",
+    "Escolher o que é desfocado": "اختيار ما يُموَّه",
+    "No Mac, use ⌘ no lugar de Ctrl.": "على Mac، استخدم ⌘ بدلًا من Ctrl.",
+    // settings: updates for installs that need a password
+    "Baixa e confere em segundo plano. Você só confirma a instalação, que pede a senha de administrador.": "يُنزّل التحديث ويتحقق منه في الخلفية. عليك فقط تأكيد التثبيت، الذي يطلب كلمة مرور المسؤول.",
+    // settings: what's new after an update (whatsnew.js)
+    "Novidades desta versão": "ما الجديد في هذا الإصدار",
+    "Entendi": "حسنًا",
   };
 
   var ID = {
@@ -1917,6 +1956,19 @@
     "O registro desta sessão e o da anterior.": "Log sesi ini dan sesi sebelumnya.",
     "Abrir pasta": "Buka folder",
     "Ver o relatório": "Lihat laporan",
+    // settings: app shortcuts
+    "Atalhos do aplicativo": "Pintasan aplikasi",
+    "Abrir a conta 1 a 9": "Buka akun 1 sampai 9",
+    "Na ordem da barra de contas.": "Sesuai urutan di bar akun.",
+    "Abrir as configurações": "Buka pengaturan",
+    "Aumentar, diminuir ou redefinir o zoom": "Perbesar, perkecil, atau setel ulang zoom",
+    "Escolher o que é desfocado": "Pilih yang diburamkan",
+    "No Mac, use ⌘ no lugar de Ctrl.": "Di Mac, pakai ⌘ sebagai ganti Ctrl.",
+    // settings: updates for installs that need a password
+    "Baixa e confere em segundo plano. Você só confirma a instalação, que pede a senha de administrador.": "Mengunduh dan memeriksa di latar belakang. Kamu tinggal konfirmasi pemasangan, yang meminta kata sandi administrator.",
+    // settings: what's new after an update (whatsnew.js)
+    "Novidades desta versão": "Yang baru di versi ini",
+    "Entendi": "Oke, paham",
   };
 
   var TABLES = { en: EN, es: ES, ar: AR, id: ID };

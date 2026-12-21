@@ -242,9 +242,15 @@ button.result:focus-visible { outline-offset: -3px; }
 .contributors { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
 .contributors a { display: inline-block; padding: 6px 12px; border-radius: 10px; background: var(--card); color: inherit; text-decoration: none; font-size: 13px; }
 #notification-history .row-title, #upd_message { font-variant-numeric: tabular-nums; }
-.upd-panel { margin-top: 16px; padding: 16px; border: 1px solid var(--accent); border-radius: 14px; background: var(--card); }
-.upd-panel h3 { margin: 0 0 8px; font-size: 16px; }
-.upd-panel progress { width: 100%; height: 8px; accent-color: var(--accent); margin: 8px 0; }
+.upd-panel { margin-top: 16px; padding: 18px 20px; border: 1px solid var(--accent); background: var(--card); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 14px; background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 10%, var(--card)), var(--card) 60%); animation: motion-fade var(--motion-fade) ease-out; }
+.upd-head { display: flex; align-items: center; gap: 12px; }
+.upd-panel h3 { margin: 0; font-size: 16px; flex: 1; min-width: 0; text-wrap: balance; }
+.upd-percent { font-size: 13px; font-weight: 600; color: var(--accent-text); font-variant-numeric: tabular-nums; }
+.upd-panel progress { width: 100%; height: 6px; accent-color: var(--accent); margin: 14px 0 4px; border-radius: 99px; overflow: hidden; }
+.upd-panel progress[value] { appearance: none; border: 0; background: var(--hover); }
+.upd-panel progress[value]::-webkit-progress-bar { background: var(--hover); border-radius: 99px; }
+.upd-panel progress[value]::-webkit-progress-value { background: var(--accent); border-radius: 99px; transition: width var(--motion-move) var(--motion-ease); }
+.upd-panel progress[value]::-moz-progress-bar { background: var(--accent); border-radius: 99px; }
 .upd-panel .group-note { margin: 8px 0; }
 .upd-flatpak { display: flex; align-items: center; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
 .upd-flatpak code { flex: 1; min-width: 0; overflow-wrap: anywhere; font: 12px ui-monospace, Menlo, Consolas, monospace; background: var(--hover); padding: 8px 10px; border-radius: 8px; user-select: all; }
@@ -255,6 +261,26 @@ button.result:focus-visible { outline-offset: -3px; }
 .notes code, .notes pre { font: 12px ui-monospace, Menlo, Consolas, monospace; background: var(--hover); border-radius: 4px; }
 .notes code { padding: 1px 4px; }
 .notes pre { padding: 8px 10px; overflow-x: auto; white-space: pre-wrap; }
+/* The logo's three waves. Drawn in on arrival, one after the other; while
+   something is under way (a download) they keep flowing. Motion follows
+   Settings -> Look -> Animations: --motion-move is 0 when reduced or off, and
+   the loop (--motion-loop) stops there too. */
+.wave-mark { width: 28px; height: 28px; flex: none; fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; }
+.wave-mark path { stroke-dasharray: 1; stroke-dashoffset: 0; }
+.wave-mark.is-drawing path { animation: wave-draw calc(var(--motion-move) * 2.5) var(--motion-ease) both; }
+.wave-mark.is-drawing path:nth-child(2) { animation-delay: calc(var(--motion-move) * .4); }
+.wave-mark.is-drawing path:nth-child(3) { animation-delay: calc(var(--motion-move) * .8); }
+.wave-mark.is-busy path { stroke-dasharray: var(--motion-dash); animation: wave-flow var(--motion-loop) linear infinite; }
+.wave-mark.is-busy path:nth-child(2) { animation-delay: calc(var(--motion-loop) / -3); }
+.wave-mark.is-busy path:nth-child(3) { animation-delay: calc(var(--motion-loop) / -1.5); }
+@keyframes wave-draw { from { stroke-dashoffset: 1; } }
+@keyframes wave-flow { to { stroke-dashoffset: -1; } }
+.dlg.whats-new { max-width: 520px; padding: 24px; }
+.wn-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.wn-kicker { margin: 0; font-size: 13px; font-weight: 600; color: var(--accent-text); font-variant-numeric: tabular-nums; }
+.dlg.whats-new h2 { font-size: 18px; margin: 4px 0 8px; text-wrap: balance; }
+.wn-notes { max-height: min(52vh, 420px); }
+.keys { flex: none; font: 12px ui-monospace, Menlo, Consolas, monospace; background: var(--hover); padding: 4px 8px; border-radius: 6px; white-space: nowrap; }
 .report-preview { margin-top: 12px; }
 .report-preview summary { cursor: pointer; font-size: 13px; color: var(--accent-text); padding: 6px 0; }
 .report-preview pre { margin: 6px 0 0; max-height: 280px; overflow: auto; overscroll-behavior: contain; white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; background: var(--hover); padding: 8px 10px; border-radius: 8px; user-select: text; }

@@ -40,6 +40,8 @@
     "allow-bug-report",
     "allow-open-bug-report-page",
     "allow-open-log-folder",
+    "allow-whats-new",
+    "allow-whats-new-seen",
     "allow-open-app-panel",
     "allow-close-app-panel",
     "allow-detach-account",

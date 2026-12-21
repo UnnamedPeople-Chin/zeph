@@ -288,14 +288,25 @@ impl Method {
     }
 
     /// Whether "install updates automatically" may act on this type: in-place
-    /// types install by themselves; Windows NSIS downloads and verifies by
-    /// itself and runs the installer when the user clicks (it restarts the app);
-    /// everything else never installs unasked.
+    /// types install by themselves; the others in [`Self::stages_first`]
+    /// download and verify by themselves and wait for one click. Flatpak and
+    /// unknown installs are updated by another tool and never act unasked.
     pub fn auto_install_default(&self) -> bool {
         matches!(
             self,
-            Method::AppImage(_) | Method::MacApp(_) | Method::WindowsNsis
+            Method::AppImage(_)
+                | Method::MacApp(_)
+                | Method::WindowsNsis
+                | Method::WindowsMsi
+                | Method::Deb
         )
+    }
+
+    /// Types whose unattended update stops after the verified download: the
+    /// Windows installers restart the app, and the MSI and .deb ask for an
+    /// administrator's password, which only the person can give.
+    pub fn stages_first(&self) -> bool {
+        matches!(self, Method::WindowsNsis | Method::WindowsMsi | Method::Deb)
     }
 
     /// What to tell people whose copy cannot update itself.
@@ -1510,9 +1521,14 @@ mod tests {
         assert_eq!(k(Method::Source, true), None);
         assert_eq!(k(Method::Other, true), None);
         // never automatic where a password is needed
-        assert!(!Method::Deb.auto_install_default() && Method::Deb.needs_password());
+        assert!(Method::Deb.auto_install_default() && Method::Deb.needs_password());
         assert!(!Method::Flatpak.auto_install_default());
         assert!(Method::AppImage("/a".into()).auto_install_default());
+        // Password or restart: download unattended, then wait for the click.
+        for m in [Method::WindowsNsis, Method::WindowsMsi, Method::Deb] {
+            assert!(m.auto_install_default() && m.stages_first(), "{m:?}");
+        }
+        assert!(!Method::AppImage("/a".into()).stages_first());
     }
 
     #[test]

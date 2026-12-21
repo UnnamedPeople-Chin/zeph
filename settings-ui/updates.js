@@ -23,6 +23,9 @@
     if (m.id === "appimage" || m.id === "macos") {
       return t("Baixa, confere e substitui o aplicativo em segundo plano. A nova versão começa na próxima vez que você abrir o Zeph.");
     }
+    if (m.id === "windows-msi" || m.id === "deb") {
+      return t("Baixa e confere em segundo plano. Você só confirma a instalação, que pede a senha de administrador.");
+    }
     if (m.id === "windows-nsis") {
       return t("Baixa e confere em segundo plano. O instalador roda quando você clica em Reiniciar e instalar, porque ele reinicia o Zeph.");
     }
@@ -37,6 +40,8 @@
     $("upd_method").textContent = m.label;
     $("upd_last").textContent = when(s.lastCheck);
     $("auto_update_install_subtitle").textContent = autoInstallNote(m);
+    // A switch that cannot act here is shown as such, not as on.
+    $("auto_update_install").disabled = !m.autoInstall;
     $("upd_check").disabled = ["checking", "downloading", "installing", "handoff"].includes(s.state);
 
     const v = s.latest ? s.latest.version : "";
@@ -98,6 +103,14 @@
 
     show("upd_panel", !!title);
     $("upd_title").textContent = title;
+    // The logo's waves lead the panel: they draw in once, and flow while
+    // something is under way (whatsnew.js makes them, style.css moves them).
+    let wave = $("upd_head").querySelector(".wave-mark");
+    if (!wave && window.ZephWave) $("upd_head").prepend((wave = ZephWave("is-drawing")));
+    const working = busy || s.state === "checking" || s.state === "handoff";
+    if (wave) wave.classList.toggle("is-busy", working);
+    show("upd_percent", progress !== null && progress >= 0);
+    $("upd_percent").textContent = progress !== null && progress >= 0 ? progress + "%" : "";
     $("upd_message").textContent = message;
     show("upd_message", !!message);
     const bar = $("upd_progress");

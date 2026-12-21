@@ -23,7 +23,7 @@ check("Settings offers the choices the app knows", () => {
 });
 check("reduced stops movement but keeps fades, for the system setting too", () => {
   const reduced = rule(':root[data-motion="reduced"]');
-  assert.deepEqual(reduced, { "--motion-move": "0ms", "--motion-shake": "0ms", "--motion-press": "1", "--motion-zoom": "1", "--motion-rise": "0px" });
+  assert.deepEqual(reduced, { "--motion-move": "0ms", "--motion-shake": "0ms", "--motion-press": "1", "--motion-zoom": "1", "--motion-rise": "0px", "--motion-loop": "0ms", "--motion-dash": "1" });
   assert.deepEqual(rule(':root:not([data-motion="full"], [data-motion="off"])'), reduced);
 });
 check("off removes every duration", () => {

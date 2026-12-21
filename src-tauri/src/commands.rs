@@ -537,6 +537,29 @@ pub fn open_bug_report_page(window: tauri::Webview, app: tauri::AppHandle) -> Re
     Ok(())
 }
 
+/// This version's notes after an update, while not yet dismissed.
+#[tauri::command]
+pub fn whats_new(
+    window: tauri::Webview,
+    app: tauri::AppHandle,
+) -> Result<Option<serde_json::Value>, String> {
+    if is_remote(&window) {
+        return Err("forbidden".into());
+    }
+    lock::require_unlocked(&app)?;
+    Ok(crate::whatsnew::pending(&app))
+}
+
+/// The notes were read; do not show them again for this version.
+#[tauri::command]
+pub fn whats_new_seen(window: tauri::Webview, app: tauri::AppHandle) -> Result<(), String> {
+    if is_remote(&window) {
+        return Err("forbidden".into());
+    }
+    crate::whatsnew::seen(&app);
+    Ok(())
+}
+
 /// Show the log file in the system's file manager.
 #[tauri::command]
 pub fn open_log_folder(window: tauri::Webview, app: tauri::AppHandle) -> Result<(), String> {

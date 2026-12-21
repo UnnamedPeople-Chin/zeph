@@ -82,6 +82,8 @@ fn main() {
             "bug_report",
             "open_bug_report_page",
             "open_log_folder",
+            "whats_new",
+            "whats_new_seen",
             // settings window and lock screen
             "get_lock_status",
             // lock screen

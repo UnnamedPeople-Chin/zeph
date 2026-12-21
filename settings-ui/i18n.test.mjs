@@ -21,7 +21,7 @@ const SAME = new Set(["Zeph", "WhatsApp", "OK", "Português (Brasil)", "English"
 
 function visibleTexts(html) {
   html = html.replace(/<script[\s\S]*?<\/script>/g, "").replace(/<style[\s\S]*?<\/style>/g, "")
-    .replace(/<!--[\s\S]*?-->/g, "").replace(/<code>[\s\S]*?<\/code>/g, "<code></code>");
+    .replace(/<!--[\s\S]*?-->/g, "").replace(/<code\b[^>]*>[\s\S]*?<\/code>/g, "<code></code>");
   const out = [];
   for (const m of html.matchAll(/>([^<>]+)</g)) {
     const s = norm(m[1].replace(/&[a-z]+;/g, " "));
@@ -56,7 +56,7 @@ check("every static string in the HTML pages has an English entry", () => {
 
 check("every t(\"…\") literal in the scripts has an English entry", () => {
   const missing = [];
-  for (const f of ["main.js", "panel.js", "lock.js", "shell.js", "dialog.js", "hotkey.js", "updates.js", "report.js", "preview.js", "preview-pages.js", "preview-text.js", "overview.js", "search.js"]) {
+  for (const f of ["main.js", "panel.js", "lock.js", "shell.js", "dialog.js", "hotkey.js", "updates.js", "report.js", "whatsnew.js", "preview.js", "preview-pages.js", "preview-text.js", "overview.js", "search.js"]) {
     for (const m of read(f).matchAll(/\b(?:t|tr|trText)\(\s*(["'])((?:\\.|(?!\1).)*)\1/g)) {
       const s = norm(m[2].replace(/\\(.)/g, "$1"));
       if (!(s in EN)) missing.push(`${f}: ${s}`);

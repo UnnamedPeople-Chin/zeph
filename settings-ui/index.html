@@ -464,6 +464,15 @@
           </div>
         </div>
         <p id="hotkey_hint" class="hotkey-hint" hidden></p>
+        <h3>Atalhos do aplicativo</h3>
+        <div class="boxed-list">
+          <div class="row"><span class="row-text"><span class="row-title">Abrir a conta 1 a 9</span>
+            <span class="row-subtitle">Na ordem da barra de contas.</span></span><code class="keys">Ctrl+1 … Ctrl+9</code></div>
+          <div class="row"><span class="row-text"><span class="row-title">Abrir as configurações</span></span><code class="keys">Ctrl+,</code></div>
+          <div class="row"><span class="row-text"><span class="row-title">Aumentar, diminuir ou redefinir o zoom</span></span><code class="keys">Ctrl + / - / 0</code></div>
+          <div class="row"><span class="row-text"><span class="row-title">Escolher o que é desfocado</span></span><code class="keys">Ctrl+Shift+P</code></div>
+        </div>
+        <p class="group-note">No Mac, use ⌘ no lugar de Ctrl.</p>
         <p class="group-note">No Linux/Wayland, configure <code>zeph --toggle</code> nos atalhos do sistema.</p>
       </section>
 
@@ -505,7 +514,7 @@
           </div>
         </div>
         <div id="upd_panel" class="upd-panel" hidden>
-          <h3 id="upd_title"></h3>
+          <div class="upd-head" id="upd_head"><h3 id="upd_title"></h3><span id="upd_percent" class="upd-percent" hidden></span></div>
           <progress id="upd_progress" max="100" hidden></progress>
           <p id="upd_message" class="group-note" role="status" aria-live="polite"></p>
           <p id="upd_error" class="hotkey-hint" role="alert" hidden></p>
@@ -574,5 +583,6 @@
     <script src="notes.js"></script>
     <script src="updates.js"></script>
     <script src="report.js"></script>
+    <script src="whatsnew.js"></script>
   </body>
 </html>

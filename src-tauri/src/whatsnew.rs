@@ -1,0 +1,139 @@
+//! "What's new" after an update: this version's section of CHANGELOG.md,
+//! built into the app (no network), shown once in Settings. It waits until
+//! the window is on screen and the app lock is open, so a locked or
+//! tray-only start never pops it up.
+//!
+//! `whats-new.json` in the config folder remembers the last version shown. A
+//! fresh install has nothing to announce and only records its version; an
+//! existing install without the file (anything before 1.1.0) is an upgrade.
+
+use std::sync::atomic::{AtomicBool, Ordering};
+use tauri::{AppHandle, Manager};
+
+const CHANGELOG: &str = include_str!("../../CHANGELOG.md");
+static PENDING: AtomicBool = AtomicBool::new(false);
+
+#[derive(serde::Serialize, serde::Deserialize, Default)]
+struct Seen {
+    version: String,
+}
+
+/// The body of `## <version>` up to the next `## ` heading, trimmed.
+pub fn section(changelog: &str, version: &str) -> Option<String> {
+    let mut lines = changelog.lines();
+    lines.find(|l| {
+        l.strip_prefix("## ")
+            .is_some_and(|h| h == version || h.starts_with(&format!("{version} ")))
+    })?;
+    let body: Vec<&str> = lines.take_while(|l| !l.starts_with("## ")).collect();
+    let body = body.join("\n").trim().to_string();
+    (!body.is_empty()).then_some(body)
+}
+
+/// Whether to announce `current`, given the last version shown and whether
+/// Zeph had been set up before this start.
+pub fn should_show(seen: Option<&str>, current: &str, existed_before: bool) -> bool {
+    match seen {
+        Some(v) => v != current,
+        None => existed_before,
+    }
+}
+
+fn path(app: &AppHandle) -> Option<std::path::PathBuf> {
+    Some(app.path().app_config_dir().ok()?.join("whats-new.json"))
+}
+
+fn remember(app: &AppHandle) {
+    if let Some(p) = path(app) {
+        let seen = Seen {
+            version: app.package_info().version.to_string(),
+        };
+        if let Err(e) = crate::jsonfile::save(&p, &seen) {
+            crate::dlog::log(&format!("whats-new: save failed: {e}"));
+        }
+    }
+}
+
+/// Decide at startup, before the account file is created on a first run.
+pub fn init(app: &AppHandle) {
+    let current = app.package_info().version.to_string();
+    let Some(p) = path(app) else { return };
+    let seen = match crate::jsonfile::read::<Seen>(&p) {
+        crate::jsonfile::Loaded::Ok(s) => Some(s.version),
+        _ => None,
+    };
+    let existed = p.with_file_name("accounts.json").is_file();
+    let smoke = cfg!(debug_assertions) && std::env::var("ZEPH_SMOKE").as_deref() == Ok("1");
+    if smoke || section(CHANGELOG, &current).is_none() {
+        return;
+    }
+    if !should_show(seen.as_deref(), &current, existed) {
+        if seen.is_none() {
+            remember(app);
+        }
+        return;
+    }
+    PENDING.store(true, Ordering::SeqCst);
+    crate::dlog::log("whats-new: pending");
+    let app = app.clone();
+    std::thread::spawn(move || loop {
+        std::thread::sleep(std::time::Duration::from_secs(2));
+        if !PENDING.load(Ordering::SeqCst) {
+            return;
+        }
+        let shown = app
+            .webview_windows()
+            .values()
+            .any(|w| w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(true));
+        if shown && crate::lock::is_unlocked(&app) {
+            crate::window::open_settings_window(&app);
+            return;
+        }
+    });
+}
+
+/// The notes to show, while they are still pending.
+pub fn pending(app: &AppHandle) -> Option<serde_json::Value> {
+    if !PENDING.load(Ordering::SeqCst) {
+        return None;
+    }
+    let version = app.package_info().version.to_string();
+    Some(serde_json::json!({
+        "version": version,
+        "notes": section(CHANGELOG, &version)?,
+    }))
+}
+
+/// The person closed the notes: never show this version's again.
+pub fn seen(app: &AppHandle) {
+    PENDING.store(false, Ordering::SeqCst);
+    remember(app);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const LOG: &str = "# Changelog\n\nIntro.\n\n## 1.1.0 — 2026-12-22\n\n### Added\n\n- A\n\n## 1.0.1 — 2026-12-21\n\n- B\n";
+
+    #[test]
+    fn finds_the_section_of_a_version() {
+        assert_eq!(section(LOG, "1.1.0").as_deref(), Some("### Added\n\n- A"));
+        assert_eq!(section(LOG, "1.0.1").as_deref(), Some("- B"));
+        assert_eq!(section(LOG, "1.0"), None);
+        assert_eq!(section(LOG, "2.0.0"), None);
+    }
+
+    #[test]
+    fn the_changelog_has_this_version() {
+        assert!(section(CHANGELOG, env!("CARGO_PKG_VERSION")).is_some());
+    }
+
+    #[test]
+    fn shows_after_an_upgrade_only() {
+        assert!(should_show(Some("1.0.1"), "1.1.0", true));
+        assert!(!should_show(Some("1.1.0"), "1.1.0", true));
+        assert!(should_show(None, "1.1.0", true)); // upgraded from before the file existed
+        assert!(!should_show(None, "1.1.0", false)); // fresh install
+    }
+}
