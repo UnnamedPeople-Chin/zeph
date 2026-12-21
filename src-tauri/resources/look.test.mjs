@@ -40,6 +40,9 @@ test('a dark page gets the night-blue surfaces and the accent', () => {
   assert.match(css, /--WDS-surface-default:rgb\(11,18,32\)!important/);
   assert.match(css, /--WDS-surface-default-RGB:11,18,32!important/);
   assert.match(css, /--WDS-accent:rgb\(183,164,255\)/);
+  // The unread badges and the ring of an unseen status.
+  assert.match(css, /--WDS-persistent-always-branded:rgb\(183,164,255\)!important/);
+  assert.match(css, /--status-ring-unread:var\(--WDS-accent\)!important/);
   assert.doesNotMatch(css, /wordmark/);
 });
 
@@ -115,6 +118,7 @@ test('text stays readable on every coloured surface', () => {
       assert.ok(ratio(text, value('systems-bubble-surface-outgoing')) >= 7, `own message, ${at}`);
       assert.ok(ratio(value('accent-emphasized'), value('accent-deemphasized')) >= 4.5, `selected filter, ${at}`);
       assert.ok(ratio(value('content-on-accent'), value('accent')) >= 4.5, `button, ${at}`);
+      assert.ok(ratio(value('content-on-accent'), value('persistent-always-branded')) >= 4.5, `unread badge, ${at}`);
       assert.ok(ratio(value('content-action-emphasized'), value('surface-emphasized')) >= 4.5, `link, ${at}`);
     }
   }

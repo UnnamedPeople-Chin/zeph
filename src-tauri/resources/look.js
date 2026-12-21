@@ -40,14 +40,14 @@
       set(b[1], "background-elevated-wash-inset background-elevated-wash-plain");
       set(b[2], "surface-emphasized surface-elevated-default systems-bubble-surface-business systems-bubble-surface-e2e systems-bubble-surface-system");
       set(b[3], "surface-elevated-emphasized systems-bubble-surface-incoming systems-chat-surface-composer components-profile-photo-surface-gray components-member-label-surface-gray");
-      set(accent[0], "accent content-action-emphasized content-external-link persistent-activity-indicator");
+      set(accent[0], "accent content-action-emphasized content-external-link persistent-activity-indicator persistent-always-branded");
       set(mix(accent[0], b[0], 0.24), "accent-deemphasized components-filter-surface-selected secondary-positive-deemphasized");
       set(mix(accent[0], "#ffffff", 0.4), "accent-emphasized");
       set(mix(accent[0], b[0], 0.28), "systems-bubble-surface-outgoing");
     } else {
       set("#edf2f9", "background-wash-inset background-elevated-wash-inset components-surface-nav-bar surface-emphasized surface-elevated-emphasized systems-chat-surface-tray");
       set("#e3ebf6", "systems-chat-background-wallpaper");
-      set(accent[1], "accent persistent-activity-indicator");
+      set(accent[1], "accent persistent-activity-indicator persistent-always-branded");
       set(accent[2], "content-action-emphasized content-external-link accent-emphasized");
       set(mix(accent[1], "#ffffff", 0.18), "accent-deemphasized components-filter-surface-selected secondary-positive-deemphasized");
       set(mix(accent[1], "#ffffff", 0.2), "systems-bubble-surface-outgoing");
@@ -97,9 +97,12 @@
     for (var name in all) {
       text += "--WDS-" + name + ":rgb(" + all[name] + ")!important;--WDS-" + name + "-RGB:" + all[name] + "!important;";
     }
-    // Names that WhatsApp sets on <body>, not on the root.
+    // Names that WhatsApp sets on <body>, not on the root. The last ones are older
+    // greens: the ring of an unseen status, the search icon and a few links.
     var back = (dark ? surfaces()[0] : "#edf2f9") + "!important;";
-    return text + "}:root,body{--WDS-app-wash:" + back + "--app-background:" + back + "--navbar-background:" + back + "}";
+    return text + "}:root,body{--WDS-app-wash:" + back + "--app-background:" + back + "--navbar-background:" + back +
+      "--status-ring-unread:var(--WDS-accent)!important;--icon-high-emphasis:var(--WDS-content-action-emphasized)!important;" +
+      "--icon-primary:var(--WDS-content-action-emphasized)!important;--link-alt:var(--WDS-content-action-emphasized)!important}";
   }
   function wordmarkText() {
     return look.wordmark === "zeph" ? "Zeph" : look.wordmark === "custom" ? String(look.wordmark_text || "") : "";
