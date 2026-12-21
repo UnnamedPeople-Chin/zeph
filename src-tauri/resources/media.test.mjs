@@ -144,7 +144,7 @@ test('a detached blob video is parked in the viewport and released when disposed
   v.src = URL.createObjectURL({ type: 'video/mp4' });
   const box = v.parentNode;
   assert.ok(box && box.parentNode === body, 'parked under <body>');
-  assert.equal(box.getAttribute('data-whatrust'), 'video-park');
+  assert.equal(box.getAttribute('data-zeph'), 'video-park');
   assert.match(box.style.cssText, /position:fixed/);
   assert.match(box.style.cssText, /pointer-events:none/);
   assert.equal(v.style.cssText, '', 'the element itself is not restyled');

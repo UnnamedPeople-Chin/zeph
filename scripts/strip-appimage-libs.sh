@@ -26,7 +26,7 @@
 #   libraries move to usr/lib/gnutls-fallback, and an AppRun hook puts that
 #   directory on the library path only when the system has no libgnutls.so.30;
 #   otherwise the system's GnuTLS, built for the system's CA store, is used.
-#   WHATRUST_BUNDLED_GNUTLS=1 forces the bundled copy.
+#   ZEPH_BUNDLED_GNUTLS=1 forces the bundled copy.
 #
 # Directories are also given normal 0755 modes: extracting with the AppImage
 # runtime leaves them 0700, and a repack would bake that in.
@@ -82,14 +82,14 @@ if [ ! -e "squashfs-root/apprun-hooks/$HOOK" ]; then
 # Zeph (issue #84): use the system's GnuTLS, which knows where this distro
 # keeps its CA certificates. The bundled copy (built on Ubuntu) only looks at
 # Debian's paths. It is used only when the system has no GnuTLS, or when
-# WHATRUST_BUNDLED_GNUTLS=1.
+# ZEPH_BUNDLED_GNUTLS=1.
 zeph_system_has() {
   for d in /usr/lib64 /usr/lib /lib64 /lib "/usr/lib/$(uname -m)-linux-gnu" "/lib/$(uname -m)-linux-gnu"; do
     [ -e "$d/$1" ] && return 0
   done
   return 1
 }
-if [ "${WHATRUST_BUNDLED_GNUTLS:-}" = 1 ] || ! zeph_system_has libgnutls.so.30; then
+if [ "${ZEPH_BUNDLED_GNUTLS:-}" = 1 ] || ! zeph_system_has libgnutls.so.30; then
   export LD_LIBRARY_PATH="$APPDIR/usr/lib/gnutls-fallback${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 fi
 unset -f zeph_system_has

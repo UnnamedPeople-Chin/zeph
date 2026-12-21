@@ -26,7 +26,7 @@ function focusPassword(force = false) {
   pwd.focus({ preventScroll: true });
 }
 
-window.__whatrustFocusLock = focusPassword;
+window.__zephFocusLock = focusPassword;
 
 let busy = false;
 let throttleTimer = null;

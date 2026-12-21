@@ -579,7 +579,7 @@
     if (document.activeElement === document.body) stage.focus({ preventScroll: true });
   }
 
-  root.__whatrustPreviewLoad = loadPreview;
+  root.__zephPreviewLoad = loadPreview;
 
   // -------------------------------------------------------------- events
 

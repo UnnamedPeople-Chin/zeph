@@ -596,7 +596,7 @@ pub fn open_preview_window(app: &AppHandle, path: PathBuf, is_temp: bool) {
             let _ = w.show();
             let _ = w.set_focus();
             let _ = w.eval(format!(
-                "window.__whatrustPreviewLoad&&window.__whatrustPreviewLoad({id});"
+                "window.__zephPreviewLoad&&window.__zephPreviewLoad({id});"
             ));
             return;
         }

@@ -3,7 +3,7 @@ async (page) => {
   function check(name,pass){if(!pass)throw Error(name);checks.push(name);}
   await page.clock.install();
   await page.addInitScript(() => {
-    window.__WHATRUST_WINDOWS__=true;window.calls=[];
+    window.__ZEPH_WINDOWS__=true;window.calls=[];
     window.__TAURI__={core:{invoke:async(cmd,args)=>{window.calls.push({cmd,args});if(cmd==='integration_state')return {accounts:[{id:'default',name:'Matheus',unread:2}],current_id:'default',native_notifications:true};return null;}}};
   });
   await page.route('https://web.whatsapp.com/**',route=>route.fulfill({contentType:'text/html',body:'<html><meta charset="utf-8"><style>body{margin:0;background:#161717;color:#eee;font:14px system-ui}#app>header{display:flex;align-items:center;height:64px;padding:0 24px;gap:16px}h1{font-size:22px;flex:1}#main{padding:24px}</style><div id="app"><header><h1>WhatsApp</h1><button aria-label="Menu">⋮</button></header><div id="main"><header data-muted="false"></header><div id="messages"><div data-id="false_chatA_history">Histórico</div></div></div></div></html>'}));
@@ -34,7 +34,7 @@ async (page) => {
   await page.evaluate(()=>{const h=document.createElement('header');h.innerHTML='<h1>WhatsApp</h1>';document.getElementById('app').prepend(h);});await page.clock.runFor(300);
   check('header_replacement_remounts_once',await page.locator('#__zeph_controls').count()===1);
   await page.getByRole('button',{name:'Trocar conta: Matheus · 2 conversas não lidas',exact:true}).click();
-  await page.evaluate(()=>window.__whatrustState({accounts:[{id:'default',name:'Matheus',unread:3}],current_id:'default',native_notifications:true}));
+  await page.evaluate(()=>window.__zephState({accounts:[{id:'default',name:'Matheus',unread:3}],current_id:'default',native_notifications:true}));
   check('live_unread_update_preserves_menu_focus',await page.locator('#__zeph_controls').evaluate(host=>host.shadowRoot.activeElement?.dataset.item==='default'));
   await page.keyboard.press('Escape');
   check('escape_restores_focus',await page.locator('#__zeph_controls').evaluate(host=>host.shadowRoot.activeElement?.title==='Conta: Matheus — Trocar conta'));

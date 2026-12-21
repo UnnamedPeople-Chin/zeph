@@ -118,9 +118,7 @@ pub fn broadcast(app: &AppHandle) {
     for (label, v) in app.webviews() {
         if label.starts_with("wa-") {
             if let Ok(json) = serde_json::to_string(&bridge_state(app, &label)) {
-                let _ = v.eval(format!(
-                    "window.__whatrustState && window.__whatrustState({json})"
-                ));
+                let _ = v.eval(format!("window.__zephState && window.__zephState({json})"));
             }
         } else if label == "settings" {
             let _ = v.eval("typeof loadAccounts === 'function' && !accountsBusy && loadAccounts()");

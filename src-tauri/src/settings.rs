@@ -460,7 +460,7 @@ fn flatpak_autostart_entry(flatpak_id: &str) -> String {
          Version=1.0\n\
          Name=Zeph\n\
          Comment=Start Zeph minimized\n\
-         Exec=flatpak run --command=whatrust {flatpak_id} --minimized\n\
+         Exec=flatpak run --command=zeph {flatpak_id} --minimized\n\
          Icon={flatpak_id}\n\
          Terminal=false\n\
          X-GNOME-Autostart-enabled=true\n\
@@ -744,11 +744,11 @@ mod tests {
     fn flatpak_autostart_entry_reenters_the_sandbox() {
         let entry = flatpak_autostart_entry("io.github.unnamedpeoplechin.zeph");
         assert!(entry.contains(
-            "Exec=flatpak run --command=whatrust io.github.unnamedpeoplechin.zeph --minimized"
+            "Exec=flatpak run --command=zeph io.github.unnamedpeoplechin.zeph --minimized"
         ));
         assert!(entry.contains("Icon=io.github.unnamedpeoplechin.zeph"));
         assert!(entry.contains("X-Flatpak=io.github.unnamedpeoplechin.zeph"));
-        assert!(!entry.contains("Exec=/app/bin/whatrust"));
+        assert!(!entry.contains("Exec=/app/bin/zeph"));
     }
 
     #[test]

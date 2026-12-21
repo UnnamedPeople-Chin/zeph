@@ -189,7 +189,7 @@ pub fn toast_js(done: Option<(u64, &Path)>) -> String {
         }),
         None => serde_json::json!({ "ok": false }),
     };
-    format!("window.__whatrustDownloadDone&&window.__whatrustDownloadDone({payload});")
+    format!("window.__zephDownloadDone&&window.__zephDownloadDone({payload});")
 }
 
 /// Toast after extracting a multi-file WhatsApp batch ZIP into a folder.
@@ -202,7 +202,7 @@ pub fn batch_toast_js(id: u64, count: usize, folder_name: &str) -> String {
         "canPreview": false,
         "batchCount": count,
     });
-    format!("window.__whatrustDownloadDone&&window.__whatrustDownloadDone({payload});")
+    format!("window.__zephDownloadDone&&window.__zephDownloadDone({payload});")
 }
 
 /// Check a folder offered as the download destination: it must exist, be a
@@ -759,7 +759,7 @@ mod tests {
     #[test]
     fn the_toast_gets_the_name_never_the_path() {
         let js = toast_js(Some((7, Path::new("/home/ada/Downloads/a \"b\".pdf"))));
-        assert!(js.starts_with("window.__whatrustDownloadDone&&"));
+        assert!(js.starts_with("window.__zephDownloadDone&&"));
         assert!(js.contains("\"id\":7"));
         assert!(js.contains(r#""name":"a \"b\".pdf""#), "{js}");
         assert!(js.contains("\"canOpen\":true"));

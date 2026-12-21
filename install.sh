@@ -51,7 +51,9 @@ case "$OS" in
     download "$URL" "$OUT"
     chmod +x "$OUT"
     APPS="${HOME}/.local/share/applications"; mkdir -p "$APPS"
-    cat > "${APPS}/whatrust.desktop" <<EOF
+    # The entry an install from before the rename left behind.
+    rm -f "${APPS}/whatrust.desktop"
+    cat > "${APPS}/zeph.desktop" <<EOF
 [Desktop Entry]
 Type=Application
 Name=${APP}
@@ -61,10 +63,11 @@ Categories=Network;InstantMessaging;
 MimeType=x-scheme-handler/whatsapp;
 EOF
     # Open whatsapp:// links ("Open app" buttons on websites) in Zeph, unless
-    # the user already picked another handler.
+    # the user already picked another handler (the old whatrust entry counts as none).
     have update-desktop-database && update-desktop-database "$APPS" >/dev/null 2>&1 || true
-    if have xdg-mime && [ -z "$(xdg-mime query default x-scheme-handler/whatsapp 2>/dev/null)" ]; then
-      xdg-mime default whatrust.desktop x-scheme-handler/whatsapp >/dev/null 2>&1 || true
+    handler="$(have xdg-mime && xdg-mime query default x-scheme-handler/whatsapp 2>/dev/null || true)"
+    if have xdg-mime && { [ -z "$handler" ] || [ "$handler" = whatrust.desktop ]; }; then
+      xdg-mime default zeph.desktop x-scheme-handler/whatsapp >/dev/null 2>&1 || true
     fi
     grn "Installed to ${OUT}"
     grn "Launch '${APP}' from your app menu, or run: ${OUT}"

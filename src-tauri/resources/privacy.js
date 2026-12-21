@@ -1,8 +1,9 @@
 (function () {
   "use strict";
   if (window.location.origin !== "https://web.whatsapp.com") return;
-  if (window.__whatrustPrivacy) return;
-  var KEY = "whatrust.privacy.v2", STYLE_ID = "__zeph_privacy_style";
+  if (window.__zephPrivacy) return;
+  // Settings saved before the rename (whatRust) move to the new key once.
+  var KEY = "zeph.privacy.v2", OLD_KEY = "whatrust.privacy.v2", STYLE_ID = "__zeph_privacy_style";
   // Interface language, injected by Rust (window.__WR_LANG) before page load.
   // Non-Portuguese languages fall back to English (with Indonesian localized).
   function L(pt, en, id) {
@@ -44,7 +45,15 @@
     });
     return base;
   }
-  function load() { try { return merge(clone(DEFAULTS), JSON.parse(localStorage.getItem(KEY))); } catch (e) { return clone(DEFAULTS); } }
+  function stored() {
+    var raw = localStorage.getItem(KEY);
+    if (raw === null) {
+      raw = localStorage.getItem(OLD_KEY);
+      if (raw !== null) { localStorage.setItem(KEY, raw); localStorage.removeItem(OLD_KEY); }
+    }
+    return raw;
+  }
+  function load() { try { return merge(clone(DEFAULTS), JSON.parse(stored())); } catch (e) { return clone(DEFAULTS); } }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) {} }
   function num(v, lo, hi) { v = +v; return isFinite(v) ? Math.min(hi, Math.max(lo, v)) : lo; }
 
@@ -205,7 +214,7 @@
     if (panel) populate(panel);
   };
 
-  window.__whatrustPrivacy = {
+  window.__zephPrivacy = {
     toggle: function () { cfg.on = !cfg.on; apply(); syncs.forEach(function (f) { f(); }); },
     // A mode (Work, Personal) asks for the blur on or off.
     set: function (on) { if (cfg.on === !!on) return; cfg.on = !!on; apply(); syncs.forEach(function (f) { f(); }); },

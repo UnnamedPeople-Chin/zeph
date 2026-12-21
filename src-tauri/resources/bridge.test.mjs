@@ -1,5 +1,5 @@
 // Zero-dependency behavioral tests for bridge.js's drag-drop injector
-// (the chunked __whatrustDropFeed protocol). Run: node src-tauri/resources/bridge.test.mjs
+// (the chunked __zephDropFeed protocol). Run: node src-tauri/resources/bridge.test.mjs
 // Exits nonzero on failure. Same standalone pattern as settings-ui/comboToAccelerator.test.mjs.
 //
 // The harness stubs the minimal DOM surface bridge.js touches, evals the real
@@ -201,11 +201,11 @@ class FakeElement {
         || /download|unduh|baixar/i.test(e.attrs.title || "")
       )) || null;
     }
-    if (sel.includes('data-whatrust="preview-btn-style"')) {
-      return all.find((e) => e.attrs && e.attrs["data-whatrust"] === "preview-btn-style") || null;
+    if (sel.includes('data-zeph="preview-btn-style"')) {
+      return all.find((e) => e.attrs && e.attrs["data-zeph"] === "preview-btn-style") || null;
     }
-    if (sel.includes('data-whatrust="preview-btn"')) {
-      return all.find((e) => e.attrs && e.attrs["data-whatrust"] === "preview-btn") || null;
+    if (sel.includes('data-zeph="preview-btn"')) {
+      return all.find((e) => e.attrs && e.attrs["data-zeph"] === "preview-btn") || null;
     }
     if (sel.includes("quoted")) {
       return all.find((e) => e.attrs && (/quoted/i.test(e.attrs["data-testid"] || "") || /quoted/i.test(e.attrs["aria-label"] || ""))) || null;
@@ -329,10 +329,10 @@ function makeHarness(options = {}) {
     location: { origin: "https://web.whatsapp.com" },
     Notification: options.nativeNotification,
     ServiceWorkerRegistration: options.serviceWorkerRegistration,
-    __WHATRUST_WINDOWS__: !!options.windows,
-    __WHATRUST_NO_OVERLAY: !!options.noOverlay,
-    __whatrustPreferNative: !!options.preferNative,
-    __whatrustSound: options.sound !== false,
+    __ZEPH_WINDOWS__: !!options.windows,
+    __ZEPH_NO_OVERLAY: !!options.noOverlay,
+    __zephPreferNative: !!options.preferNative,
+    __zephSound: options.sound !== false,
     Audio: FakeAudio,
     HTMLMediaElement: FakeMediaElement,
     addEventListener(type, fn) { (listeners[type] ||= []).push(fn); },
@@ -407,14 +407,14 @@ function makeHarness(options = {}) {
 // Drive the feed the way window.rs stream_drop does.
 function feedFile(w, dropId, idx, name, type, content, { chunks = 1 } = {}) {
   const buf = Buffer.from(content);
-  w.__whatrustDropFeed({ op: "begin", drop: dropId, file: idx, name, type, size: buf.length });
+  w.__zephDropFeed({ op: "begin", drop: dropId, file: idx, name, type, size: buf.length });
   const per = Math.max(1, Math.ceil(buf.length / chunks));
   for (let off = 0; off < buf.length || (buf.length === 0 && off === 0); off += per) {
     const slice = buf.subarray(off, Math.min(off + per, buf.length));
-    w.__whatrustDropFeed({ op: "chunk", drop: dropId, file: idx, b64: slice.toString("base64") });
+    w.__zephDropFeed({ op: "chunk", drop: dropId, file: idx, b64: slice.toString("base64") });
     if (buf.length === 0) break;
   }
-  w.__whatrustDropFeed({ op: "end", drop: dropId, file: idx });
+  w.__zephDropFeed({ op: "end", drop: dropId, file: idx });
 }
 
 // --- tests -------------------------------------------------------------------
@@ -423,7 +423,7 @@ async function testMixedDropLosesNothing() {
   const { window: w, mediaInput, docInput } = makeHarness();
   feedFile(w, 1, 0, "photo.jpg", "image/jpeg", "jpegbytes");
   feedFile(w, 1, 1, "report.pdf", "application/pdf", "pdfbytes");
-  const ack = w.__whatrustDropFeed({ op: "commit", drop: 1, files: 2 });
+  const ack = w.__zephDropFeed({ op: "commit", drop: 1, files: 2 });
   assert(ack === "QUEUED:2", `commit acks both files (got ${ack})`);
   await sleep(30);
   assert(mediaInput.batches.length === 0, "media input untouched for a mixed drop");
@@ -439,7 +439,7 @@ async function testPureMediaGoesToMediaInput() {
   console.log("pure media drop routes to the Photos & Videos input");
   const { window: w, mediaInput, docInput } = makeHarness();
   feedFile(w, 2, 0, "clip.mp4", "video/mp4", "mp4bytes");
-  w.__whatrustDropFeed({ op: "commit", drop: 2, files: 1 });
+  w.__zephDropFeed({ op: "commit", drop: 2, files: 1 });
   await sleep(30);
   assert(mediaInput.batches.length === 1, "media input received the video");
   assert(docInput.batches.length === 0, "document input untouched");
@@ -451,7 +451,7 @@ async function testDistinctSameNamedFilesBothAttach() {
   const header = "A".repeat(64); // identical first 18+ bytes — old dedupe dropped one
   feedFile(w, 3, 0, "same.mp4", "video/mp4", header + "-first");
   feedFile(w, 3, 1, "same.mp4", "video/mp4", header + "-second");
-  const ack = w.__whatrustDropFeed({ op: "commit", drop: 3, files: 2 });
+  const ack = w.__zephDropFeed({ op: "commit", drop: 3, files: 2 });
   assert(ack === "QUEUED:2", `both distinct files queued (got ${ack})`);
   await sleep(30);
   assert(
@@ -466,7 +466,7 @@ async function testChunkReassemblyByteExact() {
   const content = Buffer.alloc(10_000);
   for (let i = 0; i < content.length; i++) content[i] = (i * 31 + 7) & 0xff;
   feedFile(w, 4, 0, "big.mp4", "video/mp4", content, { chunks: 7 });
-  w.__whatrustDropFeed({ op: "commit", drop: 4, files: 1 });
+  w.__zephDropFeed({ op: "commit", drop: 4, files: 1 });
   await sleep(30);
   const file = mediaInput.batches[0] && mediaInput.batches[0][0];
   assert(!!file, "file arrived");
@@ -495,7 +495,7 @@ async function testFromBase64FastPath() {
   });
   const content = Buffer.from("native-fast-path");
   feedFile(w, 13, 0, "fast.mp4", "video/mp4", content, { chunks: 3 });
-  const ack = w.__whatrustDropFeed({ op: "commit", drop: 13, files: 1 });
+  const ack = w.__zephDropFeed({ op: "commit", drop: 13, files: 1 });
   assert(ack === "QUEUED:1", `fast-path stream queued (got ${ack})`);
   await sleep(30);
   const file = mediaInput.batches[0]?.[0];
@@ -516,7 +516,7 @@ async function testChunksDecodeBeforeCommit() {
   await sleep(30);
   assert(decodes === 3, `all three stanzas decoded before commit (got ${decodes})`);
   assert(mediaInput.batches.length === 0, "decoding alone does not inject a file");
-  const ack = w.__whatrustDropFeed({ op: "commit", drop: 11, files: 1 });
+  const ack = w.__zephDropFeed({ op: "commit", drop: 11, files: 1 });
   assert(ack === "QUEUED:1", `decoded stream still validates at commit (got ${ack})`);
   await sleep(30);
   assert(mediaInput.batches[0]?.[0]?.name === "streaming.mp4", "decoded file injects after commit");
@@ -526,14 +526,14 @@ async function testIncompleteFileSkippedAbortHonored() {
   console.log("incomplete/aborted streams never produce a corrupt File");
   const { window: w, mediaInput, docInput } = makeHarness();
   // File 0: declared 100 bytes but only 10 sent (Rust died mid-stream) — no end op.
-  w.__whatrustDropFeed({ op: "begin", drop: 5, file: 0, name: "trunc.mp4", type: "video/mp4", size: 100 });
-  w.__whatrustDropFeed({ op: "chunk", drop: 5, file: 0, b64: b64("tenbytes!!") });
+  w.__zephDropFeed({ op: "begin", drop: 5, file: 0, name: "trunc.mp4", type: "video/mp4", size: 100 });
+  w.__zephDropFeed({ op: "chunk", drop: 5, file: 0, b64: b64("tenbytes!!") });
   // File 1: explicitly aborted by the sender.
   feedFile(w, 5, 1, "aborted.pdf", "application/pdf", "partial");
-  w.__whatrustDropFeed({ op: "abort", drop: 5, file: 1 });
+  w.__zephDropFeed({ op: "abort", drop: 5, file: 1 });
   // File 2: healthy.
   feedFile(w, 5, 2, "good.pdf", "application/pdf", "gooddata");
-  const ack = w.__whatrustDropFeed({ op: "commit", drop: 5, files: 3 });
+  const ack = w.__zephDropFeed({ op: "commit", drop: 5, files: 3 });
   assert(ack === "QUEUED:1", `only the complete file is queued (got ${ack})`);
   await sleep(30);
   const all = [...mediaInput.batches.flat(), ...docInput.batches.flat()].map((f) => f.name);
@@ -557,12 +557,12 @@ async function testCommittedDropsInjectSequentially() {
       return Buffer.from(s, "base64").toString("binary");
     },
   });
-  w.__whatrustDropFeed({ op: "begin", drop: 6, file: 0, name: "first.mp4", type: "video/mp4", size: 4 });
-  w.__whatrustDropFeed({ op: "chunk", drop: 6, file: 0, parts: [slowPart, b64("!")] });
-  w.__whatrustDropFeed({ op: "end", drop: 6, file: 0 });
-  w.__whatrustDropFeed({ op: "commit", drop: 6, files: 1 });
+  w.__zephDropFeed({ op: "begin", drop: 6, file: 0, name: "first.mp4", type: "video/mp4", size: 4 });
+  w.__zephDropFeed({ op: "chunk", drop: 6, file: 0, parts: [slowPart, b64("!")] });
+  w.__zephDropFeed({ op: "end", drop: 6, file: 0 });
+  w.__zephDropFeed({ op: "commit", drop: 6, files: 1 });
   feedFile(w, 7, 0, "second.mp4", "video/mp4", "two");
-  w.__whatrustDropFeed({ op: "commit", drop: 7, files: 1 });
+  w.__zephDropFeed({ op: "commit", drop: 7, files: 1 });
   // First drop's composer stays "open" ~80ms; the queue must hold drop #7 until
   // it closes, then inject — so wait past both cycles.
   await sleep(400);
@@ -576,7 +576,7 @@ async function testCommittedDropsInjectSequentially() {
 async function testCommitWithoutDataAcksEmpty() {
   console.log("commit with no completed files acks EMPTY (Rust can toast)");
   const { window: w } = makeHarness();
-  const ack = w.__whatrustDropFeed({ op: "commit", drop: 8, files: 0 });
+  const ack = w.__zephDropFeed({ op: "commit", drop: 8, files: 0 });
   assert(ack === "EMPTY", `empty commit acks EMPTY (got ${ack})`);
 }
 
@@ -587,7 +587,7 @@ async function testDecodeFailureBeforeCommitAcksErr() {
   });
   feedFile(w, 12, 0, "broken-early.mp4", "video/mp4", "bytes");
   await sleep(30);
-  const ack = w.__whatrustDropFeed({ op: "commit", drop: 12, files: 1 });
+  const ack = w.__zephDropFeed({ op: "commit", drop: 12, files: 1 });
   assert(ack === "ERR", `pre-commit failure acks ERR for Rust (got ${ack})`);
   assert(mediaInput.batches.length === 0, "failed decode is never injected");
   assert(
@@ -602,7 +602,7 @@ async function testDecodeFailureNotifies() {
     atob: () => { throw new Error("forced decode failure"); },
   });
   feedFile(w, 10, 0, "broken.mp4", "video/mp4", "bytes");
-  const ack = w.__whatrustDropFeed({ op: "commit", drop: 10, files: 1 });
+  const ack = w.__zephDropFeed({ op: "commit", drop: 10, files: 1 });
   assert(ack === "QUEUED:1", `valid stream is accepted into the queue (got ${ack})`);
   await sleep(30);
   assert(mediaInput.batches.length === 0, "failed decode is never injected");
@@ -615,13 +615,13 @@ async function testDecodeFailureNotifies() {
 async function testMalformedMessagesAreRejected() {
   console.log("malformed feed messages are rejected without throwing");
   const { window: w } = makeHarness();
-  assert(w.__whatrustDropFeed(null) === "BADMSG", "null message");
-  assert(w.__whatrustDropFeed({ op: "chunk" }) === "BADMSG", "missing drop id");
+  assert(w.__zephDropFeed(null) === "BADMSG", "null message");
+  assert(w.__zephDropFeed({ op: "chunk" }) === "BADMSG", "missing drop id");
   assert(
-    w.__whatrustDropFeed({ op: "chunk", drop: 9, file: 0, b64: "AA==" }) === "NOFILE",
+    w.__zephDropFeed({ op: "chunk", drop: 9, file: 0, b64: "AA==" }) === "NOFILE",
     "chunk before begin"
   );
-  assert(w.__whatrustDropFeed({ op: "wat", drop: 9 }) === "BADOP", "unknown op");
+  assert(w.__zephDropFeed({ op: "wat", drop: 9 }) === "BADOP", "unknown op");
 }
 
 async function testNotificationsReachTheNativeNotifyCommand() {
@@ -732,7 +732,7 @@ async function testChromeShimsOnlyForAChromeUserAgent() {
 }
 
 function toastsIn(document) {
-  const host = document.body.children.find((c) => c.attrs["data-whatrust"] === "downloads");
+  const host = document.body.children.find((c) => c.attrs["data-zeph"] === "downloads");
   if (!host) return [];
   return host.shadow.all().filter((e) => /\btoast\b/.test(e.className));
 }
@@ -742,7 +742,7 @@ async function testDownloadToastOffersOpenAndShowInFolder() {
   console.log("a finished download shows a toast whose buttons send only its id");
   const { window: w, document, invocations } = makeHarness();
   const name = '<img src=x onerror="alert(1)">.pdf';
-  assert(w.__whatrustDownloadDone({ ok: true, id: 4, name, canOpen: true, canPreview: true }) === true, "toast shown");
+  assert(w.__zephDownloadDone({ ok: true, id: 4, name, canOpen: true, canPreview: true }) === true, "toast shown");
   const [toast] = toastsIn(document);
   assert(!!toast, "one toast in the page");
   const texts = toast.all().map((e) => e.textContent);
@@ -753,7 +753,7 @@ async function testDownloadToastOffersOpenAndShowInFolder() {
   const previewCall = invocations.find((x) => x.cmd === "preview_download");
   assert(previewCall && previewCall.args.id === 4 && Object.keys(previewCall.args).length === 1, "Preview sends just the id");
   assert(toastsIn(document).length === 0, "the toast closes after choosing Preview");
-  w.__whatrustDownloadDone({ ok: true, id: 4, name, canOpen: true, canPreview: true });
+  w.__zephDownloadDone({ ok: true, id: 4, name, canOpen: true, canPreview: true });
   const [toast2] = toastsIn(document);
   buttonsOf(toast2).find((b) => b.textContent === "Abrir").click();
   const call = invocations.find((x) => x.cmd === "open_download");
@@ -799,9 +799,9 @@ async function testDocumentCardQuickPeekMountsAndArmsBeforeClick() {
   main.appendChild(docRow);
   main.appendChild(pttRow);
 
-  h.window.__whatrustScanPreviewButtons();
-  const docPeek = card.children.find((c) => c.getAttribute("data-whatrust") === "preview-btn");
-  const pttPeek = pttRow.children.find((c) => c.getAttribute("data-whatrust") === "preview-btn");
+  h.window.__zephScanPreviewButtons();
+  const docPeek = card.children.find((c) => c.getAttribute("data-zeph") === "preview-btn");
+  const pttPeek = pttRow.children.find((c) => c.getAttribute("data-zeph") === "preview-btn");
   assert(!!docPeek, "Quick-Peek button inserted on document card");
   assert(!pttPeek, "Voice note rows never get a Quick-Peek button");
 
@@ -915,37 +915,37 @@ async function testQuickPeekHandlesCachedOutgoingDivCardsAndSelfHeals() {
   pttRow.appendChild(pttBtn);
   main.appendChild(pttRow);
 
-  h.window.__whatrustScanPreviewButtons();
+  h.window.__zephScanPreviewButtons();
 
-  const outPeek = outCard.children.find((c) => c.getAttribute("data-whatrust") === "preview-btn");
-  const cachedPeek = cachedCard.children.find((c) => c.getAttribute("data-whatrust") === "preview-btn");
-  const divPeek = divOuter.children.find((c) => c.getAttribute("data-whatrust") === "preview-btn");
+  const outPeek = outCard.children.find((c) => c.getAttribute("data-zeph") === "preview-btn");
+  const cachedPeek = cachedCard.children.find((c) => c.getAttribute("data-zeph") === "preview-btn");
+  const divPeek = divOuter.children.find((c) => c.getAttribute("data-zeph") === "preview-btn");
   assert(outPeek && outPeek.getAttribute("data-pos") === "card-flex-out", "outgoing PNG card gets card-flex-out Quick-Peek button");
   assert(cachedPeek && cachedPeek.getAttribute("data-pos") === "card-abs" && cachedCard.style.position === "relative", "cached DOCX card gets card-abs Quick-Peek button");
   assert(divPeek && divPeek.getAttribute("data-pos") === "card-flex", "plain div fallback promotes card container and mounts Quick-Peek button");
-  assert(!pdfRow.querySelector('[data-whatrust="preview-btn"]'), "PDF card never gets Quick-Peek button in chat");
-  assert(!textRow.querySelector('[data-whatrust="preview-btn"]'), "plain text mentioning .docx never gets Quick-Peek");
-  assert(!quoteRow.querySelector('[data-whatrust="preview-btn"]'), "quoted document reply never gets Quick-Peek");
-  assert(!pttRow.querySelector('[data-whatrust="preview-btn"]'), "voice note never gets Quick-Peek");
-  assert(!!h.head.querySelector('[data-whatrust="preview-btn-style"]'), "preview button stylesheet injected into document.head");
+  assert(!pdfRow.querySelector('[data-zeph="preview-btn"]'), "PDF card never gets Quick-Peek button in chat");
+  assert(!textRow.querySelector('[data-zeph="preview-btn"]'), "plain text mentioning .docx never gets Quick-Peek");
+  assert(!quoteRow.querySelector('[data-zeph="preview-btn"]'), "quoted document reply never gets Quick-Peek");
+  assert(!pttRow.querySelector('[data-zeph="preview-btn"]'), "voice note never gets Quick-Peek");
+  assert(!!h.head.querySelector('[data-zeph="preview-btn-style"]'), "preview button stylesheet injected into document.head");
 
   outPeek.click();
   await sleep(10);
-  h.window.__whatrustPreviewStarted();
+  h.window.__zephPreviewStarted();
   cachedPeek.click();
   await sleep(10);
-  h.window.__whatrustPreviewStarted();
+  h.window.__zephPreviewStarted();
   divPeek.click();
   await sleep(10);
-  h.window.__whatrustPreviewStarted();
+  h.window.__zephPreviewStarted();
   const armCalls = h.invocations.filter((c) => c.cmd === "arm_preview_next");
   assert(armCalls.length === 3 && outClicks === 1 && cachedClicks === 1 && divClicks === 1, "each Quick-Peek arms preview and triggers its target card");
 
   // 5) React re-render self-healing when the button is dropped from the card
   outCard.removeChild(outPeek);
-  assert(!outRow.querySelector('[data-whatrust="preview-btn"]'), "simulated React re-render removes button");
-  h.window.__whatrustScanPreviewButtons();
-  assert(!!outRow.querySelector('[data-whatrust="preview-btn"]'), "next scan re-mounts Quick-Peek after React re-render");
+  assert(!outRow.querySelector('[data-zeph="preview-btn"]'), "simulated React re-render removes button");
+  h.window.__zephScanPreviewButtons();
+  assert(!!outRow.querySelector('[data-zeph="preview-btn"]'), "next scan re-mounts Quick-Peek after React re-render");
 }
 
 async function testQuickPeekPassAWholeCardPlacementAndOneClickFollowUp() {
@@ -972,7 +972,7 @@ async function testQuickPeekPassAWholeCardPlacementAndOneClickFollowUp() {
   let cachedClicks = 0;
   cachedCard.addEventListener("click", () => {
     cachedClicks++;
-    setTimeout(() => h.window.__whatrustPreviewStarted(), 5);
+    setTimeout(() => h.window.__zephPreviewStarted(), 5);
   });
   const cachedSpan = new FakeElement("span");
   cachedSpan.textContent = "Format Surat Cuti (1).docx";
@@ -999,7 +999,7 @@ async function testQuickPeekPassAWholeCardPlacementAndOneClickFollowUp() {
       uncachedRow.appendChild(spinner);
       observers.filter((o) => o.target === uncachedRow).forEach((o) => o.cb([{ target: uncachedRow, addedNodes: [spinner], removedNodes: [] }]));
     } else if (uncachedClicks === 2) {
-      setTimeout(() => h.window.__whatrustPreviewStarted(), 5);
+      setTimeout(() => h.window.__zephPreviewStarted(), 5);
     }
   });
   const uncachedSpan = new FakeElement("span");
@@ -1011,12 +1011,12 @@ async function testQuickPeekPassAWholeCardPlacementAndOneClickFollowUp() {
   uncachedRow.appendChild(uncachedCard);
   main.appendChild(uncachedRow);
 
-  h.window.__whatrustScanPreviewButtons();
+  h.window.__zephScanPreviewButtons();
 
   // Must mount INSIDE card.children, NEVER as a sibling outside in row.children!
   assert(cachedRow.children.length === 1, "Pass A whole-card never inserts Quick-Peek outside card");
-  const cachedBtn = cachedCard.children.find((c) => c.getAttribute("data-whatrust") === "preview-btn");
-  const uncachedBtn = uncachedCard.children.find((c) => c.getAttribute("data-whatrust") === "preview-btn");
+  const cachedBtn = cachedCard.children.find((c) => c.getAttribute("data-zeph") === "preview-btn");
+  const uncachedBtn = uncachedCard.children.find((c) => c.getAttribute("data-zeph") === "preview-btn");
   assert(!!cachedBtn && cachedBtn.getAttribute("data-pos") === "card-flex", "Pass A whole-card mounts inside flex card");
   assert(!!uncachedBtn, "uncached whole-card mounts inside card");
 
@@ -1146,34 +1146,34 @@ async function testQuickPeekMountsUnderForwardButtonIncomingAndOutgoing() {
   noFwdRow.appendChild(noFwdWrap);
   main.appendChild(noFwdRow);
 
-  h.window.__whatrustScanPreviewButtons();
+  h.window.__zephScanPreviewButtons();
 
-  const inPeek = inFwdHost.children.find((c) => c.getAttribute("data-whatrust") === "preview-btn");
+  const inPeek = inFwdHost.children.find((c) => c.getAttribute("data-zeph") === "preview-btn");
   assert(!!inPeek && inPeek.getAttribute("data-pos") === "under-fwd-in", "incoming DOCX mounts under Forward button");
   assert(inPeek.style.top === "38px" && inPeek.style.insetInlineStart === "2px", `incoming under-fwd coordinates match Forward button (got top=${inPeek.style.top}, start=${inPeek.style.insetInlineStart})`);
-  assert(!inBubble.querySelector('[data-whatrust="preview-btn"]'), "non-clickable Forwarded badge inside bubble is ignored");
+  assert(!inBubble.querySelector('[data-zeph="preview-btn"]'), "non-clickable Forwarded badge inside bubble is ignored");
 
-  const pptxPeek = pptxFwdHost.children.find((c) => c.getAttribute("data-whatrust") === "preview-btn");
+  const pptxPeek = pptxFwdHost.children.find((c) => c.getAttribute("data-zeph") === "preview-btn");
   assert(!!pptxPeek && pptxPeek.getAttribute("data-pos") === "under-fwd-in", "un-cached PPTX prefers under Forward instead of card download icon");
-  assert(!pptxCard.querySelector('[data-whatrust="preview-btn"]'), "nothing mounted over download icon inside PPTX card");
+  assert(!pptxCard.querySelector('[data-zeph="preview-btn"]'), "nothing mounted over download icon inside PPTX card");
 
-  const outPeek = outFwdHost.children.find((c) => c.getAttribute("data-whatrust") === "preview-btn");
+  const outPeek = outFwdHost.children.find((c) => c.getAttribute("data-zeph") === "preview-btn");
   assert(!!outPeek && outPeek.getAttribute("data-pos") === "under-fwd-out", "outgoing card mounts with under-fwd-out");
   assert(outPeek.style.top === "38px" && outPeek.style.insetInlineEnd === "4px", `outgoing under-fwd aligns to Forward end (got top=${outPeek.style.top}, end=${outPeek.style.insetInlineEnd})`);
 
-  const fallbackPeek = noFwdWrap.children.find((c) => c.getAttribute("data-whatrust") === "preview-btn");
+  const fallbackPeek = noFwdWrap.children.find((c) => c.getAttribute("data-zeph") === "preview-btn");
   assert(!!fallbackPeek && fallbackPeek.getAttribute("data-pos") === "card-abs-dl", "button card with download icon and no Forward uses card-abs-dl clearance");
 
   inPeek.click();
   await sleep(10);
-  h.window.__whatrustPreviewStarted();
+  h.window.__zephPreviewStarted();
   assert(inClicks === 1 && h.invocations.filter((c) => c.cmd === "arm_preview_next").length === 1, "clicking under-fwd eye arms preview and triggers DOCX card");
 }
 
 async function testDownloadToastShowsBatchExtractedCount() {
   console.log("batch ZIP extraction toast shows extracted count and Show in folder button");
   const { window: w, document, invocations } = makeHarness();
-  assert(w.__whatrustDownloadDone({ ok: true, id: 12, name: "Surat BKI", canOpen: false, batchCount: 5 }) === true, "batch toast shown");
+  assert(w.__zephDownloadDone({ ok: true, id: 12, name: "Surat BKI", canOpen: false, batchCount: 5 }) === true, "batch toast shown");
   const [toast] = toastsIn(document);
   const texts = toast.all().map((e) => e.textContent);
   assert(texts.includes("5 arquivos extraídos") && texts.includes("Surat BKI"), "extracted count and folder name rendered");
@@ -1187,8 +1187,8 @@ async function testDownloadToastShowsBatchExtractedCount() {
 function testDownloadToastStylesheetIsWellFormed() {
   console.log("the download toast stylesheet keeps every rule closed (issue #71)");
   const { window: w, document } = makeHarness();
-  w.__whatrustDownloadDone({ ok: true, id: 1, name: "a.pdf", canOpen: true });
-  const host = document.body.children.find((c) => c.attrs["data-whatrust"] === "downloads");
+  w.__zephDownloadDone({ ok: true, id: 1, name: "a.pdf", canOpen: true });
+  const host = document.body.children.find((c) => c.attrs["data-zeph"] === "downloads");
   const style = host && host.shadow.all().find((e) => e.tagName === "STYLE");
   const css = style ? style.textContent : "";
   // Each selector must start at brace depth 0. A stray "}" or an unclosed rule
@@ -1215,18 +1215,18 @@ function testDownloadToastStylesheetIsWellFormed() {
 async function testRiskyDownloadsAndFailures() {
   console.log("programs only offer Show in folder; failures say so");
   const { window: w, document, invocations } = makeHarness();
-  w.__whatrustDownloadDone({ ok: true, id: 9, name: "setup.exe", canOpen: false });
+  w.__zephDownloadDone({ ok: true, id: 9, name: "setup.exe", canOpen: false });
   const [toast] = toastsIn(document);
   const labels = buttonsOf(toast).map((b) => b.textContent);
   assert(!labels.includes("Abrir"), "no Open button for a program");
   buttonsOf(toast).find((b) => b.textContent === "Mostrar na pasta").click();
   assert(invocations.some((x) => x.cmd === "reveal_download" && x.args.id === 9), "Show in folder sends the id");
-  w.__whatrustDownloadDone({ ok: false });
+  w.__zephDownloadDone({ ok: false });
   const [failed] = toastsIn(document);
   assert(failed && /failed/.test(failed.className), "failure toast");
   assert(failed.all().some((e) => e.textContent === "Falha no download"), "failure says so");
   assert(buttonsOf(failed).every((b) => b.textContent !== "Abrir"), "nothing to open after a failure");
-  for (let i = 0; i < 5; i++) w.__whatrustDownloadDone({ ok: true, id: 20 + i, name: i + ".jpg", canOpen: true });
+  for (let i = 0; i < 5; i++) w.__zephDownloadDone({ ok: true, id: 20 + i, name: i + ".jpg", canOpen: true });
   assert(toastsIn(document).length === 3, "at most three toasts stack up");
 }
 
@@ -1264,9 +1264,9 @@ async function testNotificationSoundToggleIsLive() {
   const tone = new w.Audio("https://static.whatsapp.net/rsrc.php/v4/tone.mp3");
   await tone.play();
   assert(tone.muted === false, "sound on leaves the tone audible");
-  w.__whatrustSetNotificationSound(false);
+  w.__zephSetNotificationSound(false);
   assert(tone.muted === true, "turning it off mutes the existing element");
-  w.__whatrustSetNotificationSound(true);
+  w.__zephSetNotificationSound(true);
   assert(tone.muted === false, "turning it back on restores the element");
   const next = new w.Audio("https://static.whatsapp.net/rsrc.php/v4/next.mp3");
   await next.play();
@@ -1358,11 +1358,11 @@ async function testPersistentWindowsNotificationUsesOwnService() {
 }
 
 async function testDelayedIconRetainsDetectionEpoch(){
- const h=makeHarness({windows:true});h.window.__whatrustNotificationEpoch=7;
+ const h=makeHarness({windows:true});h.window.__zephNotificationEpoch=7;
  new h.window.Notification("late icon",{body:"test",icon:"https://example.com/icon.png"});
- h.window.__whatrustNotificationEpoch=8;await sleep(0);
+ h.window.__zephNotificationEpoch=8;await sleep(0);
  assert(h.invocations.find(c=>c.cmd==="notify").args.epoch===7,"icon conversion retains the event epoch from before locking");
- const before=h.invocations.filter(c=>c.cmd==="notify").length;h.window.__whatrustLocked=true;
+ const before=h.invocations.filter(c=>c.cmd==="notify").length;h.window.__zephLocked=true;
  new h.window.Notification("while locked",{body:"test"});
  assert(h.invocations.filter(c=>c.cmd==="notify").length===before,"locked page bridge does not forward message notifications");
 }
@@ -1378,7 +1378,7 @@ async function testLockedBlocksNativeAndPageNotifications() {
       constructor() { nativeCalls++; }
     },
   });
-  h.window.__whatrustLocked = true;
+  h.window.__zephLocked = true;
   new h.window.Notification("Alice", { body: "secret", icon: "https://example.com/a.jpg" });
   await sleep(10);
   assert(nativeCalls === 0, "locked session must not construct OriginalNotification");
@@ -1401,8 +1401,8 @@ async function testLockedPrivateNotificationsScrubContentAndAvoidNative() {
       getNotifications() { return Promise.resolve([]); }
     },
   });
-  h.window.__whatrustLocked = true;
-  h.window.__whatrustNotifyWhenLocked = true;
+  h.window.__zephLocked = true;
+  h.window.__zephNotifyWhenLocked = true;
   new h.window.Notification("Alice", { body: "secret message", icon: "https://example.com/a.jpg" });
   await new h.window.ServiceWorkerRegistration().showNotification("Bob", { body: "another secret", icon: "https://example.com/b.jpg" });
   await sleep(10);
@@ -1426,16 +1426,16 @@ async function testPageNotificationClickAndCloseDispatch() {
   n.addEventListener("click", () => { listenerClicks++; });
   const notifyCall = h.invocations.find((x) => x.cmd === "notify");
   assert(notifyCall && /^p-\d+$/.test(notifyCall.args.nid), "notify receives bounded nid handle");
-  h.window.__whatrustNotifAction(notifyCall.args.nid, "clicked");
+  h.window.__zephNotifAction(notifyCall.args.nid, "clicked");
   assert(propClicks === 1 && listenerClicks === 1, "clicked dispatches both onclick and click listeners once");
-  h.window.__whatrustNotifAction(notifyCall.args.nid, "clicked");
+  h.window.__zephNotifAction(notifyCall.args.nid, "clicked");
   assert(propClicks === 1 && listenerClicks === 1, "second clicked dispatch for same nid is a no-op");
 
   let closes = 0;
   const n2 = new h.window.Notification("Carol", { body: "bye" });
   n2.onclose = () => { closes++; };
   const closeCall = h.invocations.filter((x) => x.cmd === "notify")[1];
-  h.window.__whatrustNotifAction(closeCall.args.nid, "closed");
+  h.window.__zephNotifAction(closeCall.args.nid, "closed");
   assert(closes === 1, "closed dispatches onclose once");
 }
 
@@ -1652,7 +1652,7 @@ async function testMenuEntryIsClickedAsSoonAsTheMenuRenders() {
     const h = makeHarness({ lazyInputs: true, menuDelayMs: 30 });
     const t0 = Date.now();
     feedFile(h.window, 50, 0, name, type, "data");
-    h.window.__whatrustDropFeed({ op: "commit", drop: 50, files: 1 });
+    h.window.__zephDropFeed({ op: "commit", drop: 50, files: 1 });
     while (!h[input].batches.length && Date.now() - t0 < 2500) await sleep(10);
     const took = Date.now() - t0;
     assert(h[input].batches.length === 1, kind + ": the file reaches the " + kind + " input");
@@ -1666,7 +1666,7 @@ async function testElementsOnThePageBeforeTheMenuAreNeverClicked() {
   // The menu renders slowly; meanwhile "Profile photo" already matches [aria-label*="hoto"].
   const h = makeHarness({ lazyInputs: true, menuDelayMs: 200 });
   feedFile(h.window, 51, 0, "photo.png", "image/png", "data");
-  h.window.__whatrustDropFeed({ op: "commit", drop: 51, files: 1 });
+  h.window.__zephDropFeed({ op: "commit", drop: 51, files: 1 });
   const t0 = Date.now();
   while (!h.mediaInput.batches.length && Date.now() - t0 < 2500) await sleep(10);
   assert(!h.menu.clicks.includes("profile photo"), "the profile photo button is left alone");
@@ -1730,9 +1730,9 @@ async function testQuickPeekMountsWhenHeaderOverlaysAreDisabled() {
   row.appendChild(fwdHost);
   main.appendChild(row);
 
-  h.window.__whatrustScanPreviewButtons();
-  const peek = fwdHost.children.find((c) => c.getAttribute("data-whatrust") === "preview-btn");
-  assert(!!peek && peek.getAttribute("data-pos") === "under-fwd-in", "quick-peek mounts under Forward even with __WHATRUST_NO_OVERLAY=true");
+  h.window.__zephScanPreviewButtons();
+  const peek = fwdHost.children.find((c) => c.getAttribute("data-zeph") === "preview-btn");
+  assert(!!peek && peek.getAttribute("data-pos") === "under-fwd-in", "quick-peek mounts under Forward even with __ZEPH_NO_OVERLAY=true");
 }
 
 async function testQuickPeekSkipsUploadingOrBusyTransferCards() {
@@ -1766,13 +1766,13 @@ async function testQuickPeekSkipsUploadingOrBusyTransferCards() {
   row.appendChild(pendingClock);
   main.appendChild(row);
 
-  h.window.__whatrustScanPreviewButtons();
-  assert(!row.querySelector('[data-whatrust="preview-btn"]'), "uploading outgoing .zip gets no Quick-Peek button over cancel X");
+  h.window.__zephScanPreviewButtons();
+  assert(!row.querySelector('[data-zeph="preview-btn"]'), "uploading outgoing .zip gets no Quick-Peek button over cancel X");
 
   // Even after cancel button disappears, pending msg-time alone still suppresses Quick-Peek.
   card.removeChild(cancelBtn);
-  h.window.__whatrustScanPreviewButtons();
-  assert(!row.querySelector('[data-whatrust="preview-btn"]'), "pending msg-time row still suppresses Quick-Peek");
+  h.window.__zephScanPreviewButtons();
+  assert(!row.querySelector('[data-zeph="preview-btn"]'), "pending msg-time row still suppresses Quick-Peek");
 
   // Upload completes: msg-time replaced and Forward button appears.
   row.removeChild(pendingClock);
@@ -1782,8 +1782,8 @@ async function testQuickPeekSkipsUploadingOrBusyTransferCards() {
   fwdHost.appendChild(fwdBtn);
   row.appendChild(fwdHost);
 
-  h.window.__whatrustScanPreviewButtons();
-  const peek = fwdHost.children.find((c) => c.getAttribute("data-whatrust") === "preview-btn");
+  h.window.__zephScanPreviewButtons();
+  const peek = fwdHost.children.find((c) => c.getAttribute("data-zeph") === "preview-btn");
   assert(!!peek && peek.getAttribute("data-pos") === "under-fwd-out", "after upload completes, Quick-Peek mounts cleanly under Forward");
 }
 

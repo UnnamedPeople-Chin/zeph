@@ -20,9 +20,9 @@ function node(tag) {
   };
 }
 
-function harness({ stored = null, documentElement = true, lang = 'en' } = {}) {
+function harness({ stored = null, storedKey = 'zeph.privacy.v2', documentElement = true, lang = 'en' } = {}) {
   const listeners = {}, docListeners = {};
-  const store = new Map(stored ? [['whatrust.privacy', JSON.stringify(stored)]] : []);
+  const store = new Map(stored ? [[storedKey, JSON.stringify(stored)]] : []);
   const html = node('html');
   const document = {
     documentElement: documentElement ? html : null,
@@ -33,7 +33,7 @@ function harness({ stored = null, documentElement = true, lang = 'en' } = {}) {
   const window = { addEventListener(ev, fn) { listeners[ev] = fn; }, __WR_LANG: lang, location: { origin: 'https://web.whatsapp.com' } };
   runInNewContext(source, {
     window, document,
-    localStorage: { getItem: k => store.has(k) ? store.get(k) : null, setItem: (k, v) => store.set(k, v) },
+    localStorage: { getItem: k => store.has(k) ? store.get(k) : null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k) },
     setTimeout: () => 0, clearTimeout() {}, console,
   });
   return { window, document, html, listeners, docListeners, store };
@@ -48,14 +48,14 @@ function walk(root, out = []) {
 
 test('mask leaves notifications alone while the blur is off', () => {
   const { window } = harness();
-  const r = window.__whatrustPrivacy.mask('Alice', { body: 'hi', icon: 'x' });
+  const r = window.__zephPrivacy.mask('Alice', { body: 'hi', icon: 'x' });
   assert.equal(JSON.stringify(r), JSON.stringify({ title: 'Alice', options: { body: 'hi', icon: 'x' } }));
 });
 
 test('mask hides sender, text and photo while the blur is on', () => {
   const { window } = harness();
-  window.__whatrustPrivacy.toggle();
-  const r = window.__whatrustPrivacy.mask('Alice', { body: 'hi', icon: 'x', tag: 't' });
+  window.__zephPrivacy.toggle();
+  const r = window.__zephPrivacy.mask('Alice', { body: 'hi', icon: 'x', tag: 't' });
   assert.equal(r.title, 'WhatsApp');
   assert.equal(r.options.body, 'New message');
   assert.equal(r.options.icon, undefined);
@@ -71,12 +71,12 @@ test('init still runs when the script starts before <html> exists (WebView2)', (
 
 test('non-Portuguese languages localize Indonesian and fall back to English, never Portuguese', () => {
   const idH = harness({ lang: 'id' });
-  idH.window.__whatrustPrivacy.toggle();
-  assert.equal(idH.window.__whatrustPrivacy.mask('Alice', { body: 'hi' }).options.body, 'Pesan baru');
+  idH.window.__zephPrivacy.toggle();
+  assert.equal(idH.window.__zephPrivacy.mask('Alice', { body: 'hi' }).options.body, 'Pesan baru');
 
   const esH = harness({ lang: 'es' });
-  esH.window.__whatrustPrivacy.toggle();
-  assert.equal(esH.window.__whatrustPrivacy.mask('Alice', { body: 'hi' }).options.body, 'New message');
+  esH.window.__zephPrivacy.toggle();
+  assert.equal(esH.window.__zephPrivacy.mask('Alice', { body: 'hi' }).options.body, 'New message');
 });
 
 test('privacy panel switches, sliders, and close button have accessible names', () => {
@@ -101,11 +101,23 @@ test('privacy panel switches, sliders, and close button have accessible names', 
 
 test('a mode sets the blur on or off and a repeat changes nothing', () => {
   const { window } = harness();
-  const p = window.__whatrustPrivacy;
+  const p = window.__zephPrivacy;
   p.set(true);
   assert.equal(p.mask('Alice', { body: 'hi' }).title, 'WhatsApp');
   p.set(true);
   assert.equal(p.mask('Alice', { body: 'hi' }).title, 'WhatsApp', 'set(true) twice must not flip it off');
   p.set(false);
   assert.equal(p.mask('Alice', { body: 'hi' }).title, 'Alice');
+});
+
+test('blur settings saved under the old whatRust key move to the new key', () => {
+  const { window, store } = harness({ stored: { on: true }, storedKey: 'whatrust.privacy.v2' });
+  assert.equal(window.__zephPrivacy.mask('Alice', { body: 'hi' }).title, 'WhatsApp', 'the saved blur is still on');
+  assert.ok(store.has('zeph.privacy.v2'));
+  assert.ok(!store.has('whatrust.privacy.v2'));
+});
+
+test('saved blur settings load from the current key', () => {
+  const { window } = harness({ stored: { on: true } });
+  assert.equal(window.__zephPrivacy.mask('Alice', { body: 'hi' }).title, 'WhatsApp');
 });

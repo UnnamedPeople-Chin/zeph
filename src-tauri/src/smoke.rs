@@ -120,19 +120,19 @@ pub fn start(app: &AppHandle) {
             // WhatsApp view must still allow opening the local account panel.
             crate::dlog::log("smoke: logged_out_profile_has_management_access");
             result.push(json!({"test":"logged_out_profile_has_management_access","pass":app.get_webview("shell-main").is_some()&&crate::accounts::startup_account(&f).is_some()}));
-            eval(&app, &label, "window.__whatrustSmokeToken='same-live-view'")?;
+            eval(&app, &label, "window.__zephSmokeToken='same-live-view'")?;
             crate::sessions::detach(&app, &a.id)?;
             crate::dlog::log("smoke: detach_without_recreate");
-            result.push(json!({"test":"detach_without_recreate","pass":app.get_webview(&label).unwrap().window().label().starts_with("detached-")&&eval(&app,&label,"window.__whatrustSmokeToken==='same-live-view'")?=="true"}));
+            result.push(json!({"test":"detach_without_recreate","pass":app.get_webview(&label).unwrap().window().label().starts_with("detached-")&&eval(&app,&label,"window.__zephSmokeToken==='same-live-view'")?=="true"}));
             crate::sessions::attach(&app, &a.id)?;
             crate::dlog::log("smoke: reattach_preserves_view");
-            result.push(json!({"test":"reattach_preserves_view","pass":app.get_webview(&label).unwrap().window().label()=="main"&&eval(&app,&label,"window.__whatrustSmokeToken==='same-live-view'")?=="true"}));
+            result.push(json!({"test":"reattach_preserves_view","pass":app.get_webview(&label).unwrap().window().label()=="main"&&eval(&app,&label,"window.__zephSmokeToken==='same-live-view'")?=="true"}));
             let second_label = crate::accounts::window_label(&b.id);
             crate::sessions::activate(&app, &label);
             eval(
                 &app,
                 &second_label,
-                "window.__whatrustCloseSmokeToken='preserve-close-view'",
+                "window.__zephCloseSmokeToken='preserve-close-view'",
             )?;
             crate::sessions::detach(&app, &b.id)?;
             app.get_window(&format!("detached-{}", b.id))
@@ -147,7 +147,7 @@ pub fn start(app: &AppHandle) {
                     && visible(&app, &label).unwrap_or(false)
                     && !visible(&app, &second_label).unwrap_or(true)
             });
-            result.push(json!({"test":"closing_detached_window_preserves_main_account","pass":returned_to_main_without_stealing_selection&&eval(&app,&second_label,"window.__whatrustCloseSmokeToken==='preserve-close-view'")?=="true"}));
+            result.push(json!({"test":"closing_detached_window_preserves_main_account","pass":returned_to_main_without_stealing_selection&&eval(&app,&second_label,"window.__zephCloseSmokeToken==='preserve-close-view'")?=="true"}));
             for cycle in 0..12 {
                 crate::sessions::schedule_layout(&app, "main");
                 crate::sessions::detach(&app, &b.id)?;
@@ -277,7 +277,7 @@ pub fn start(app: &AppHandle) {
             host.minimize().map_err(|e| e.to_string())?;
             result.push(json!({"test":"minimized_account_is_not_foreground","pass":wait_until(||host.is_minimized().unwrap_or(false))&&!crate::sessions::account_focused(&app,&label)}));
             result.push(json!({"test":"minimized_document_is_hidden","pass":wait_until(||eval(&app,&label,"document.hidden").ok().as_deref()==Some("true"))}));
-            let context=eval(&app,&label,"JSON.stringify({hidden:document.hidden,focused:document.hasFocus(),preferNative:window.__whatrustPreferNative,permission:Notification.permission})")?;
+            let context=eval(&app,&label,"JSON.stringify({hidden:document.hidden,focused:document.hasFocus(),preferNative:window.__zephPreferNative,permission:Notification.permission})")?;
             crate::dlog::log(&format!("smoke: minimized browser context {context}"));
             for (test, hide) in [
                 ("page_notification_while_minimized", false),

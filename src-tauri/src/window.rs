@@ -64,8 +64,7 @@ const BRIDGE_JS: &str = include_str!("../resources/bridge.js");
 const UPSELL_JS: &str = include_str!("../resources/upsell.js");
 /// Opens (or closes) the privacy blur panel in an account page (privacy.js).
 #[cfg(windows)]
-pub(crate) const PRIVACY_PANEL_JS: &str =
-    "window.__whatrustPrivacy&&window.__whatrustPrivacy.panel()";
+pub(crate) const PRIVACY_PANEL_JS: &str = "window.__zephPrivacy&&window.__zephPrivacy.panel()";
 /// Linux only: makes attaching a video work on WebKitGTK (see the file header).
 const MEDIA_JS: &str = if cfg!(target_os = "linux") {
     include_str!("../resources/media.js")
@@ -139,7 +138,7 @@ macro_rules! account_webview {
             .initialization_script(crate::i18n::init_script())
             .initialization_script(if cfg!(windows) {
                 format!(
-                    "window.__WHATRUST_WINDOWS__=true;window.__whatrustNotificationEpoch={};window.__whatrustLocked={};window.__whatrustNotifyWhenLocked={};",
+                    "window.__ZEPH_WINDOWS__=true;window.__zephNotificationEpoch={};window.__zephLocked={};window.__zephNotifyWhenLocked={};",
                     $app.state::<crate::notify::Recent>().epoch(),
                     !crate::lock::is_unlocked($app),
                     crate::settings::load($app).notify_when_locked,
@@ -147,7 +146,7 @@ macro_rules! account_webview {
             } else if crate::sessions::enabled() {
                 // Linux/macOS single-window mode: header switcher instead of
                 // the legacy in-page one; notifications keep their own path.
-                "window.__WHATRUST_SINGLE__=true;".to_string()
+                "window.__ZEPH_SINGLE__=true;".to_string()
             } else {
                 String::new()
             })
@@ -155,12 +154,12 @@ macro_rules! account_webview {
                 ""
             } else {
                 // Issue #95: keep the page's header untouched.
-                "window.__WHATRUST_NO_OVERLAY=true;"
+                "window.__ZEPH_NO_OVERLAY=true;"
             })
             // bridge.js mutes WhatsApp's own alert tones and reads this before
             // the page's sound modules create their Audio elements.
             .initialization_script(format!(
-                "window.__whatrustSound={};",
+                "window.__zephSound={};",
                 sound_on($app, &$label)
             ))
             .initialization_script(crate::look::page_script($app))
@@ -180,7 +179,7 @@ macro_rules! account_webview {
                 ""
             })
             // Drag-and-drop is done by capturing the OS drop in Rust and streaming the file
-            // into the page (see `register_drop_handler` + bridge.js `__whatrustDropFeed`).
+            // into the page (see `register_drop_handler` + bridge.js `__zephDropFeed`).
             // We deliberately KEEP Tauri's drag-drop handler enabled (except on Windows, see
             // below): on Linux/webkit2gtk the
             // native webview never delivers a file drop into the page DOM (broken on Wayland;
@@ -279,7 +278,7 @@ macro_rules! account_webview {
                             .is_armed(webview.label())
                         {
                             let _ = webview.eval(
-                                "window.__whatrustPreviewStarted&&window.__whatrustPreviewStarted();",
+                                "window.__zephPreviewStarted&&window.__zephPreviewStarted();",
                             );
                         }
                         // Log routing only — never the file name (matches dlog's no-PII rule).
@@ -317,7 +316,7 @@ macro_rules! account_webview {
                                         if preview_armed {
                                             crate::dlog::log("preview: intercepted download");
                                             let _ = webview.eval(
-                                                "window.__whatrustPreviewStarted&&window.__whatrustPreviewStarted();",
+                                                "window.__zephPreviewStarted&&window.__zephPreviewStarted();",
                                             );
                                             app.state::<crate::downloads::Downloads>()
                                                 .failed(url.as_str());
@@ -380,7 +379,7 @@ macro_rules! account_webview {
                             {
                                 crate::dlog::log("preview: intercepted download");
                                 let _ = webview.eval(
-                                    "window.__whatrustPreviewStarted&&window.__whatrustPreviewStarted();",
+                                    "window.__zephPreviewStarted&&window.__zephPreviewStarted();",
                                 );
                                 crate::preview::open_preview_window(app, resolved, false);
                                 return true;
@@ -1184,7 +1183,7 @@ pub fn apply_notification_sound(app: &AppHandle, global: bool) {
         let on = global && accounts::may_notify(file.mode, a);
         if let Some(v) = app.get_webview(&accounts::window_label(&a.id)) {
             let _ = v.eval(format!(
-                "window.__whatrustSetNotificationSound&&window.__whatrustSetNotificationSound({on});"
+                "window.__zephSetNotificationSound&&window.__zephSetNotificationSound({on});"
             ));
         }
     }
@@ -1220,7 +1219,7 @@ const CHUNKS_PER_EVAL: usize = 2;
 /// drops to the page directly. A dedicated FIFO worker per account window reads and
 /// streams drops off the UI thread in OS event order, so a later small drop cannot
 /// commit before an earlier large one. Messages reach the page-side
-/// `__whatrustDropFeed` (bridge.js) as begin/chunk/end operations keyed by a
+/// `__zephDropFeed` (bridge.js) as begin/chunk/end operations keyed by a
 /// process-unique drop id, then committed; bridge.js rebuilds the `File`s and hands
 /// them to WhatsApp's own attach flow. The commit runs through `eval_with_callback`,
 /// so "the page actually executed the handler" is confirmed instead of assumed, and
@@ -1491,25 +1490,25 @@ enum StreamAbort {
 fn drop_msg_begin(drop_id: u64, idx: usize, name: &str, mime: &str, len: u64) -> String {
     let name_json = serde_json::to_string(name).unwrap_or_else(|_| "\"file\"".into());
     format!(
-        "window.__whatrustDropFeed&&window.__whatrustDropFeed({{op:\"begin\",drop:{drop_id},file:{idx},name:{name_json},type:\"{mime}\",size:{len}}});"
+        "window.__zephDropFeed&&window.__zephDropFeed({{op:\"begin\",drop:{drop_id},file:{idx},name:{name_json},type:\"{mime}\",size:{len}}});"
     )
 }
 
 fn drop_msg_chunk_prefix_parts(drop_id: u64, idx: usize) -> String {
-    format!("window.__whatrustDropFeed&&window.__whatrustDropFeed({{op:\"chunk\",drop:{drop_id},file:{idx},parts:[")
+    format!("window.__zephDropFeed&&window.__zephDropFeed({{op:\"chunk\",drop:{drop_id},file:{idx},parts:[")
 }
 
 const DROP_MSG_CHUNK_SUFFIX_PARTS: &str = "]});";
 
 fn drop_msg_end(drop_id: u64, idx: usize) -> String {
     format!(
-        "window.__whatrustDropFeed&&window.__whatrustDropFeed({{op:\"end\",drop:{drop_id},file:{idx}}});"
+        "window.__zephDropFeed&&window.__zephDropFeed({{op:\"end\",drop:{drop_id},file:{idx}}});"
     )
 }
 
 fn drop_msg_abort(drop_id: u64, idx: usize) -> String {
     format!(
-        "window.__whatrustDropFeed&&window.__whatrustDropFeed({{op:\"abort\",drop:{drop_id},file:{idx}}});"
+        "window.__zephDropFeed&&window.__zephDropFeed({{op:\"abort\",drop:{drop_id},file:{idx}}});"
     )
 }
 
@@ -1517,7 +1516,7 @@ fn drop_msg_commit(drop_id: u64, files: usize) -> String {
     // Ternary (not &&) so a missing handler yields a distinguishable "NOHANDLER"
     // ack through eval_with_callback instead of silently evaluating to undefined.
     format!(
-        "window.__whatrustDropFeed?window.__whatrustDropFeed({{op:\"commit\",drop:{drop_id},files:{files}}}):\"NOHANDLER\""
+        "window.__zephDropFeed?window.__zephDropFeed({{op:\"commit\",drop:{drop_id},files:{files}}}):\"NOHANDLER\""
     )
 }
 
@@ -2006,9 +2005,9 @@ fn enable_webview_media(win: &tauri::Webview) {
                 // video sending and calling ("please update your browser").
                 // Turning quirks off lets CHROME_UA through unmodified.
                 settings.set_property("enable-site-specific-quirks", false);
-                // Opt-in inspector for live diagnosis: run `WHATRUST_DEVTOOLS=1
-                // whatrust` and right-click > Inspect Element.
-                if std::env::var_os("WHATRUST_DEVTOOLS").is_some() {
+                // Opt-in inspector for live diagnosis: run `ZEPH_DEVTOOLS=1
+                // zeph` and right-click > Inspect Element.
+                if std::env::var_os("ZEPH_DEVTOOLS").is_some() {
                     settings.set_property("enable-developer-extras", true);
                 }
             }
@@ -2507,7 +2506,7 @@ pub fn set_privacy_blur(app: &AppHandle, on: bool) {
     for (label, view) in app.webviews() {
         if crate::accounts::id_from_label(&label).is_some() {
             let _ = view.eval(format!(
-                "window.__whatrustPrivacy&&window.__whatrustPrivacy.set({on})"
+                "window.__zephPrivacy&&window.__zephPrivacy.set({on})"
             ));
         }
     }
@@ -2517,7 +2516,7 @@ pub fn set_privacy_blur(app: &AppHandle, on: bool) {
 pub fn toggle_privacy_blur(app: &AppHandle) {
     for (label, view) in app.webviews() {
         if crate::accounts::id_from_label(&label).is_some() {
-            let _ = view.eval("window.__whatrustPrivacy&&window.__whatrustPrivacy.toggle()");
+            let _ = view.eval("window.__zephPrivacy&&window.__zephPrivacy.toggle()");
         }
     }
 }
@@ -2818,7 +2817,7 @@ mod tests {
     fn plan_drop_applies_per_file_and_total_caps_with_feedback() {
         let small = write_temp("ok.mp4", &[1u8; 32]);
         let dir = std::env::temp_dir();
-        let missing = std::path::PathBuf::from("/nonexistent/whatrust/gone.bin");
+        let missing = std::path::PathBuf::from("/nonexistent/zeph/gone.bin");
         let (planned, skips) = plan_drop(&[small.clone(), dir, missing]);
         let _ = std::fs::remove_file(&small);
         assert_eq!(planned.len(), 1);
@@ -2840,7 +2839,7 @@ mod tests {
         // planned (the old `take(30)` burned slots on the invalid entries).
         let valid = write_temp("late.png", &[9u8; 8]);
         let mut paths: Vec<std::path::PathBuf> = (0..MAX_DROP_FILES)
-            .map(|i| std::path::PathBuf::from(format!("/nonexistent/whatrust/{i}.bin")))
+            .map(|i| std::path::PathBuf::from(format!("/nonexistent/zeph/{i}.bin")))
             .collect();
         paths.push(valid.clone());
         let (planned, skips) = plan_drop(&paths);
@@ -2888,7 +2887,7 @@ mod tests {
     #[test]
     fn drop_messages_are_well_formed_and_guarded() {
         let begin = drop_msg_begin(7, 0, "a \"quoted\" name.mp4", "video/mp4", 42);
-        assert!(begin.starts_with("window.__whatrustDropFeed&&"));
+        assert!(begin.starts_with("window.__zephDropFeed&&"));
         assert!(
             begin.contains("\\\"quoted\\\""),
             "name must be JSON-escaped"
@@ -2901,7 +2900,7 @@ mod tests {
         // Commit uses a ternary so a missing handler acks "NOHANDLER" instead of
         // silently evaluating to undefined.
         let commit = drop_msg_commit(7, 3);
-        assert!(commit.contains("?window.__whatrustDropFeed("));
+        assert!(commit.contains("?window.__zephDropFeed("));
         assert!(commit.ends_with(":\"NOHANDLER\""));
     }
 

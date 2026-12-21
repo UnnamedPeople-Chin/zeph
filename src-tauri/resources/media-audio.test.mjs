@@ -189,7 +189,7 @@ test('every AudioContext without its own sample rate shares one engine context',
 
 // --- 7. alert sounds play from throwaway iframes (issue #120) ---------------
 const NOTIFICATION = 'https://static.whatsapp.net/rsrc.php/yW/r/BS_BUUXbKq5.mp3';
-const frames = body => body.children.filter(c => c.getAttribute('data-whatrust') === 'alert-sound');
+const frames = body => body.children.filter(c => c.getAttribute('data-zeph') === 'alert-sound');
 const watch = (el, types) => { const seen = []; types.forEach(t => el.addEventListener(t, () => seen.push(t))); return seen; };
 
 test('the page\'s own alert element never gives its URL to the engine', () => {

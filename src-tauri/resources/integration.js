@@ -1,7 +1,7 @@
 (function () {
   "use strict";
   function L(pt, en, id) { return window.__WR_LANG === "id" && id ? id : (!window.__WR_LANG || window.__WR_LANG === "pt-BR" ? pt : en); }
-  if (!(window.__WHATRUST_WINDOWS__ || window.__WHATRUST_SINGLE__) || location.origin !== "https://web.whatsapp.com") return;
+  if (!(window.__ZEPH_WINDOWS__ || window.__ZEPH_SINGLE__) || location.origin !== "https://web.whatsapp.com") return;
   var state = { accounts: [], current_id: "", native_notifications: false };
   var misses = 0, host, root, menu, gear, accountButton, accountName, accountBadge, status, lastReport = "", observer, scheduled, resizeObserver, resizeTarget, themeObserver;
   function call(cmd, args) { var t=window.__TAURI__;if(!t||!t.core)return Promise.resolve(null);return t.core.invoke(cmd, args).catch(function () { return null; }); }
@@ -44,9 +44,9 @@
     var values={"--zeph-quick":mode==="off"?"0s":"","--zeph-pulse":still?"0s":"","--zeph-grow":still?"1":""};
     for(var name in values)if(style.getPropertyValue(name)!==values[name]){if(values[name])style.setProperty(name,values[name]);else style.removeProperty(name);}
   }
-  window.__whatrustState=function(next){if(!next)return;state=next;paintAccent(next.accent);paintMotion(next.motion);window.__whatrustPreferNative=!!next.native_notifications;window.__whatrustNotificationEpoch=next.notification_epoch||0;window.__whatrustLocked=!!next.notifications_locked;window.__whatrustNotifyWhenLocked=!!next.notify_when_locked;draw();};
+  window.__zephState=function(next){if(!next)return;state=next;paintAccent(next.accent);paintMotion(next.motion);window.__zephPreferNative=!!next.native_notifications;window.__zephNotificationEpoch=next.notification_epoch||0;window.__zephLocked=!!next.notifications_locked;window.__zephNotifyWhenLocked=!!next.notify_when_locked;draw();};
   function create(){
-    host=document.createElement("span");host.id="__zeph_controls";host.setAttribute("data-whatrust","controls");
+    host=document.createElement("span");host.id="__zeph_controls";host.setAttribute("data-zeph","controls");
     host.style.cssText="display:inline-flex;align-items:center;flex:0 0 auto;min-width:84px;max-width:200px;margin-inline-start:8px;align-self:center";
     root=host.attachShadow({mode:"open"});
     var style=document.createElement("style");style.textContent=`
@@ -125,7 +125,7 @@
   function mount(){
     // Issue #95: with page overlays off we never touch WhatsApp's header; only
     // the message adapter below keeps running (native notifications need it).
-    if(window.__WHATRUST_NO_OVERLAY){if(host&&host.isConnected)host.remove();report(false,messageRows().length>0);scanMessages();if(observer)observer.takeRecords();return;}
+    if(window.__ZEPH_NO_OVERLAY){if(host&&host.isConnected)host.remove();report(false,messageRows().length>0);scanMessages();if(observer)observer.takeRecords();return;}
     var target=anchor();if(!host)create();
     var resizeNode=document.getElementById("side")||document.documentElement;
     if(resizeObserver&&resizeTarget!==resizeNode){resizeObserver.disconnect();resizeObserver.observe(resizeNode);resizeTarget=resizeNode;}
@@ -147,7 +147,7 @@
   }
   function schedule(){if(scheduled)return;scheduled=setTimeout(function(){scheduled=0;mount();},200);}
   function onVisibility(){if(!document.hidden){misses=0;mount();}}
-  window.__whatrustRemount=function(){misses=0;lastReport="";mount();};
+  window.__zephRemount=function(){misses=0;lastReport="";mount();};
   // Adapter contract: only mounted message IDs/direction and explicit mute state.
   // No React internals, message text, chat names, or contacts are read.
   var cursor=null, chat=null, baseline=0, muteKnown=null, sent=new Set(), lastMenuText="", menuChat=null, menuTime=0;
@@ -194,8 +194,8 @@
     themeObserver.observe(document.body,{attributes:true,attributeFilter:["class","style","data-theme"]});
     window.addEventListener("resize",mount);
     document.addEventListener("visibilitychange",onVisibility);
-    mount();call("integration_state").then(window.__whatrustState);
-    setInterval(function(){call("integration_state").then(window.__whatrustState);mount();},10000);
+    mount();call("integration_state").then(window.__zephState);
+    setInterval(function(){call("integration_state").then(window.__zephState);mount();},10000);
     window.addEventListener("pagehide",function(){observer.disconnect();if(resizeObserver)resizeObserver.disconnect();themeObserver.disconnect();window.removeEventListener("resize",mount);document.removeEventListener("visibilitychange",onVisibility);});
   }
   if(document.body)start();else document.addEventListener("DOMContentLoaded",start,{once:true});

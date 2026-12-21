@@ -73,7 +73,7 @@
   // A rejected command used to vanish here without a trace, which is how every
   // notify/set_unread call being refused by the IPC permission check went
   // unnoticed (issues #3, #32). Warn once per command in the page console
-  // (WHATRUST_DEVTOOLS=1 to inspect); the promise still never rejects.
+  // (ZEPH_DEVTOOLS=1 to inspect); the promise still never rejects.
   var warnedCmds = Object.create(null);
   function invoke(cmd, args) {
     var t = window.__TAURI__;
@@ -146,7 +146,7 @@
   // A small, keyboard-accessible account switcher owned by Zeph. It exposes
   // only account names/unread counts and a request to focus an existing account.
   function mountAccountSwitcher() {
-    if (window.__WHATRUST_WINDOWS__ || window.__WHATRUST_SINGLE__) return;
+    if (window.__ZEPH_WINDOWS__ || window.__ZEPH_SINGLE__) return;
     if (!document.body || document.getElementById("__zeph_accounts")) return;
     // Join the WhatsApp header's normal layout, so the control never covers
     // the navigation icons or conversations. Wait until the header is mounted.
@@ -319,22 +319,22 @@
       });
     }
   }
-  window.__whatrustNotifAction = function (nid, action) {
+  window.__zephNotifAction = function (nid, action) {
     var inst = dropPageNotif(nid);
     if (!inst) return;
     if (action === "clicked") fireNotifEvent(inst, "click");
     else if (action === "closed") fireNotifEvent(inst, "close");
   };
   function nativeNotify(title, body, icon, nid) {
-    if (window.__whatrustLocked) {
-      if (!window.__whatrustNotifyWhenLocked) return false;
+    if (window.__zephLocked) {
+      if (!window.__zephNotifyWhenLocked) return false;
       title = "";
       body = "";
       icon = null;
       nid = null;
     }
-    var epoch=window.__whatrustNotificationEpoch||0;
-    function deliver(args){if(window.__WHATRUST_WINDOWS__)args.epoch=epoch;if(nid)args.nid=nid;invoke("notify",args);}
+    var epoch=window.__zephNotificationEpoch||0;
+    function deliver(args){if(window.__ZEPH_WINDOWS__)args.epoch=epoch;if(nid)args.nid=nid;invoke("notify",args);}
     title = String(title || "WhatsApp");
     body = String(body || "");
     var now = Date.now();
@@ -342,7 +342,7 @@
       if (now - recentNotif[k] > DEDUP_MS) delete recentNotif[k]; // prune stale keys
     }
     var key = title + " " + body;
-    if (!window.__WHATRUST_WINDOWS__ && recentNotif[key] && now - recentNotif[key] <= DEDUP_MS) return false;
+    if (!window.__ZEPH_WINDOWS__ && recentNotif[key] && now - recentNotif[key] <= DEDUP_MS) return false;
     recentNotif[key] = now;
     var scheme = typeof icon === "string" && (/^(blob|data|https):/.exec(icon) || [])[1];
     if (!scheme) {
@@ -480,7 +480,7 @@
   // blur is on; without it, or on any error, the notification is unchanged.
   function privacyMask(title, options) {
     try {
-      var p = window.__whatrustPrivacy;
+      var p = window.__zephPrivacy;
       if (p && typeof p.mask === "function") return p.mask(title, options);
     } catch (e) {}
     return { title: title, options: options };
@@ -491,7 +491,7 @@
     var OriginalNotification = window.Notification;
     // Request the actual browser permission as well as advertising our own
     // bridge permission. A shim-only grant cannot enable worker notifications.
-    if (window.__WHATRUST_WINDOWS__ && OriginalNotification && OriginalNotification.requestPermission) {
+    if (window.__ZEPH_WINDOWS__ && OriginalNotification && OriginalNotification.requestPermission) {
       Promise.resolve().then(function(){return OriginalNotification.permission === "granted" ? "granted" : OriginalNotification.requestPermission();}).then(function(permission){
         notePath("browser permission " + (permission === "granted" ? "granted" : "not granted; page fallback"));
       }).catch(function(){notePath("browser permission unavailable; page fallback");});
@@ -509,14 +509,14 @@
     function ShimNotification(title, options) {
       var masked = privacyMask(title, options);
       title = masked.title; options = masked.options || {};
-      if (window.__whatrustLocked) {
+      if (window.__zephLocked) {
         initPageNotif(this, title, options);
-        if (window.__whatrustNotifyWhenLocked) {
+        if (window.__zephNotifyWhenLocked) {
           nativeNotify("", "", null, null);
         }
         return;
       }
-      if (window.__whatrustPreferNative && typeof OriginalNotification === "function" && OriginalNotification.permission === "granted") {
+      if (window.__zephPreferNative && typeof OriginalNotification === "function" && OriginalNotification.permission === "granted") {
         try {
           notePath("native Notification()");
           var notification = new OriginalNotification(title, options);
@@ -598,8 +598,8 @@
       // resolve without that event, so the page-side registration uses our
       // own service directly, even when the constructor uses native delivery.
       SWR.prototype.showNotification = function (title, options) {
-        if (window.__whatrustLocked) {
-          if (window.__whatrustNotifyWhenLocked) {
+        if (window.__zephLocked) {
+          if (window.__zephNotifyWhenLocked) {
             nativeNotify("", "", null, null);
           }
           return Promise.resolve();
@@ -652,7 +652,7 @@
   //     from static.whatsapp.net. A looped element — the incoming-call ringtone
   //     — is left alone.
   (function () {
-    var soundOn = window.__whatrustSound !== false;
+    var soundOn = window.__zephSound !== false;
     // Every element the Audio constructor made, held weakly: voice notes go
     // through `new Audio` too, and a plain list would keep each one (and its
     // decoded media) alive for the whole session.
@@ -705,7 +705,7 @@
       }
       if (soundOn) silencedByUs = [];
     }
-    window.__whatrustSetNotificationSound = apply;
+    window.__zephSetNotificationSound = apply;
     apply(soundOn);
   })();
 
@@ -738,7 +738,7 @@
       report();
     }, UNREAD_DEBOUNCE_MS);
   }
-  window.__whatrustReportUnread = report;
+  window.__zephReportUnread = report;
   function start() {
     try {
       var opts = { childList: true, characterData: true, subtree: true };
@@ -766,7 +766,7 @@
     start();
   }
 
-  // 3b) Download toast (issue #21). Rust calls __whatrustDownloadDone when a
+  // 3b) Download toast (issue #21). Rust calls __zephDownloadDone when a
   //     download finishes: {ok:true,id,name,canOpen} or {ok:false}. Show a small
   //     browser-style confirmation with Open / Show in folder, or the failure.
   //     It lives in a shadow root so WhatsApp's styles can't reach it, the file
@@ -783,7 +783,7 @@
       var body = document.body;
       if (!body) return null;
       dl.host = document.createElement("div");
-      dl.host.setAttribute("data-whatrust", "downloads");
+      dl.host.setAttribute("data-zeph", "downloads");
       dl.root = dl.host.attachShadow ? dl.host.attachShadow({ mode: "closed" }) : dl.host;
       var style = document.createElement("style");
       style.textContent = [
@@ -879,7 +879,7 @@
       arm();
       return true;
     };
-    window.__whatrustDownloadDone = function (d) {
+    window.__zephDownloadDone = function (d) {
       try {
         return dl.show(d);
       } catch (e) {
@@ -983,7 +983,7 @@
 
     function removeExistingPeek(row) {
       if (!row || typeof row.querySelector !== "function") return;
-      var existing = row.querySelector('[data-whatrust="preview-btn"]');
+      var existing = row.querySelector('[data-zeph="preview-btn"]');
       if (!existing) return;
       if (typeof existing.remove === "function") existing.remove();
       else if (existing.parentNode && typeof existing.parentNode.removeChild === "function") {
@@ -1006,7 +1006,7 @@
       }
     }
 
-    window.__whatrustPreviewStarted = function () {
+    window.__zephPreviewStarted = function () {
       if (!pvPending) return;
       pvPending.started = true;
       clearPendingPreview();
@@ -1016,34 +1016,34 @@
       if (pvStyleMounted) return;
       var parent = document.head || document.documentElement || document.body;
       if (!parent || typeof parent.appendChild !== "function") return;
-      if (parent.querySelector && parent.querySelector('[data-whatrust="preview-btn-style"]')) {
+      if (parent.querySelector && parent.querySelector('[data-zeph="preview-btn-style"]')) {
         pvStyleMounted = true;
         return;
       }
       var style = document.createElement("style");
-      style.setAttribute("data-whatrust", "preview-btn-style");
+      style.setAttribute("data-zeph", "preview-btn-style");
       style.textContent = [
         '@keyframes __wr_pv_pulse{0%,100%{opacity:.5}50%{opacity:1}}',
-        '[data-whatrust="preview-btn"]{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;',
+        '[data-zeph="preview-btn"]{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;',
         'width:30px;height:30px;border-radius:50%;border:1px solid rgba(134,150,160,.45);background:rgba(134,150,160,.16);',
         'color:inherit;cursor:pointer;padding:0;flex:none;vertical-align:middle;',
         'transition:background-color var(--zeph-quick,.15s) ease,border-color var(--zeph-quick,.15s) ease,transform var(--zeph-quick,.15s) ease,opacity var(--zeph-quick,.15s) ease}',
-        '[data-whatrust="preview-btn"][data-pos="inline"]{margin-inline-end:6px}',
-        '[data-whatrust="preview-btn"][data-pos="card-flex"]{margin-inline-start:auto;margin-inline-end:6px;align-self:center}',
-        '[data-whatrust="preview-btn"][data-pos="card-flex-out"]{margin-inline-start:auto;margin-inline-end:24px;align-self:center}',
-        '[data-whatrust="preview-btn"][data-pos="card-abs"]{position:absolute;inset-inline-end:10px;top:50%;transform:translateY(-50%);z-index:3}',
-        '[data-whatrust="preview-btn"][data-pos="card-abs-dl"]{position:absolute;inset-inline-end:50px;top:50%;transform:translateY(-50%);z-index:3}',
-        '[data-whatrust="preview-btn"][data-pos="card-abs-out"]{position:absolute;inset-inline-end:24px;top:50%;transform:translateY(-50%);z-index:3}',
-        '[data-whatrust="preview-btn"][data-pos^="under-fwd"]{position:absolute;top:calc(100% + 6px);width:28px;height:28px;border:1px solid rgba(255,255,255,.14);background:rgba(11,20,26,.65);color:#e9edef;box-shadow:0 1px 3px rgba(0,0,0,.28);z-index:4}',
-        '[data-whatrust="preview-btn"][data-pos="under-fwd-in"]{inset-inline-start:0}',
-        '[data-whatrust="preview-btn"][data-pos="under-fwd-out"]{inset-inline-end:0}',
-        '[data-whatrust="preview-btn"]:hover:not(:disabled){background:color-mix(in srgb,var(--zeph-accent,#06b6d4) 22%,transparent);border-color:color-mix(in srgb,var(--zeph-accent,#06b6d4) 65%,transparent);transform:scale(var(--zeph-grow,1.06))}',
-        '[data-whatrust="preview-btn"][data-pos^="under-fwd"]:hover:not(:disabled){background:color-mix(in srgb,var(--zeph-accent,#06b6d4) 88%,transparent);border-color:var(--zeph-accent,#06b6d4);color:#0b141a;transform:scale(var(--zeph-grow,1.06))}',
-        '[data-whatrust="preview-btn"][data-pos^="card-abs"]:hover:not(:disabled){transform:translateY(-50%) scale(var(--zeph-grow,1.06))}',
-        '[data-whatrust="preview-btn"]:focus-visible{outline:2px solid var(--zeph-accent,#06b6d4);outline-offset:2px}',
-        '[data-whatrust="preview-btn"][data-loading="true"]{border-color:color-mix(in srgb,var(--zeph-accent,#06b6d4) 80%,transparent);color:var(--zeph-accent,#06b6d4);cursor:wait;animation:__wr_pv_pulse var(--zeph-pulse,1s) ease-in-out infinite}',
-        '[data-whatrust="preview-btn"]:disabled{opacity:.65;cursor:wait}',
-        '@media(prefers-reduced-motion:reduce){[data-whatrust="preview-btn"]{transition:none;animation:none!important}[data-whatrust="preview-btn"]:hover:not(:disabled),[data-whatrust="preview-btn"][data-pos^="under-fwd"]:hover:not(:disabled){transform:none}[data-whatrust="preview-btn"][data-pos^="card-abs"]:hover:not(:disabled){transform:translateY(-50%)}}'
+        '[data-zeph="preview-btn"][data-pos="inline"]{margin-inline-end:6px}',
+        '[data-zeph="preview-btn"][data-pos="card-flex"]{margin-inline-start:auto;margin-inline-end:6px;align-self:center}',
+        '[data-zeph="preview-btn"][data-pos="card-flex-out"]{margin-inline-start:auto;margin-inline-end:24px;align-self:center}',
+        '[data-zeph="preview-btn"][data-pos="card-abs"]{position:absolute;inset-inline-end:10px;top:50%;transform:translateY(-50%);z-index:3}',
+        '[data-zeph="preview-btn"][data-pos="card-abs-dl"]{position:absolute;inset-inline-end:50px;top:50%;transform:translateY(-50%);z-index:3}',
+        '[data-zeph="preview-btn"][data-pos="card-abs-out"]{position:absolute;inset-inline-end:24px;top:50%;transform:translateY(-50%);z-index:3}',
+        '[data-zeph="preview-btn"][data-pos^="under-fwd"]{position:absolute;top:calc(100% + 6px);width:28px;height:28px;border:1px solid rgba(255,255,255,.14);background:rgba(11,20,26,.65);color:#e9edef;box-shadow:0 1px 3px rgba(0,0,0,.28);z-index:4}',
+        '[data-zeph="preview-btn"][data-pos="under-fwd-in"]{inset-inline-start:0}',
+        '[data-zeph="preview-btn"][data-pos="under-fwd-out"]{inset-inline-end:0}',
+        '[data-zeph="preview-btn"]:hover:not(:disabled){background:color-mix(in srgb,var(--zeph-accent,#06b6d4) 22%,transparent);border-color:color-mix(in srgb,var(--zeph-accent,#06b6d4) 65%,transparent);transform:scale(var(--zeph-grow,1.06))}',
+        '[data-zeph="preview-btn"][data-pos^="under-fwd"]:hover:not(:disabled){background:color-mix(in srgb,var(--zeph-accent,#06b6d4) 88%,transparent);border-color:var(--zeph-accent,#06b6d4);color:#0b141a;transform:scale(var(--zeph-grow,1.06))}',
+        '[data-zeph="preview-btn"][data-pos^="card-abs"]:hover:not(:disabled){transform:translateY(-50%) scale(var(--zeph-grow,1.06))}',
+        '[data-zeph="preview-btn"]:focus-visible{outline:2px solid var(--zeph-accent,#06b6d4);outline-offset:2px}',
+        '[data-zeph="preview-btn"][data-loading="true"]{border-color:color-mix(in srgb,var(--zeph-accent,#06b6d4) 80%,transparent);color:var(--zeph-accent,#06b6d4);cursor:wait;animation:__wr_pv_pulse var(--zeph-pulse,1s) ease-in-out infinite}',
+        '[data-zeph="preview-btn"]:disabled{opacity:.65;cursor:wait}',
+        '@media(prefers-reduced-motion:reduce){[data-zeph="preview-btn"]{transition:none;animation:none!important}[data-zeph="preview-btn"]:hover:not(:disabled),[data-zeph="preview-btn"][data-pos^="under-fwd"]:hover:not(:disabled){transform:none}[data-zeph="preview-btn"][data-pos^="card-abs"]:hover:not(:disabled){transform:translateY(-50%)}}'
       ].join("");
       parent.appendChild(style);
       pvStyleMounted = true;
@@ -1098,7 +1098,7 @@
       var clickables = Array.prototype.slice.call(
         row.querySelectorAll('button, [role="button"], [tabindex="0"], [title*="download" i], [title*="unduh" i], [title*="baixar" i]') || []
       ).filter(function (cand) {
-        if (cand.getAttribute && cand.getAttribute("data-whatrust") === "preview-btn") return false;
+        if (cand.getAttribute && cand.getAttribute("data-zeph") === "preview-btn") return false;
         if (isQuotedOrChrome(cand) || containsQuoted(cand)) return false;
         return isDocCardEl(cand);
       });
@@ -1180,7 +1180,7 @@
       ensurePreviewStyles();
       var btn = document.createElement("button");
       btn.type = "button";
-      btn.setAttribute("data-whatrust", "preview-btn");
+      btn.setAttribute("data-zeph", "preview-btn");
       btn.setAttribute("data-pos", pos || "inline");
       var label = L("Visualizar arquivo", "Preview file", "Pratinjau berkas");
       btn.setAttribute("aria-label", label);
@@ -1244,7 +1244,7 @@
         }
         var btn = el.closest ? el.closest('button, [role="button"]') : null;
         if (!btn) continue;
-        if (btn.getAttribute && btn.getAttribute("data-whatrust") === "preview-btn") continue;
+        if (btn.getAttribute && btn.getAttribute("data-zeph") === "preview-btn") continue;
         if (isQuotedOrChrome(btn) || isDocCardEl(btn)) continue;
         if (card && card.contains && card.contains(btn)) continue;
         return btn;
@@ -1311,7 +1311,7 @@
       if (!fwdBtn) return false;
       var fwdHost = findForwardHost(fwdBtn, row, card);
       if (!fwdHost) return false;
-      if (fwdHost.querySelector && fwdHost.querySelector('[data-whatrust="preview-btn"]')) return true;
+      if (fwdHost.querySelector && fwdHost.querySelector('[data-zeph="preview-btn"]')) return true;
       var out = isOutgoingRow(row);
       if (isStaticPosition(fwdHost) && fwdHost.style) fwdHost.style.position = "relative";
       var btn = createPeekButton(clickTarget, out ? "under-fwd-out" : "under-fwd-in", row);
@@ -1329,13 +1329,13 @@
       var tag = card.tagName ? card.tagName.toUpperCase() : "";
       if (tag === "BUTTON") {
         var host = card.parentNode;
-        if (!host || (host.querySelector && host.querySelector('[data-whatrust="preview-btn"]'))) return false;
+        if (!host || (host.querySelector && host.querySelector('[data-zeph="preview-btn"]'))) return false;
         if (isStaticPosition(host) && host.style) host.style.position = "relative";
         host.appendChild(createPeekButton(clickTarget, absPos, row));
         notePeekMount(pass);
         return true;
       }
-      if (card.querySelector && card.querySelector('[data-whatrust="preview-btn"]')) return false;
+      if (card.querySelector && card.querySelector('[data-zeph="preview-btn"]')) return false;
       if (isHorizontalFlex(card)) {
         card.appendChild(createPeekButton(clickTarget, out ? "card-flex-out" : "card-flex", row));
         notePeekMount(pass);
@@ -1360,7 +1360,7 @@
 
     function rowAlreadyHasPeek(row) {
       if (!row || typeof row.querySelector !== "function") return false;
-      var existing = row.querySelector('[data-whatrust="preview-btn"]');
+      var existing = row.querySelector('[data-zeph="preview-btn"]');
       if (!existing) return false;
       var pos = existing.getAttribute && existing.getAttribute("data-pos");
       if (pos && pos.indexOf("under-fwd") === 0) {
@@ -1389,7 +1389,7 @@
       var raw = main.querySelectorAll('[data-icon*="download" i], [aria-label*="download" i], [aria-label*="unduh" i], [aria-label*="baixar" i], [title*="download" i], [title*="unduh" i], [title*="baixar" i], svg title');
       for (var i = 0; i < raw.length; i++) {
         var el = raw[i];
-        if (el.getAttribute && el.getAttribute("data-whatrust") === "preview-btn") continue;
+        if (el.getAttribute && el.getAttribute("data-zeph") === "preview-btn") continue;
         if (isQuotedOrChrome(el)) continue;
         var icon = el;
         if (el.tagName && el.tagName.toLowerCase() === "title") {
@@ -1412,13 +1412,13 @@
         var wholeCardBtn = DOC_EXT_RE.test(dlText) || DOC_META_RE.test(dlText);
         if (mountUnderForward(row, dlBtn, wholeCardBtn ? dlBtn : findRowTarget(row, null), "A")) continue;
         if (!wholeCardBtn && dlBtn.parentNode) {
-          if (dlBtn.parentNode.querySelector && dlBtn.parentNode.querySelector('[data-whatrust="preview-btn"]')) continue;
+          if (dlBtn.parentNode.querySelector && dlBtn.parentNode.querySelector('[data-zeph="preview-btn"]')) continue;
           var inlineBtn = createPeekButton(dlBtn, "inline", row);
           if (typeof dlBtn.parentNode.insertBefore === "function") dlBtn.parentNode.insertBefore(inlineBtn, dlBtn);
           else dlBtn.parentNode.appendChild(inlineBtn);
           notePeekMount("A");
         } else if (icon !== dlBtn && dlBtn.tagName && dlBtn.tagName.toUpperCase() !== "BUTTON" && icon.parentNode) {
-          if (icon.parentNode.querySelector && icon.parentNode.querySelector('[data-whatrust="preview-btn"]')) continue;
+          if (icon.parentNode.querySelector && icon.parentNode.querySelector('[data-zeph="preview-btn"]')) continue;
           var iconBtn = createPeekButton(dlBtn, "inline", row);
           if (typeof icon.parentNode.insertBefore === "function") icon.parentNode.insertBefore(iconBtn, icon);
           else icon.parentNode.appendChild(iconBtn);
@@ -1447,7 +1447,7 @@
         var clickables = Array.prototype.slice.call(
           msgRow.querySelectorAll('button, [role="button"], [tabindex="0"], [title*="download" i], [title*="unduh" i], [title*="baixar" i]') || []
         ).filter(function (cand) {
-          if (cand.getAttribute && cand.getAttribute("data-whatrust") === "preview-btn") return false;
+          if (cand.getAttribute && cand.getAttribute("data-zeph") === "preview-btn") return false;
           if (isQuotedOrChrome(cand) || containsQuoted(cand)) return false;
           return isDocCardEl(cand);
         });
@@ -1484,7 +1484,7 @@
     }
 
     function isOwnPreviewNode(n) {
-      return !!(n && n.getAttribute && (n.getAttribute("data-whatrust") === "preview-btn" || n.getAttribute("data-whatrust") === "preview-btn-style"));
+      return !!(n && n.getAttribute && (n.getAttribute("data-zeph") === "preview-btn" || n.getAttribute("data-zeph") === "preview-btn-style"));
     }
 
     function onlyOwnPreviewMutations(records) {
@@ -1500,7 +1500,7 @@
       return true;
     }
 
-    window.__whatrustScanPreviewButtons = scanPreviewButtons;
+    window.__zephScanPreviewButtons = scanPreviewButtons;
     function startPreviewObserver() {
       if (!document.body) return;
       new MutationObserver(function (records) {
@@ -1516,7 +1516,7 @@
   //    On Linux the native webview does not reliably deliver OS file drops to the page,
   //    so Rust captures the drop (window.rs
   //    `register_drop_handler`) and STREAMS the file bytes here through
-  //    `__whatrustDropFeed` as begin/chunk/end/commit messages keyed by a drop id.
+  //    `__zephDropFeed` as begin/chunk/end/commit messages keyed by a drop id.
   //    macOS and Windows use native webview drops and do not enter this pipeline.
   //    Chunks arrive BATCHED ({op:"chunk", parts:[b64,b64,...]}) because a
   //    synchronous WebKit eval handler that decodes every chunk inline would freeze
@@ -1868,7 +1868,7 @@
     // {op:"chunk",drop,file,b64}* -> {op:"end",drop,file} | {op:"abort",drop,file},
     // then one {op:"commit",drop,files}. Returns a string ack for commit (read by
     // eval_with_callback in Rust, proving the handler executed).
-    window.__whatrustDropFeed = function (msg) {
+    window.__zephDropFeed = function (msg) {
       try {
         if (!msg || typeof msg.drop !== "number") return "BADMSG";
         var st = drop.state(msg.drop);
@@ -1985,7 +1985,7 @@
     //        text/uri-list whose getData() is "" and with no files.
     //    Either way WhatsApp gets nothing to attach. When a paste carries no file
     //    and no plain text, ask Rust to read the system clipboard (clipboard.rs).
-    //    Copied files are streamed back through __whatrustDropFeed above, like a
+    //    Copied files are streamed back through __zephDropFeed above, like a
     //    drop; an image comes back as base64 PNG and goes through the same queue
     //    and composer routing as a dropped photo.
     //    Windows and macOS put pasted images and files in clipboardData.files, and

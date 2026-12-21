@@ -706,7 +706,7 @@ fn dispatch_page_action(app: &AppHandle, label: &str, nid: &str, action: &str) {
     let handle = app.clone();
     let label = label.to_string();
     let script =
-        format!("window.__whatrustNotifAction&&window.__whatrustNotifAction({id_json},{act_json})");
+        format!("window.__zephNotifAction&&window.__zephNotifAction({id_json},{act_json})");
     let _ = app.run_on_main_thread(move || {
         if let Some(view) = handle.get_webview(&label) {
             let _ = view.eval(&script);

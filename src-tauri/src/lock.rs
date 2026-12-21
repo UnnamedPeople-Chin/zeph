@@ -356,7 +356,7 @@ fn focus_lock_on_main(app: &AppHandle) {
                     let _ = wv.set_focus();
                 }
             }
-            let _ = w.eval("window.__whatrustFocusLock&&window.__whatrustFocusLock(true)");
+            let _ = w.eval("window.__zephFocusLock&&window.__zephFocusLock(true)");
         }
     });
 }

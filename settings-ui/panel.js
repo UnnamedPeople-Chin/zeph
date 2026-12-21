@@ -1,7 +1,7 @@
 "use strict";
 (function(){
   const invoke=window.__TAURI__.core.invoke, isWindows=/Win/.test(navigator.platform||navigator.userAgent);
-  const back=document.getElementById("back-to-chat");const single=isWindows||!!window.__WHATRUST_SINGLE__;back.hidden=!single;
+  const back=document.getElementById("back-to-chat");const single=isWindows||!!window.__ZEPH_SINGLE__;back.hidden=!single;
   let diagnosticsBusy=false, timer, closing=false;
   // Everything saves by itself except the proxy, which waits for Apply.
   async function close(){

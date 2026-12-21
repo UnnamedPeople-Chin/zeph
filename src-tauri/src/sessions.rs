@@ -933,7 +933,7 @@ pub fn apply_nav_style(app: &AppHandle, style: &str) {
     }
     let no_overlay = next != NavStyle::Minimal;
     let script = format!(
-        "window.__WHATRUST_NO_OVERLAY={no_overlay};window.__whatrustRemount&&window.__whatrustRemount();"
+        "window.__ZEPH_NO_OVERLAY={no_overlay};window.__zephRemount&&window.__zephRemount();"
     );
     for (label, v) in app.webviews() {
         if label.starts_with("wa-") {
@@ -1224,7 +1224,7 @@ pub fn open_panel(app: &AppHandle, parent: Option<&str>) -> tauri::Result<()> {
                 .initialization_script(if cfg!(windows) {
                     ""
                 } else {
-                    "window.__WHATRUST_SINGLE__=true;"
+                    "window.__ZEPH_SINGLE__=true;"
                 })
                 .initialization_script(format!(r#"document.addEventListener("DOMContentLoaded",function(){{{theme_script}}},{{once:true}})"#))
                 .data_directory(app.path().app_data_dir()?.join("management"))

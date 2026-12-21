@@ -42,12 +42,12 @@ pub fn set(app: &AppHandle, count: u32) {
 mod launcher {
     /// Desktop file id (with `.desktop`) that the dock matches the signal to.
     /// - Flatpak: `<FLATPAK_ID>.desktop`.
-    /// - AppImage: `whatrust.desktop`, the entry `install.sh` writes.
+    /// - AppImage: `zeph.desktop`, the entry `install.sh` writes.
     /// - Otherwise (.deb): `Zeph.desktop`, named after Tauri's productName.
     pub(super) fn desktop_id(flatpak_id: Option<&str>, appimage: bool) -> String {
         match (flatpak_id, appimage) {
             (Some(id), _) => format!("{id}.desktop"),
-            (None, true) => "whatrust.desktop".to_string(),
+            (None, true) => "zeph.desktop".to_string(),
             (None, false) => "Zeph.desktop".to_string(),
         }
     }
@@ -170,7 +170,7 @@ mod launcher {
             let id = "io.github.unnamedpeoplechin.zeph";
             assert_eq!(desktop_id(Some(id), false), format!("{id}.desktop"));
             assert_eq!(desktop_id(Some(id), true), format!("{id}.desktop"));
-            assert_eq!(desktop_id(None, true), "whatrust.desktop");
+            assert_eq!(desktop_id(None, true), "zeph.desktop");
             assert_eq!(desktop_id(None, false), "Zeph.desktop");
         }
 
@@ -178,7 +178,7 @@ mod launcher {
         fn object_path_is_valid_and_stable() {
             let p = object_path("application://Zeph.desktop");
             assert_eq!(p, object_path("application://Zeph.desktop"));
-            assert_ne!(p, object_path("application://whatrust.desktop"));
+            assert_ne!(p, object_path("application://zeph.desktop"));
             let tail = p
                 .strip_prefix("/com/canonical/unity/launcherentry/")
                 .unwrap();

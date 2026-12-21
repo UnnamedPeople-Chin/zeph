@@ -53,7 +53,7 @@ test('the two notification paths do not duplicate the same alert', async () => {
 
 test('privacy blur masks both notification paths before they reach Rust', async () => {
   const { window, calls } = harness();
-  window.__whatrustPrivacy = { mask: (title, options) => ({ title: 'WhatsApp', options: { body: 'New message' } }) };
+  window.__zephPrivacy = { mask: (title, options) => ({ title: 'WhatsApp', options: { body: 'New message' } }) };
   new window.Notification('Alice', { body: 'secret A', icon: 'data:image/png;base64,AAAA' });
   await new window.ServiceWorkerRegistration().showNotification('Bob', { body: 'secret B' });
   const sent = calls.filter(c => c.cmd === 'notify').map(c => c.args);
@@ -64,7 +64,7 @@ test('privacy blur masks both notification paths before they reach Rust', async 
 
 test('a throwing privacy mask never drops the notification', () => {
   const { window, calls } = harness();
-  window.__whatrustPrivacy = { mask() { throw new Error('boom'); } };
+  window.__zephPrivacy = { mask() { throw new Error('boom'); } };
   new window.Notification('Carol', { body: 'hello' });
   assert.equal(calls.filter(c => c.cmd === 'notify')[0].args.title, 'Carol');
 });

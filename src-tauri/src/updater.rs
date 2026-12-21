@@ -175,7 +175,7 @@ fn is_source_build(path: &str) -> bool {
     })
 }
 
-/// The `.app` directory that contains `exe` (`…/Zeph.app/Contents/MacOS/whatrust`).
+/// The `.app` directory that contains `exe` (`…/Zeph.app/Contents/MacOS/zeph`).
 fn mac_bundle(exe: &Path) -> Option<PathBuf> {
     exe.ancestors()
         .find(|a| {
@@ -1411,7 +1411,7 @@ mod tests {
         e.appimage = Some(d.join("missing.AppImage"));
         assert_eq!(detect(&e), Method::Other);
         // Flatpak wins over everything
-        let mut e = env(Os::Linux, "/app/bin/whatrust");
+        let mut e = env(Os::Linux, "/app/bin/zeph");
         e.flatpak = true;
         assert_eq!(detect(&e), Method::Flatpak);
         // .deb: under /usr with dpkg; otherwise a package we cannot drive
@@ -1422,14 +1422,14 @@ mod tests {
         assert_eq!(detect(&e), Method::Other);
         // source builds
         for p in [
-            "/home/u/Zeph/src-tauri/target/debug/whatrust",
-            "/home/u/Zeph/src-tauri/target/release/whatrust",
-            "/home/u/.cache/t/target/x86_64-unknown-linux-gnu/release/whatrust",
+            "/home/u/Zeph/src-tauri/target/debug/zeph",
+            "/home/u/Zeph/src-tauri/target/release/zeph",
+            "/home/u/.cache/t/target/x86_64-unknown-linux-gnu/release/zeph",
         ] {
             assert_eq!(detect(&env(Os::Linux, p)), Method::Source, "{p}");
         }
         assert_eq!(
-            detect(&env(Os::Linux, "/home/u/target-practice/bin/whatrust")),
+            detect(&env(Os::Linux, "/home/u/target-practice/bin/zeph")),
             Method::Other
         );
     }
@@ -1467,26 +1467,23 @@ mod tests {
         assert_eq!(
             detect(&env(
                 Os::Macos,
-                "/Applications/Zeph.app/Contents/MacOS/whatrust"
+                "/Applications/Zeph.app/Contents/MacOS/zeph"
             )),
             Method::MacApp("/Applications/Zeph.app".into())
         );
         assert_eq!(
-            detect(&env(
-                Os::Macos,
-                "/Users/me/Apps/My.app/Contents/MacOS/whatrust"
-            )),
+            detect(&env(Os::Macos, "/Users/me/Apps/My.app/Contents/MacOS/zeph")),
             Method::MacApp("/Users/me/Apps/My.app".into())
         );
         assert_eq!(
             detect(&env(
                 Os::Macos,
-                "/Users/me/Zeph/src-tauri/target/debug/whatrust"
+                "/Users/me/Zeph/src-tauri/target/debug/zeph"
             )),
             Method::Source
         );
         assert_eq!(
-            detect(&env(Os::Macos, "/usr/local/bin/whatrust")),
+            detect(&env(Os::Macos, "/usr/local/bin/zeph")),
             Method::Other
         );
     }
@@ -1669,7 +1666,7 @@ mod tests {
             .unwrap()
             .flatten()
             .map(|e| e.file_name().to_string_lossy().into_owned())
-            .filter(|n| n.starts_with(".whatrust"))
+            .filter(|n| n.starts_with(".zeph"))
             .collect()
     }
 
@@ -2052,7 +2049,7 @@ mod tests {
         let app = root.join("Zeph.app");
         std::fs::create_dir_all(app.join("Contents/MacOS")).unwrap();
         std::fs::write(app.join("Contents/Info.plist"), b"<plist/>").unwrap();
-        std::fs::write(app.join("Contents/MacOS/whatrust"), marker).unwrap();
+        std::fs::write(app.join("Contents/MacOS/zeph"), marker).unwrap();
         app
     }
 
@@ -2090,7 +2087,7 @@ mod tests {
         let out = apply(&Method::MacApp(bundle.clone()), &staged, &ctx(&d)).unwrap();
         assert_eq!(out, Outcome::Restart(Relaunch::MacOpen(bundle.clone())));
         assert_eq!(
-            std::fs::read(bundle.join("Contents/MacOS/whatrust")).unwrap(),
+            std::fs::read(bundle.join("Contents/MacOS/zeph")).unwrap(),
             b"new"
         );
         let names: Vec<String> = std::fs::read_dir(&apps)
@@ -2122,7 +2119,7 @@ mod tests {
         let e = apply(&Method::MacApp(bundle.clone()), &staged, &ctx(&d)).unwrap_err();
         assert_eq!(e.kind, Kind::Install);
         assert_eq!(
-            std::fs::read(bundle.join("Contents/MacOS/whatrust")).unwrap(),
+            std::fs::read(bundle.join("Contents/MacOS/zeph")).unwrap(),
             b"old"
         );
         // not an archive at all
@@ -2138,7 +2135,7 @@ mod tests {
             Kind::Install
         );
         assert_eq!(
-            std::fs::read(bundle.join("Contents/MacOS/whatrust")).unwrap(),
+            std::fs::read(bundle.join("Contents/MacOS/zeph")).unwrap(),
             b"old"
         );
         let names: Vec<String> = std::fs::read_dir(&apps)
@@ -2158,7 +2155,7 @@ mod tests {
         let e = swap_bundle(&d.join("missing.app"), &bundle).unwrap_err();
         assert_eq!(e.kind, Kind::Install);
         assert_eq!(
-            std::fs::read(bundle.join("Contents/MacOS/whatrust")).unwrap(),
+            std::fs::read(bundle.join("Contents/MacOS/zeph")).unwrap(),
             b"old"
         );
     }
