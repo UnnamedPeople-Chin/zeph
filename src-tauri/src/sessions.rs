@@ -65,6 +65,17 @@ pub fn request_startup_picker(on: bool) {
     PICKER_PENDING.store(on, Ordering::Relaxed);
 }
 
+/// Set once the startup picker is on screen. Until an account is chosen there,
+/// the main slot is the picker's: accounts built later in the background
+/// (`window::open_deferred_accounts`) must not take it.
+static PICKER_SHOWN: AtomicBool = AtomicBool::new(false);
+
+/// Does an account opened now become the main window's account? Only into an
+/// empty slot, and never while the startup picker waits for a choice.
+fn takes_main_slot(slot_empty: bool, picker_shown: bool) -> bool {
+    slot_empty && !picker_shown
+}
+
 /// True when the window's chrome/menu must be shown for this account view.
 /// When `Minimal` is off, `Top`/`Rail` or the detached native menu bar handles
 /// switching and Settings; in `Minimal`, fallback kicks in only when in-page
@@ -478,10 +489,12 @@ pub fn open_account(app: &AppHandle, account: &Account, hidden: bool) -> tauri::
         crate::lock::guard(&state(app).last_seen).insert(label.clone(), std::time::Instant::now());
     }
     if picker {
+        PICKER_SHOWN.store(true, Ordering::Relaxed);
         layout(app, "main");
         return Ok(());
     }
-    if crate::lock::guard(&state(app).main_active).is_none() {
+    let slot_empty = crate::lock::guard(&state(app).main_active).is_none();
+    if takes_main_slot(slot_empty, PICKER_SHOWN.load(Ordering::Relaxed)) {
         *crate::lock::guard(&state(app).main_active) = Some(label.clone());
     }
     if !hidden {
@@ -1327,9 +1340,20 @@ pub fn account_focused(app: &AppHandle, label: &str) -> bool {
 mod sleep_tests {
     use super::{
         chrome_layout, idle_too_long, should_accept_fallback, should_hide_native_menu,
-        should_show_shell, ChromeLayout, NavStyle,
+        should_show_shell, takes_main_slot, ChromeLayout, NavStyle,
     };
     use std::time::Duration;
+
+    #[test]
+    fn an_account_built_in_the_background_leaves_the_startup_picker_alone() {
+        // Two accounts, picker on: the second is built ~15 s later, hidden.
+        assert!(!takes_main_slot(true, true));
+        // No picker: the first account opened fills the empty slot.
+        assert!(takes_main_slot(true, false));
+        // A chosen account is never replaced.
+        assert!(!takes_main_slot(false, false));
+        assert!(!takes_main_slot(false, true));
+    }
 
     #[test]
     fn sleeps_only_when_enabled_and_idle_long_enough() {

@@ -32,6 +32,9 @@ Zeph shows them in **Settings → System → About Zeph** when an update is read
   their own.
 - "Install updates automatically" shows as unavailable where it cannot act,
   instead of on.
+- With the profile picker on and more than one account, Zeph no longer jumps
+  to another account a few seconds after starting: the picker stays until you
+  choose.
 
 ## 1.0.1 — 2026-12-21
 
