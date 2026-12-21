@@ -71,8 +71,6 @@ pub fn start(app: &AppHandle) {
                 &std::env::args().collect::<Vec<_>>(),
             );
             result.push(json!({"test":"startup_visibility_matches_explicit_foreground_request","pass":app.get_window("main").unwrap().is_visible().unwrap_or(false)!=startup_hidden}));
-            crate::dlog::log("smoke: two_live_profiles");
-            result.push(json!({"test":"two_live_profiles","pass":app.get_webview(&label).is_some()&&app.get_webview(&crate::accounts::window_label(&b.id)).is_some()}));
             // Reproduce the installed-app regression: the page reports no
             // anchor while loading/QR login, then mounts/unmounts its header.
             crate::sessions::activate(&app, &label);
@@ -112,6 +110,16 @@ pub fn start(app: &AppHandle) {
                     return Err(format!("webview bounds mismatch step={step} mounted={mounted} scale={scale} client={client:?} origin={origin:?} size={size:?}"));
                 }
             }
+            // The other accounts are built once the first chat list is ready, which
+            // the transitions above reported.
+            let live = wait_until(|| {
+                app.get_webview(&label).is_some()
+                    && app
+                        .get_webview(&crate::accounts::window_label(&b.id))
+                        .is_some()
+            });
+            crate::dlog::log("smoke: two_live_profiles");
+            result.push(json!({"test":"two_live_profiles","pass":live}));
             crate::dlog::log("smoke: login_header_transitions_do_not_deadlock");
             result.push(json!({"test":"login_header_transitions_do_not_deadlock","pass":true}));
             crate::dlog::log("smoke: physical_bounds_have_no_bottom_gap");
@@ -427,7 +435,8 @@ pub fn start(app: &AppHandle) {
                     == Some("true")
             });
             crate::dlog::log("smoke: wrong_password_keeps_locked_portuguese_feedback");
-            result.push(json!({"test":"wrong_password_keeps_locked_portuguese_feedback","pass":wrong&&!crate::lock::is_unlocked(&app)}));
+            let shown = eval(&app, "lock", "document.getElementById('error').textContent").ok();
+            result.push(json!({"test":"wrong_password_keeps_locked_portuguese_feedback","pass":wrong&&!crate::lock::is_unlocked(&app),"shown":shown}));
             eval(&app,"lock","document.getElementById('password').value='smoke-new';document.getElementById('unlock').click();true")?;
             let unlocked = wait_until(|| {
                 crate::lock::is_unlocked(&app)
@@ -437,14 +446,21 @@ pub fn start(app: &AppHandle) {
                         .is_visible()
                         .unwrap_or(false)
             });
-            let pending = wait_until(|| {
-                *app.state::<crate::accounts::ActiveAccount>()
-                    .lock()
-                    .unwrap()
-                    == target
-            });
+            // Focus events of the restored windows arrive late: read the account
+            // that is active once they are done, not a value on the way there.
+            std::thread::sleep(Duration::from_millis(1000));
+            let pending = *app
+                .state::<crate::accounts::ActiveAccount>()
+                .lock()
+                .unwrap()
+                == target;
             crate::dlog::log("smoke: correct_password_restores_pending_account");
-            result.push(json!({"test":"correct_password_restores_pending_account","pass":unlocked&&pending}));
+            let active = app
+                .state::<crate::accounts::ActiveAccount>()
+                .lock()
+                .unwrap()
+                .clone();
+            result.push(json!({"test":"correct_password_restores_pending_account","pass":unlocked&&pending,"unlocked":crate::lock::is_unlocked(&app),"detached_shown":app.get_window(&format!("detached-{}",b.id)).map(|w|w.is_visible().unwrap_or(false)),"active":active,"expected":target}));
             crate::dlog::log("smoke: reattach after authentication begin");
             crate::sessions::attach(&app, &b.id)?;
             crate::dlog::log("smoke: reattach after authentication end");
@@ -457,13 +473,37 @@ pub fn start(app: &AppHandle) {
             result.push(json!({"test":"close_to_tray_locks_when_enabled","pass":wait_until(||!crate::lock::is_unlocked(&app)&&!app.get_window("main").unwrap().is_visible().unwrap_or(true))}));
             std::thread::sleep(Duration::from_millis(300));
             result.push(json!({"test":"hide_lock_does_not_prompt_until_reopen","pass":app.get_window("lock").is_none_or(|w|!w.is_visible().unwrap_or(false))}));
-            let before = app.state::<crate::notify::Recent>().records().len();
+            // Two gates: the page drops its own notifications while locked, and the
+            // app refuses one that a page sends anyway.
+            let records = || app.state::<crate::notify::Recent>().records().len();
+            let before = records();
+            let page_knows = wait_until(|| {
+                eval(&app, &label, "window.__zephLocked===true")
+                    .ok()
+                    .as_deref()
+                    == Some("true")
+            });
             eval(
                 &app,
                 &label,
                 "new Notification('Teste bloqueado',{body:'Não deve aparecer no Windows.'});true",
             )?;
-            result.push(json!({"test":"incoming_browser_notification_suppressed_while_locked","pass":wait_until(||app.state::<crate::notify::Recent>().records().len()>before)&&app.state::<crate::notify::Recent>().records().first().is_some_and(|n|n.status=="suppressed"&&n.reason.as_deref()==Some("locked"))}));
+            std::thread::sleep(Duration::from_millis(1000));
+            let page_silent = records() == before;
+            eval(
+                &app,
+                &label,
+                "window.__TAURI__.core.invoke('notify',{title:'Teste bloqueado',body:'Não deve aparecer no Windows.',epoch:window.__zephNotificationEpoch||0});true",
+            )?;
+            let refused = wait_until(|| records() > before)
+                && app
+                    .state::<crate::notify::Recent>()
+                    .records()
+                    .first()
+                    .is_some_and(|n| {
+                        n.status == "suppressed" && n.reason.as_deref() == Some("locked")
+                    });
+            result.push(json!({"test":"incoming_browser_notification_suppressed_while_locked","pass":page_knows&&page_silent&&refused,"page_knows":page_knows,"page_silent":page_silent,"refused":refused}));
             result.push(json!({"test":"lock_removes_existing_windows_notification_history","pass":wait_until(||{
                 use windows::{core::HSTRING,UI::Notifications::ToastNotificationManager};
                 ToastNotificationManager::History().and_then(|h|h.GetHistoryWithId(&HSTRING::from(&app.config().identifier))).and_then(|h|h.Size()).is_ok_and(|size|size==0)

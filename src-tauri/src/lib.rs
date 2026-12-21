@@ -339,11 +339,13 @@ pub fn run() {
             // A reset only runs while no WebViews hold the session stores open.
             // Failure aborts startup before reading accounts or creating a view.
             applock::complete_pending_reset(handle).map_err(std::io::Error::other)?;
-            i18n::set(i18n::Lang::from_code(&s.language));
             if smoke_mode {
                 s.start_minimized = true;
+                // The checks read the source language, whatever the system's is.
+                s.language = "pt-BR".into();
                 settings::save(handle, &s)?;
             }
+            i18n::set(i18n::Lang::from_code(&s.language));
             // Window model for this run (Linux/macOS opt-in; Windows always single).
             sessions::init_mode(&s);
             unread::set_show(s.show_unread_counts);
