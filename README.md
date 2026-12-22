@@ -13,12 +13,13 @@
   </p>
 
   <p>
-    <a href="#-executive-summary">Summary</a> •
+    <a href="#-download">Download</a> •
+    <a href="#-faq">FAQ</a> •
     <a href="#-visual-previews">Previews</a> •
     <a href="#-key-features">Key Features</a> •
     <a href="#-system-architecture--tech-stack">Architecture</a> •
     <a href="#-project-directory-structure">Structure</a> •
-    <a href="#-getting-started--setup-guide">Setup</a> •
+    <a href="#-getting-started--setup-guide">Build from source</a> •
     <a href="#-team--credits">Credits</a>
   </p>
 </div>
@@ -29,29 +30,49 @@
 
 Official desktop messaging clients typically ship an entire Electron/Chromium runtime per app, consuming hundreds of megabytes of RAM before a single chat is opened. **Zeph** solves this by wrapping the official `web.whatsapp.com` inside your operating system's native webview (**WebView2** on Windows, **WKWebView** on macOS, **WebKitGTK** on Linux) powered by a lean **Rust + Tauri v2** core.
 
-Beyond low overhead, Zeph adds desktop-first capabilities that a browser tab cannot provide: isolated multi-account sessions with a colour per account, one-click Focus, Work and Personal modes, instant switching between 3 navigation layouts, sandboxed in-app document/archive Quick-Peek, Argon2id/biometric app lock with private locked notifications, and native `whatsapp://` deep-link handling (including chats, group invites, and channels).
+Beyond low overhead, Zeph adds desktop-first capabilities that a browser tab cannot provide: isolated multi-account sessions with a color per account, one-click Focus, Work and Personal modes, instant switching between 3 navigation layouts, sandboxed in-app document/archive Quick-Peek, Argon2id/biometric app lock with private locked notifications, and native `whatsapp://` deep-link handling (including chats, group invites, and channels).
 
 > **Disclaimer:** Zeph is an independent, unofficial open-source project and is not affiliated with, endorsed by, or sponsored by WhatsApp or Meta.
 
 ---
 
+## ⬇️ Download
+
+Get the file for your system from the **[latest release](https://github.com/UnnamedPeople-Chin/zeph/releases/latest)**, open it, and scan the QR code with your phone as you would on WhatsApp Web.
+
+| System | File | Good to know |
+| :--- | :--- | :--- |
+| **Windows** | `…_x64-setup.exe` | Installs for your user only, **no administrator needed**. On a PC with an ARM chip, take `…_arm64-setup.exe`. |
+| **Windows, for all users** | `…_x64_en-US.msi` | Needs an administrator. |
+| **macOS** | `…_aarch64.dmg` (Apple Silicon) or `…_x64.dmg` (Intel) | See [macOS says it cannot open Zeph](#macos-says-it-cannot-open-zeph). |
+| **Linux** | `.AppImage`, `.deb`, `.rpm` or `.flatpak` | Each one for x64 and ARM. |
+
+Zeph tells you when there is an update. To check a download yourself, compare it with `SHA256SUMS` in the same release.
+
+---
+
 ## 🖼️ Visual Previews
+
+<p align="center">
+  <img src="docs/screenshots/demo.gif" width="900" alt="Zeph switching from a personal to a work account, turning on Focus mode, then changing the accent color to Iris and the background to Graphite" /><br />
+  <sub><i>Switching accounts, Focus mode and a new look. The chats are made up.</i></sub>
+</p>
 
 <table>
   <tr>
     <td align="center" width="50%">
       <img src="docs/screenshots/settings-look.png" alt="Zeph Settings — Look" style="border-radius:10px;" /><br />
-      <sub><i>Settings → Look: accent colour, logo, theme and WhatsApp colours</i></sub>
+      <sub><i>Settings → Look: accent color, logo, theme and WhatsApp colors</i></sub>
     </td>
     <td align="center" width="50%">
       <img src="docs/screenshots/settings-accounts.png" alt="Zeph Settings — Accounts" style="border-radius:10px;" /><br />
-      <sub><i>Settings → Accounts: a colour per account and work accounts for Work mode</i></sub>
+      <sub><i>Settings → Accounts: a color per account and work accounts for Work mode</i></sub>
     </td>
   </tr>
   <tr>
     <td align="center" width="50%">
       <img src="docs/screenshots/profile-picker.png" alt="Zeph account picker" style="border-radius:10px;" /><br />
-      <sub><i>Account picker with per-account colours, unread badges and the active mode</i></sub>
+      <sub><i>Account picker with per-account colors, unread badges and the active mode</i></sub>
     </td>
     <td align="center" width="50%">
       <img src="docs/screenshots/lock-screen.png" alt="Zeph app lock screen" style="border-radius:10px;" /><br />
@@ -76,8 +97,9 @@ Beyond low overhead, Zeph adds desktop-first capabilities that a browser tab can
 
 ### 🗂️ Multi-Account & Workspace Ergonomics
 - **Isolated Multi-Account Sessions:** Run multiple WhatsApp numbers simultaneously with separate storage/cookies, per-account unread badges, custom account avatars, and `Ctrl+1`–`Ctrl+9` (`Cmd` on macOS) quick switching.
-- **A Colour per Account:** Pick one of six colours per account. The avatar, the window border and the window title all show it, so you always know which number is open.
+- **A Color per Account:** Pick one of six colors per account. The avatar, the window border and the window title all show it, so you always know which number is open.
 - **Focus, Work & Personal Modes:** One click in the account bar or the tray. *Focus* silences every account, *Work* lets only accounts marked as work notify and turns on the privacy blur and lock-on-hide, *Personal* keeps work accounts quiet.
+- **Backgrounds & Accents:** Midnight, Abyss, Graphite (true black for OLED) or Pixel, with one of four accent colors, across Zeph and WhatsApp's own page.
 - **3 Instant Navigation Styles:** Switch live without restarting between **Minimal** (header controls), **Top Tabs**, and **Left Avatar Rail** in *Settings → Look*.
 - **Idle Account Sleep:** Optionally unload inactive background accounts after 1–24 hours to reclaim RAM, automatically waking them on switch.
 
@@ -96,6 +118,52 @@ Beyond low overhead, Zeph adds desktop-first capabilities that a browser tab can
 - **Full `whatsapp://` Deep Links:** Open click-to-chat (`wa.me`, `whatsapp://send`), group invites (`chat.whatsapp.com`), and **WhatsApp Channels** (`whatsapp://channel/...`, `whatsapp.com/channel/...`) directly inside Zeph.
 - **Reliable Calls & Persistent Storage:** Clean call pop-out window lifecycle (prevents zombie windows and UI hangs on close/reopen) and pre-granted WebView2 `PersistentStorage` so WhatsApp Web IndexedDB sessions stay logged in even under low disk space.
 - **5 Built-in Languages:** English, Indonesian (`id`), Portuguese (`pt-BR`), Spanish (`es`), and Arabic (`ar` with full RTL layout).
+
+---
+
+## ❓ FAQ
+
+#### Can I make voice and video calls?
+On **Windows**, yes. If WhatsApp Web shows the call button for your account, it works in Zeph too; allow the microphone and the camera when asked. On **Linux**, no: its web engine has no support for calls yet. On **macOS** nobody has confirmed it yet, so [tell us](https://github.com/UnnamedPeople-Chin/zeph/issues) if you try.
+
+#### Is there a portable version?
+No. The `-setup.exe` file does not need an administrator, which covers most cases, and a portable copy could not update itself. If your company blocks apps it has not approved, a portable version would be blocked too: ask your IT team first.
+
+#### Windows warns me when I install it. Is that normal?
+Yes. The installer is not code-signed yet, so SmartScreen does not know it. If you downloaded it from this repository's releases, choose **More info → Run anyway**.
+
+#### macOS says it cannot open Zeph
+The app is not signed by Apple. Move it to Applications, then run this once in Terminal:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/Zeph.app
+```
+
+#### Can Zeph read my messages?
+Zeph has no server of its own. Your chats go straight between your computer and WhatsApp, as in a browser. Apart from WhatsApp, Zeph only contacts GitHub to look for updates. A problem report is text that you read first and paste into GitHub yourself.
+
+#### Could WhatsApp ban my account for using it?
+Zeph opens WhatsApp's own web page and never sends messages by itself. It is still an unofficial app, though, and WhatsApp alone decides about accounts, so nobody can promise you anything.
+
+#### How many accounts can I use?
+Zeph sets no limit. Each account counts as one linked device on its phone, and WhatsApp allows four of those per number.
+
+#### Does my phone have to stay on?
+No. WhatsApp only signs linked devices out when the phone has not been used for 14 days.
+
+<details>
+<summary><b>FAQ dalam Bahasa Indonesia</b></summary>
+
+- **Bisa telepon dan video call?** Di Windows bisa, asal tombol teleponnya muncul di WhatsApp Web akun Anda. Izinkan mikrofon dan kamera saat diminta. Di Linux belum bisa. Di macOS belum ada yang memastikan.
+- **Ada versi portable?** Belum ada. File `-setup.exe` tidak butuh akses administrator, sedangkan versi portable tidak bisa memperbarui diri. Kalau aplikasi diblokir oleh kebijakan kantor, minta izin ke tim IT dulu.
+- **Kenapa Windows memberi peringatan saat instal?** Karena installer-nya belum ditandatangani secara digital. Kalau Anda mengunduhnya dari halaman rilis repositori ini, pilih **More info → Run anyway**.
+- **macOS tidak mau membuka Zeph?** Pindahkan ke Applications, lalu jalankan perintah `xattr` di atas sekali saja.
+- **Apakah Zeph bisa membaca chat saya?** Zeph tidak punya server sendiri. Chat Anda langsung antara komputer dan WhatsApp, seperti di browser. Selain WhatsApp, Zeph hanya menghubungi GitHub untuk mengecek pembaruan.
+- **Bisa kena ban?** Zeph membuka halaman WhatsApp Web asli dan tidak pernah mengirim pesan sendiri. Tapi Zeph tetap aplikasi tidak resmi, dan keputusan soal akun ada di WhatsApp, jadi tidak ada yang bisa menjamin.
+- **Bisa berapa akun?** Zeph tidak membatasi. Tiap akun dihitung sebagai satu perangkat tertaut, dan WhatsApp mengizinkan empat per nomor.
+- **Apakah HP harus tetap menyala?** Tidak. WhatsApp hanya mengeluarkan perangkat tertaut kalau HP tidak dipakai selama 14 hari.
+
+</details>
 
 ---
 
@@ -179,7 +247,7 @@ node settings-ui/i18n.test.mjs
 node settings-ui/panel.test.mjs
 node settings-ui/notes.test.mjs
 
-# 3. Run Rust formatting, linter, and unit tests (319 tests)
+# 3. Run Rust formatting, linter, and unit tests
 cargo fmt --manifest-path src-tauri/Cargo.toml --check
 cargo clippy --manifest-path src-tauri/Cargo.toml --locked -- -D warnings
 cargo test --manifest-path src-tauri/Cargo.toml --locked --lib
