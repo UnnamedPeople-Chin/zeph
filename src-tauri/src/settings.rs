@@ -68,7 +68,7 @@ pub struct Settings {
     pub proxy_host: String,
     pub proxy_port: u32,
     /// Look for a newer release on GitHub shortly after start and every six
-    /// hours (api.github.com). On by default.
+    /// hours (github.com). On by default.
     pub auto_update_check: bool,
     /// Download and install a newer release without asking, where that needs no
     /// password (AppImage, macOS app: replaced in place; Windows: downloaded and

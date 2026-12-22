@@ -42,6 +42,8 @@ const NOTES_LIMIT: usize = 60_000;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
     Network,
+    /// GitHub answered, but turned the request away (403 or 429)
+    Refused,
     Checksum,
     NoAsset,
     Io,
@@ -506,14 +508,37 @@ fn fetch_text(net: &Net, url: &str) -> Res<String> {
         .header("Accept", "application/vnd.github+json")
         .header("X-GitHub-Api-Version", "2022-11-28")
         .call()
-        .map_err(net_err)?;
+        .map_err(|e| match e {
+            ureq::Error::StatusCode(code @ (403 | 429)) => err(
+                Kind::Refused,
+                trf(
+                    "O GitHub recusou a consulta ({0}). Tente de novo em uma hora.",
+                    &[&code],
+                ),
+            ),
+            e => net_err(e),
+        })?;
     resp.body_mut().read_to_string().map_err(net_err)
 }
 
 /// The newest published release.
 pub fn fetch_latest(net: &Net) -> Res<Release> {
-    let (url, _) = feed();
-    let text = fetch_text(net, &url)?;
+    let (url, overridden) = feed();
+    let page = format!("https://github.com/{REPO}");
+    latest_from(net, &url, (!overridden).then_some(page.as_str()))
+}
+
+/// The API answers 60 requests an hour per internet address, shared by everybody
+/// behind it (a campus, an office, a mobile carrier). When it turns us away, the
+/// repository's own page `repo_page`, which has no such limit, is asked instead.
+fn latest_from(net: &Net, api: &str, repo_page: Option<&str>) -> Res<Release> {
+    let text = match (fetch_text(net, api), repo_page) {
+        (Err(e), Some(page)) if e.kind == Kind::Refused => {
+            crate::dlog::log("update: the API refused, asking the releases page");
+            return latest_from_page(net, page);
+        }
+        (r, _) => r?,
+    };
     let v: Value = serde_json::from_str(&text).map_err(|e| {
         err(
             Kind::Network,
@@ -521,6 +546,43 @@ pub fn fetch_latest(net: &Net) -> Res<Release> {
         )
     })?;
     parse_release(&v).ok_or_else(|| err(Kind::NoAsset, tr("Nenhuma versão publicada encontrada.")))
+}
+
+/// The newest release without the API: `releases/latest` redirects to its tag, and
+/// its `SHA256SUMS` names the files. Only the notes and the date are missing.
+fn latest_from_page(net: &Net, repo_page: &str) -> Res<Release> {
+    let resp = net
+        .agent(Duration::from_secs(60))?
+        .get(format!("{repo_page}/releases/latest"))
+        .config()
+        .max_redirects(0)
+        .build()
+        .call()
+        .map_err(net_err)?;
+    let none = || err(Kind::NoAsset, tr("Nenhuma versão publicada encontrada."));
+    let tag = resp
+        .headers()
+        .get("location")
+        .and_then(|h| h.to_str().ok())
+        .and_then(|l| l.rsplit_once("/releases/tag/"))
+        .map(|(_, tag)| tag.to_string())
+        .ok_or_else(none)?;
+    let files = format!("{repo_page}/releases/download/{tag}");
+    let sums = fetch_text(net, &format!("{files}/SHA256SUMS"))?;
+    let assets: Vec<Value> = sums
+        .lines()
+        .filter_map(|l| l.trim().split_once(char::is_whitespace))
+        .map(|(_, name)| name.trim().trim_start_matches('*'))
+        .filter(|name| !name.contains(['/', '\\']))
+        .chain(["SHA256SUMS"])
+        .map(|name| json!({ "name": name, "browser_download_url": format!("{files}/{name}") }))
+        .collect();
+    parse_release(&json!({
+        "tag_name": tag,
+        "html_url": format!("{repo_page}/releases/tag/{tag}"),
+        "assets": assets,
+    }))
+    .ok_or_else(none)
 }
 
 fn hex(bytes: &[u8]) -> String {
@@ -2513,6 +2575,120 @@ mod tests {
             "{heads:?}"
         );
         assert_eq!(r.unwrap_err().kind, Kind::Network);
+    }
+
+    /// A web server that answers each path with `(status line, extra header, body)`
+    /// and stops after `n` requests, reporting the paths it was asked for.
+    fn fake_site(
+        n: usize,
+        answer: fn(&str) -> (&'static str, &'static str, String),
+    ) -> (String, std::sync::mpsc::Receiver<Vec<String>>) {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let mut paths = Vec::new();
+            for _ in 0..n {
+                let (mut s, _) = listener.accept().unwrap();
+                let head = read_head(&mut s);
+                let path = head.split(' ').nth(1).unwrap_or_default().to_string();
+                let (status, header, body) = answer(&path);
+                let _ = s.write_all(
+                    format!(
+                        "HTTP/1.1 {status}\r\n{header}Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                        body.len()
+                    )
+                    .as_bytes(),
+                );
+                paths.push(path);
+            }
+            tx.send(paths).unwrap();
+        });
+        (base, rx)
+    }
+
+    #[test]
+    fn a_used_up_api_limit_falls_back_to_the_releases_page() {
+        let (base, rx) = fake_site(3, |path| match path {
+            "/api" => ("403 rate limit exceeded", "", "{}".into()),
+            "/r/releases/latest" => (
+                "302 Found",
+                "Location: https://github.com/x/y/releases/tag/v9.9.9\r\n",
+                String::new(),
+            ),
+            "/r/releases/download/v9.9.9/SHA256SUMS" => {
+                let names = real_assets("9.9.9");
+                let lines = names
+                    .iter()
+                    .map(|(n, _)| format!("{}  {n}\n", "a".repeat(64)));
+                (
+                    "200 OK",
+                    "",
+                    lines.collect::<String>() + &format!("{}  ../evil.exe\n", "b".repeat(64)),
+                )
+            }
+            _ => ("404 Not Found", "", String::new()),
+        });
+        let page = format!("{base}/r");
+        let rel = latest_from(&Net::default(), &format!("{base}/api"), Some(&page)).unwrap();
+        assert_eq!(rx.recv_timeout(Duration::from_secs(5)).unwrap().len(), 3);
+        assert_eq!(rel.version, Version::new(9, 9, 9));
+        assert_eq!(rel.url, format!("{page}/releases/tag/v9.9.9"));
+        // every platform finds the same file as through the API, checksums included
+        let api = real_release("9.9.9");
+        for a in &api.assets {
+            let got = rel.asset(&a.name).unwrap_or_else(|| panic!("{}", a.name));
+            assert_eq!(
+                got.url,
+                format!("{page}/releases/download/v9.9.9/{}", a.name)
+            );
+        }
+        assert!(rel.asset("SHA256SUMS").is_some());
+        assert!(!rel.assets.iter().any(|a| a.name.contains("evil")));
+    }
+
+    #[test]
+    fn only_a_refusal_uses_the_releases_page() {
+        // a server error stays an error, and a feed override never leaves its address
+        for (status, page) in [("500 Oops", true), ("403 Forbidden", false)] {
+            let answer: fn(&str) -> (&'static str, &'static str, String) = if page {
+                |_| ("500 Oops", "", String::new())
+            } else {
+                |_| ("403 Forbidden", "", String::new())
+            };
+            let (base, rx) = fake_site(1, answer);
+            let r = latest_from(
+                &Net::default(),
+                &format!("{base}/api"),
+                page.then_some(&base),
+            );
+            let kind = r.unwrap_err().kind;
+            assert_eq!(kind == Kind::Refused, !page, "{status}");
+            let paths = rx.recv_timeout(Duration::from_secs(5)).unwrap();
+            assert_eq!(paths, ["/api"], "{status}");
+        }
+    }
+
+    /// `cargo test --locked updater::tests::the_real_releases_page -- --ignored`
+    #[test]
+    #[ignore]
+    fn the_real_releases_page_names_every_file() {
+        let page = format!("https://github.com/{REPO}");
+        let rel = latest_from_page(&Net::default(), &page).unwrap();
+        for a in &rel.assets {
+            assert!(asset_url_ok(&a.url, false), "{}", a.url);
+        }
+        for (kind, arch) in [
+            (AssetKind::Msi, Arch::X64),
+            (AssetKind::Nsis, Arch::X64),
+            (AssetKind::MacTar, Arch::Arm64),
+            (AssetKind::Deb, Arch::X64),
+            (AssetKind::Flatpak, Arch::X64),
+        ] {
+            let a = find_asset(&rel, kind, arch).unwrap_or_else(|| panic!("{kind:?}"));
+            expected_checksum(&Net::default(), &rel, &a.name).unwrap();
+        }
+        println!("{} with {} files", rel.version, rel.assets.len());
     }
 
     // ---- the real thing, opt-in ----
