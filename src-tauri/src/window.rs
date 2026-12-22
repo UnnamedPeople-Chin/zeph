@@ -65,6 +65,9 @@ const UPSELL_JS: &str = include_str!("../resources/upsell.js");
 /// Opens (or closes) the privacy blur panel in an account page (privacy.js).
 #[cfg(windows)]
 pub(crate) const PRIVACY_PANEL_JS: &str = "window.__zephPrivacy&&window.__zephPrivacy.panel()";
+/// The same panel from Settings, where it is asked for and never closed.
+pub(crate) const PRIVACY_PANEL_OPEN_JS: &str =
+    "window.__zephPrivacy&&window.__zephPrivacy.panel(true)";
 /// Linux only: makes attaching a video work on WebKitGTK (see the file header).
 const MEDIA_JS: &str = if cfg!(target_os = "linux") {
     include_str!("../resources/media.js")
@@ -2512,13 +2515,26 @@ pub fn set_privacy_blur(app: &AppHandle, on: bool) {
     }
 }
 
-/// Flip the privacy blur in every account webview (not settings/lock).
+/// Flip the privacy blur of the account on screen and give every other account
+/// the same state. Each page keeps its own, so flipping them all one by one would
+/// uncover one account while covering another.
 pub fn toggle_privacy_blur(app: &AppHandle) {
-    for (label, view) in app.webviews() {
-        if crate::accounts::id_from_label(&label).is_some() {
-            let _ = view.eval("window.__zephPrivacy&&window.__zephPrivacy.toggle()");
-        }
-    }
+    let any = || {
+        let mut views = app.webviews().into_iter();
+        views.find(|(label, _)| crate::accounts::id_from_label(label).is_some())
+    };
+    let Some(view) = crate::sessions::on_screen(app).or_else(|| any().map(|(_, v)| v)) else {
+        return;
+    };
+    let app = app.clone();
+    let _ = view.eval_with_callback(
+        "window.__zephPrivacy?window.__zephPrivacy.toggle():null",
+        move |on| {
+            if let Ok(on) = on.parse::<bool>() {
+                set_privacy_blur(&app, on);
+            }
+        },
+    );
 }
 
 /// Toggle the active account window: hide it if visible, otherwise show + focus it.

@@ -31,6 +31,9 @@ window.__zephFocusLock = focusPassword;
 let busy = false;
 let throttleTimer = null;
 let throttleUntil = 0;
+// Settings -> Privacy -> Unlock without pressing Enter: the length at which the
+// password is tried. 0 waits for Enter.
+let completeAt = 0;
 
 function isThrottled() {
   return throttleUntil > Date.now();
@@ -189,7 +192,11 @@ async function init() {
     pwd.focus();
   });
 
-  pwd.addEventListener("input", clearInvalid);
+  pwd.addEventListener("input", (e) => {
+    clearInvalid();
+    const added = !e.isComposing && !(e.inputType || "").startsWith("delete");
+    if (completeAt && added && pwd.value.length === completeAt) void tryPassword();
+  });
   pwd.addEventListener("keydown", updateCapsLock);
   pwd.addEventListener("keyup", updateCapsLock);
   pwd.addEventListener("focus", updateCapsLock);
@@ -232,6 +239,7 @@ async function init() {
   try {
     if (invoke) {
       const s = await invoke("get_lock_status");
+      completeAt = s.auto_unlock ? s.password_len : 0;
       if (s.biometric_enabled) {
         bioText.textContent = s.biometric_label
           ? translate("Usar {0}", [s.biometric_label])

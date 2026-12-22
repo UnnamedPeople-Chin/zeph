@@ -346,6 +346,7 @@
 
       <section class="group" id="sec-seguranca">
         <h2 class="group-title">Privacidade</h2>
+        <h3>Bloqueio</h3>
 
         <div id="lock-disabled">
           <p class="group-note lock-intro">Crie uma senha para proteger suas conversas</p>
@@ -370,6 +371,11 @@
               <span class="row-text"><span class="row-title" id="biometric_label">Usar biometria</span></span>
               <input type="checkbox" class="switch" id="biometric_enabled" />
             </label>
+            <label class="row" data-icon="chave">
+              <span class="row-text"><span class="row-title">Desbloquear sem apertar Enter</span>
+                <span class="row-subtitle">Abre assim que a senha estiver completa. O Zeph guarda quantos caracteres ela tem; vale depois do próximo desbloqueio.</span></span>
+              <input type="checkbox" class="switch" id="auto_unlock" />
+            </label>
             <label class="row" data-icon="energia">
               <span class="row-text"><span class="row-title">Bloquear ao iniciar</span></span>
               <input type="checkbox" class="switch" id="lock_on_launch" />
@@ -393,6 +399,15 @@
 
         <p class="group-note">O bloqueio protege o acesso às janelas do Zeph. Ele
           <strong>não</strong> criptografa os dados no disco.</p>
+
+        <h3>Desfoque de privacidade</h3>
+        <div class="boxed-list">
+          <div class="row" data-icon="olho">
+            <span class="row-text"><span class="row-title">O que desfocar</span>
+              <span class="row-subtitle">Escolha o que fica desfocado no WhatsApp, a intensidade e quando.</span></span>
+            <button type="button" id="choose_blur" class="secondary">Escolher…</button>
+          </div>
+        </div>
       </section>
 
       <section class="group" id="sec-sistema">

@@ -60,7 +60,7 @@ function getAccentUI() {
 
 // Controls that a change does not save through set_settings: they have their own
 // command, or (proxy) wait for Apply so a half-typed address is never stored.
-const OWN_SAVE = new Set(["new_account_name", "activity-recording", "startup_account", "lock_pw1", "lock_pw2", "biometric_enabled", "lock_on_launch", "lock_on_hide", "idle_min", "proxy_mode", "proxy_host", "proxy_port", "logo_accent", "logo_original", "logo_custom"]);
+const OWN_SAVE = new Set(["new_account_name", "activity-recording", "startup_account", "lock_pw1", "lock_pw2", "biometric_enabled", "lock_on_launch", "lock_on_hide", "auto_unlock", "idle_min", "proxy_mode", "proxy_host", "proxy_port", "logo_accent", "logo_original", "logo_custom"]);
 const ZOOM_DEFAULT = 1;
 const SINGLE_WINDOW_SUBTITLE = "Uma janela com um seletor de contas; as contas ocultas continuam conectadas. Requer reiniciar o Zeph.";
 
@@ -772,6 +772,7 @@ async function loadLock() {
     document.getElementById("biometric_enabled").checked = s.biometric_enabled;
     document.getElementById("lock_on_launch").checked = s.lock_on_launch;
     document.getElementById("lock_on_hide").checked = s.lock_on_hide;
+    document.getElementById("auto_unlock").checked = s.auto_unlock;
     document.getElementById("idle_min").value = String(Math.round(s.idle_secs / 60));
   }
 }
@@ -782,10 +783,13 @@ async function saveLockOptions() {
     lockOnLaunch: document.getElementById("lock_on_launch").checked,
     lockOnHide: document.getElementById("lock_on_hide").checked,
     idleSecs: Math.max(0, idleMin) * 60,
+    autoUnlock: document.getElementById("auto_unlock").checked,
   });
 }
 
 function wireLock() {
+  document.getElementById("choose_blur").addEventListener("click", () =>
+    invoke("open_privacy_blur").catch((e) => Dlg.alert(String(e), { title: "Não foi possível abrir" })));
   const submitEnableLock = async () => {
     const a = document.getElementById("lock_pw1").value;
     const b = document.getElementById("lock_pw2").value;
@@ -854,7 +858,7 @@ function wireLock() {
   });
 
   const reportLockOptionFailure = (e) => Dlg.alert(String(e), { title: "Não foi possível salvar" });
-  for (const id of ["lock_on_launch", "lock_on_hide"]) {
+  for (const id of ["lock_on_launch", "lock_on_hide", "auto_unlock"]) {
     document.getElementById(id).addEventListener("change", () => saveLockOptions().catch(reportLockOptionFailure));
   }
   document.getElementById("idle_min").addEventListener("change", () => saveLockOptions().catch(reportLockOptionFailure));

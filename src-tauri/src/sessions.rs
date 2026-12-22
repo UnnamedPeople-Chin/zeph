@@ -483,6 +483,21 @@ pub fn selected(app: &AppHandle, parent: &str) -> Option<String> {
         .map(|(l, _)| l)
 }
 
+/// The account in front of the person: the main window's, else one in a window
+/// of its own. None while nothing is visible or the profile picker is open.
+pub fn on_screen(app: &AppHandle) -> Option<tauri::Webview> {
+    let windows = app.windows();
+    let mut labels: Vec<&String> = windows
+        .iter()
+        .filter(|(_, w)| w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(true))
+        .map(|(label, _)| label)
+        .collect();
+    labels.sort_by_key(|label| (label.as_str() != "main", label.as_str()));
+    labels
+        .into_iter()
+        .find_map(|label| app.get_webview(&selected(app, label)?))
+}
+
 pub fn open_account(app: &AppHandle, account: &Account, hidden: bool) -> tauri::Result<()> {
     let parent = initialize(app, hidden)?;
     let label = accounts::window_label(&account.id);

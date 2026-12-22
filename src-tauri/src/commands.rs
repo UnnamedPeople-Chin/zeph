@@ -550,12 +550,26 @@ pub fn whats_new(
     Ok(crate::whatsnew::pending(&app))
 }
 
-/// The notes were read; do not show them again for this version.
-#[tauri::command]
-pub fn whats_new_seen(window: tauri::Webview, app: tauri::AppHandle) -> Result<(), String> {
+/// Settings -> Privacy: back to WhatsApp, with the panel that says what is blurred.
+#[tauri::command(async)]
+pub fn open_privacy_blur(window: tauri::Webview, app: tauri::AppHandle) -> Result<(), String> {
     if is_remote(&window) {
         return Err("forbidden".into());
     }
+    lock::require_unlocked(&app)?;
+    crate::sessions::close_panel(&app);
+    crate::window::show_active(&app);
+    if let Some(view) = crate::sessions::on_screen(&app) {
+        view.eval(crate::window::PRIVACY_PANEL_OPEN_JS)
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+/// The notes were read; do not show them again for this version. WhatsApp's page
+/// may say so too: they open there, and all it can do is close them.
+#[tauri::command]
+pub fn whats_new_seen(app: tauri::AppHandle) -> Result<(), String> {
     crate::whatsnew::seen(&app);
     Ok(())
 }
@@ -1208,6 +1222,9 @@ pub struct LockStatus {
     pub lock_on_launch: bool,
     pub lock_on_hide: bool,
     pub idle_secs: u32,
+    pub auto_unlock: bool,
+    /// For the lock screen, 0 unless `auto_unlock` is on and the length is known.
+    pub password_len: u32,
 }
 
 /// Read-only status for BOTH the settings window and the lock screen. Never returns
@@ -1236,6 +1253,8 @@ pub fn get_lock_status(
         lock_on_launch: c.lock_on_launch,
         lock_on_hide: c.lock_on_hide,
         idle_secs: c.idle_secs,
+        auto_unlock: c.auto_unlock,
+        password_len: c.password_len,
     })
 }
 
@@ -1257,6 +1276,7 @@ pub async fn set_app_lock_password(
         return Err(tr("O bloqueio já está ativado.").into());
     }
     lock::validate_new_password(&new, &confirm)?;
+    c.note_password(applock::password_len(&new));
     c.password_phc = Some(hash_off_thread(new).await?);
     c.enabled = true;
     applock::save(&app, &c).map_err(|e| e.to_string())?;
@@ -1286,6 +1306,7 @@ pub async fn change_app_lock_password(
         return Err(tr("A senha atual está incorreta.").into());
     }
     lock::validate_new_password(&new, &confirm)?;
+    c.note_password(applock::password_len(&new));
     c.password_phc = Some(hash_off_thread(new).await?);
     applock::save(&app, &c).map_err(|e| e.to_string())
 }
@@ -1322,6 +1343,7 @@ pub fn set_app_lock_options(
     lock_on_launch: bool,
     lock_on_hide: bool,
     idle_secs: u32,
+    auto_unlock: bool,
 ) -> Result<(), String> {
     if is_remote(&window) {
         return Err("forbidden".into());
@@ -1331,6 +1353,9 @@ pub fn set_app_lock_options(
     c.lock_on_launch = lock_on_launch;
     c.lock_on_hide = lock_on_hide;
     c.idle_secs = idle_secs;
+    c.auto_unlock = auto_unlock;
+    let len = c.password_len;
+    c.note_password(len);
     applock::save(&app, &c).map_err(|e| e.to_string())
 }
 
@@ -1406,6 +1431,7 @@ pub async fn unlock_password(
             return Err(format!("throttled:{secs}"));
         }
     }
+    let len = applock::password_len(&password);
     let ok = verify_off_thread(password, phc).await;
     {
         let mut t = lock::guard(&lock::THROTTLE);
@@ -1417,6 +1443,12 @@ pub async fn unlock_password(
         }
     }
     if ok {
+        let mut c = applock::load(&app);
+        if c.note_password(len) {
+            if let Err(e) = applock::save(&app, &c) {
+                crate::dlog::log(&format!("lock: could not save: {e}"));
+            }
+        }
         lock::unlock(&app);
     }
     Ok(ok)

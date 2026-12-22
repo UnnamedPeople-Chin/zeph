@@ -38,6 +38,70 @@ fn wait_until(mut condition: impl FnMut() -> bool) -> bool {
         std::thread::sleep(Duration::from_millis(40));
     }
 }
+/// What Zeph draws on WhatsApp's page: the notes after an update and the blur panel.
+#[cfg(windows)]
+fn on_the_page(app: &AppHandle, a: &str, b: &str) -> Result<Vec<Value>, String> {
+    crate::sessions::close_panel(app);
+    let is = |label: &str, script: &str| eval(app, label, script).ok().as_deref() == Some("true");
+    let lead = || crate::sessions::on_screen(app).map(|v| v.label().to_string());
+    if !wait_until(|| lead().is_some()) {
+        return Err("no account on screen".into());
+    }
+    let lead = lead().ok_or("no account on screen")?;
+    let other = if lead == a { b } else { a };
+    let text = "(e=>{const c=getComputedStyle(e);return [c.fontFamily.split(',')[0],c.fontSize]})";
+
+    let notes = "document.querySelector('[data-zeph=whats-new]')";
+    crate::whatsnew::announce(app);
+    let start = std::time::Instant::now();
+    let open = wait_until(|| {
+        is(
+            &lead,
+            &format!("!!{notes}?.shadowRoot.querySelector('dialog').open"),
+        )
+    });
+    let open_ms = start.elapsed().as_millis();
+    let look = eval(
+        app,
+        &lead,
+        &format!("{text}({notes}.shadowRoot.querySelector('h2'))"),
+    )?;
+    let read = format!("{notes}.shadowRoot.querySelector('button').click();!{notes}");
+    let closed = is(&lead, &read);
+    // It stays closed, and Settings never came up for it.
+    std::thread::sleep(Duration::from_millis(1500));
+    let stays = is(&lead, &format!("!{notes}")) && !visible(app, "settings").unwrap_or(false);
+    let whats_new = json!({"test":"whats_new_opens_over_whatsapp_once","pass":open&&closed&&stays&&!look.contains("Times"),"open":open,"open_ms":open_ms,"closed":closed,"stays":stays,"look":look});
+
+    // One account blurred, the other not: the switch leaves both the same.
+    let set =
+        |label: &str, on: bool| eval(app, label, &format!("window.__zephPrivacy.set({on});true"));
+    let blurred = |label: &str| {
+        is(
+            label,
+            "document.documentElement.getAttribute('data-wr-privacy')==='on'",
+        )
+    };
+    set(&lead, false)?;
+    set(other, true)?;
+    crate::window::toggle_privacy_blur(app);
+    let both_on = wait_until(|| blurred(&lead)) && blurred(other);
+    crate::window::toggle_privacy_blur(app);
+    let both_off = wait_until(|| !blurred(&lead) && !blurred(other));
+    let toggle = json!({"test":"blur_switch_keeps_accounts_the_same","pass":both_on&&both_off,"both_on":both_on,"both_off":both_off});
+
+    crate::sessions::open_panel(app, Some("main")).map_err(|e| e.to_string())?;
+    let settings = app.get_webview("settings").ok_or("missing settings")?;
+    crate::commands::open_privacy_blur(settings, app.clone())?;
+    let panel = "document.querySelector('[data-zeph=privacy]').shadowRoot.querySelector('.panel')";
+    let shown = wait_until(|| is(&lead, &format!("!{panel}.hidden")));
+    let look = eval(app, &lead, &format!("{text}({panel}.querySelector('.l')).concat(getComputedStyle({panel}).backgroundColor,getComputedStyle(document.documentElement).getPropertyValue('--zeph-card'))"))?;
+    let fits = is(&lead, &format!("(r=>r.top>=0&&r.left>=0&&r.right<=innerWidth&&r.bottom<=innerHeight)({panel}.getBoundingClientRect())"));
+    let settings_gone = wait_until(|| !visible(app, "settings").unwrap_or(true));
+    let escaped = is(&lead, &format!("window.dispatchEvent(new KeyboardEvent('keydown',{{key:'Escape',cancelable:true}}))===false&&{panel}.hidden"));
+    let blur = json!({"test":"blur_panel_opens_from_settings_in_zeph_look","pass":shown&&fits&&settings_gone&&escaped&&!look.contains("Times")&&look.contains("14px"),"shown":shown,"fits":fits,"settings_gone":settings_gone,"escaped":escaped,"look":look});
+    Ok(vec![whats_new, toggle, blur])
+}
 /// The mode menu of the account bar: opened from its button, each way to close it.
 #[cfg(windows)]
 fn mode_menu(app: &AppHandle) -> Result<Value, String> {
@@ -508,12 +572,22 @@ pub fn start(app: &AppHandle) {
                 "smoke-new".into(),
                 "smoke-new".into(),
             ))?;
-            crate::commands::set_app_lock_options(panel.clone(), app.clone(), true, true, 120)?;
+            crate::commands::set_app_lock_options(
+                panel.clone(),
+                app.clone(),
+                true,
+                true,
+                120,
+                false,
+            )?;
             let config = crate::applock::load(&app);
             crate::dlog::log("smoke: lock_preferences_persist");
             result.push(json!({"test":"lock_preferences_persist","pass":config.lock_on_launch&&config.lock_on_hide&&config.idle_secs==120}));
             // Off again: at an unattended computer the idle lock would act mid-run.
-            crate::commands::set_app_lock_options(panel.clone(), app.clone(), true, true, 0)?;
+            crate::commands::set_app_lock_options(panel.clone(), app.clone(), true, true, 0, true)?;
+            crate::dlog::log("smoke: on_the_page");
+            let other = crate::accounts::window_label(&b.id);
+            result.extend(on_the_page(&app, &label, &other)?);
             crate::sessions::detach(&app, &b.id)?;
             crate::lock::lock_now(&app);
             if !wait_until(|| {
@@ -630,6 +704,32 @@ pub fn start(app: &AppHandle) {
             })}));
             crate::window::show_main(&app);
             result.push(json!({"test":"reopen_locked_app_prompts_without_revealing_account","pass":wait_until(||app.get_window("lock").is_some_and(|w|w.is_visible().unwrap_or(false)))&&!app.get_window("main").unwrap().is_visible().unwrap_or(true)}));
+            // The unlock above told how long the password is: now it needs no Enter.
+            crate::dlog::log("smoke: a_complete_password_unlocks_without_enter");
+            let typed = |text: &str| {
+                eval(&app, "lock", &format!("(p=>{{p.value='';for(const c of {text:?}){{p.value+=c;p.dispatchEvent(new InputEvent('input',{{data:c,inputType:'insertText',bubbles:true}}))}}return true}})(document.getElementById('password'))"))
+            };
+            let error = || {
+                eval(
+                    &app,
+                    "lock",
+                    "document.getElementById('error').textContent!==''",
+                )
+                .ok()
+                .as_deref()
+                    == Some("true")
+            };
+            let known = crate::applock::load(&app).password_len;
+            // The page asks for the length as it loads.
+            std::thread::sleep(Duration::from_millis(700));
+            typed("smoke-ne")?;
+            std::thread::sleep(Duration::from_millis(500));
+            let waits = !error() && !crate::lock::is_unlocked(&app);
+            typed("smoke-nex")?;
+            let refuses = wait_until(error) && !crate::lock::is_unlocked(&app);
+            typed("smoke-new")?;
+            let opens = wait_until(|| crate::lock::is_unlocked(&app));
+            result.push(json!({"test":"a_complete_password_unlocks_without_enter","pass":known==9&&waits&&refuses&&opens,"known":known,"waits":waits,"refuses":refuses,"opens":opens}));
             crate::lock::unlock(&app);
             if !wait_until(|| crate::lock::is_unlocked(&app)) {
                 return Err("unlock did not complete".into());

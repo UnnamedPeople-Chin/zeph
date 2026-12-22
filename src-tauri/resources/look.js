@@ -20,6 +20,35 @@
     graphite: ["#000000", "#0b0b0c", "#141416", "#1e1e21"],
     pixel: ["#120b26", "#1a1136", "#221744", "#2f2058"]
   };
+  // What Zeph itself draws on this page (the blur panel, what's new) wears the
+  // colours of Zeph's own pages, as in settings-ui: card, hover, line, a switch
+  // that is off, text, dim text. The two "wa" rows go with WhatsApp's colours.
+  var OWN = {
+    light: ["#ffffff", "#e2eaf5", "#d3deec", "#71829b", "#101b2d", "#51617a"],
+    zeph: ["#131e31", "#1b2940", "#24344e", "#6b7f9e", "#e8eef8", "#a3b3cb"],
+    abyss: ["#0a2830", "#10363f", "#1a4a55", "#5f8e96", "#e3f2f3", "#9cc3c9"],
+    graphite: ["#141416", "#1e1e21", "#2a2a2e", "#6e6e76", "#ececef", "#a6a6ad"],
+    pixel: ["#221744", "#2f2058", "#4a3585", "#7d6bb8", "#efe9ff", "#b8a9e0"],
+    waLight: ["#ffffff", "#eceae7", "#e5e2de", "#7e8585", "#0a0a0a", "#5e5e5e"],
+    waDark: ["#232626", "#363a3a", "#3a3f3f", "#686e6e", "#fafafa", "#a1a5a5"]
+  };
+  var painted = {};
+  function own(dark) {
+    var wa = look.page_colors === "whatsapp", accent = ACCENTS[look.accent] || ACCENTS.breeze;
+    var c = wa ? OWN[dark ? "waDark" : "waLight"] : dark ? OWN[look.backdrop] || OWN.zeph : OWN.light;
+    var square = look.backdrop === "pixel", values = {
+      scheme: dark ? "dark" : "light", card: c[0], hover: c[1], line: c[2], off: c[3], fg: c[4], dim: c[5],
+      fill: accent[dark ? 0 : 1], ink: accent[dark ? 0 : 2],
+      radius: square ? "0px" : "14px", pill: square ? "0px" : "20px",
+      // The account menu (integration.js).
+      menu: wa ? "#232626" : surfaces()[2]
+    };
+    for (var name in values) {
+      if (painted[name] === values[name]) continue;
+      painted[name] = values[name];
+      document.documentElement.style.setProperty("--zeph-" + name, values[name]);
+    }
+  }
   function surfaces() {
     return BACKDROPS[look.backdrop] || BACKDROPS.zeph;
   }
@@ -134,14 +163,11 @@
       }
       sheet.replaceSync("");
       var name = wordmarkText(), text = name ? wordmarkCss(name) : "";
-      if (look.page_colors !== "whatsapp") {
-        var dark = pageIsDark();
-        if (dark !== null) text += css(dark);
-        else if (tries++ < 120) later(250);
-      }
+      var dark = pageIsDark();
+      if (dark === null) { if (tries++ < 120) later(250); }
+      else if (look.page_colors !== "whatsapp") text += css(dark);
       sheet.replaceSync(text);
-      // The account menu (integration.js) sits on the same page.
-      document.documentElement.style.setProperty("--zeph-menu", look.page_colors === "whatsapp" ? "#232626" : surfaces()[2]);
+      own(dark === null ? matchMedia("(prefers-color-scheme: dark)").matches : dark);
     } catch (e) { /* an older engine: WhatsApp keeps its own look */ }
   }
   function later(ms) { if (!timer) timer = setTimeout(paint, ms); }

@@ -17,6 +17,13 @@ pub struct AppLockConfig {
     pub lock_on_hide: bool,
     /// Idle auto-lock threshold in seconds. 0 == off.
     pub idle_secs: u32,
+    /// Try the password as soon as it is complete, without Enter.
+    pub auto_unlock: bool,
+    /// How many characters the password has, as the lock page counts them. Kept
+    /// only for `auto_unlock`, so that a password is tried once when it is complete
+    /// and not at every key, which the limit on wrong guesses would stop. 0 == not
+    /// known yet: the next unlock tells.
+    pub password_len: u32,
 }
 
 impl Default for AppLockConfig {
@@ -28,6 +35,8 @@ impl Default for AppLockConfig {
             lock_on_launch: true,
             lock_on_hide: false,
             idle_secs: 0,
+            auto_unlock: false,
+            password_len: 0,
         }
     }
 }
@@ -37,6 +46,12 @@ impl AppLockConfig {
     /// bare `enabled` with no hash can never lock the user out.
     pub fn is_active(&self) -> bool {
         self.enabled && self.password_phc.is_some()
+    }
+    /// Note the length of the right password, or forget it while `auto_unlock` is
+    /// off. True when that changed something to save.
+    pub fn note_password(&mut self, len: u32) -> bool {
+        let len = if self.auto_unlock { len } else { 0 };
+        std::mem::replace(&mut self.password_len, len) != len
     }
     pub fn should_lock_on_launch(&self) -> bool {
         self.is_active() && self.lock_on_launch
@@ -104,6 +119,11 @@ pub fn hash_password(password: &str) -> Result<String, String> {
         .hash_password(password.as_bytes(), &salt)
         .map(|h| h.to_string())
         .map_err(|e| e.to_string())
+}
+
+/// The length of a password in the units of a web page's text field (UTF-16).
+pub fn password_len(password: &str) -> u32 {
+    password.encode_utf16().count() as u32
 }
 
 /// Verify a passcode against a stored PHC string. Returns false on any parse/verify
@@ -239,6 +259,22 @@ mod tests {
         let json = serde_json::to_string(&c).unwrap();
         let back: AppLockConfig = serde_json::from_str(&json).unwrap();
         assert_eq!(c, back);
+    }
+
+    #[test]
+    fn the_password_length_is_kept_only_for_auto_unlock() {
+        let mut c = AppLockConfig::default();
+        assert!(!c.note_password(password_len("segredo")));
+        assert_eq!(c.password_len, 0);
+        c.auto_unlock = true;
+        assert!(c.note_password(password_len("segredo")));
+        assert_eq!(c.password_len, 7);
+        assert!(!c.note_password(7), "nothing new to save");
+        c.auto_unlock = false;
+        assert!(c.note_password(7));
+        assert_eq!(c.password_len, 0);
+        // as `value.length` counts it: an emoji is two
+        assert_eq!(password_len("açaí😀"), 6);
     }
 
     #[test]

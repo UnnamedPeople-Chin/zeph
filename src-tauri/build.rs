@@ -85,6 +85,7 @@ fn main() {
             "open_bug_report_page",
             "open_log_folder",
             "whats_new",
+            "open_privacy_blur",
             "whats_new_seen",
             // settings window and lock screen
             "get_lock_status",

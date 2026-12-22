@@ -4,25 +4,52 @@
   if (window.__zephPrivacy) return;
   // Settings saved before the rename (whatRust) move to the new key once.
   var KEY = "zeph.privacy.v2", OLD_KEY = "whatrust.privacy.v2", STYLE_ID = "__zeph_privacy_style";
-  // Interface language, injected by Rust (window.__WR_LANG) before page load.
-  // Non-Portuguese languages fall back to English (with Indonesian localized).
-  function L(pt, en, id) {
-    return window.__WR_LANG === "id" && id ? id : (!window.__WR_LANG || window.__WR_LANG === "pt-BR" ? pt : en);
+  // Interface language, injected by Rust (window.__WR_LANG) before page load:
+  // Portuguese is the source, an unknown language reads English.
+  var LANGS = ["pt-BR", "en", "es", "ar", "id"];
+  var WORDS = {
+    title: ["Desfoque de privacidade", "Privacy blur", "Desenfoque de privacidad", "تمويه الخصوصية", "Buram privasi"],
+    close: ["Fechar", "Close", "Cerrar", "إغلاق", "Tutup"],
+    on: ["Ativar desfoque", "Enable blur", "Activar desenfoque", "تفعيل التمويه", "Aktifkan buram"],
+    isOff: ["Desligado: nada está desfocado.", "Off: nothing is blurred.", "Desactivado: nada está desenfocado.", "متوقف: لا شيء مموّه.", "Mati: tidak ada yang diburamkan."],
+    isOn: ["Passe o mouse sobre algo para ler.", "Point at something to read it.", "Pasa el ratón sobre algo para leerlo.", "مرّر المؤشر فوق أي شيء لقراءته.", "Arahkan kursor ke sesuatu untuk membacanya."],
+    what: ["O que desfocar nesta conta", "What to blur in this account", "Qué desenfocar en esta cuenta", "ما الذي يُموَّه في هذا الحساب", "Yang diburamkan di akun ini"],
+    more: ["Quando e como", "When and how", "Cuándo y cómo", "متى وكيف", "Kapan dan bagaimana"],
+    chat: ["Todas as mensagens da conversa", "All messages in chat", "Todos los mensajes del chat", "كل الرسائل في الدردشة", "Semua pesan dalam chat"],
+    preview: ["Prévia das últimas mensagens", "Last message previews", "Vista previa de los últimos mensajes", "معاينة آخر الرسائل", "Pratinjau pesan terakhir"],
+    media: ["Prévia de mídia", "Media previews", "Vista previa de archivos", "معاينة الوسائط", "Pratinjau media"],
+    gallery: ["Galeria de mídia", "Media gallery", "Galería de archivos", "معرض الوسائط", "Galeri media"],
+    input: ["Campo de texto", "Text input", "Campo de texto", "حقل الكتابة", "Kolom ketik pesan"],
+    avatars: ["Fotos de perfil", "Profile pictures", "Fotos de perfil", "صور الملفات الشخصية", "Foto profil"],
+    names: ["Nomes de grupos e contatos", "Group and contact names", "Nombres de grupos y contactos", "أسماء المجموعات وجهات الاتصال", "Nama grup dan kontak"],
+    notif: ["Ocultar conteúdo das notificações", "Hide notification contents", "Ocultar el contenido de las notificaciones", "إخفاء محتوى الإشعارات", "Sembunyikan isi notifikasi"],
+    hover: ["Mostrar tudo com o mouse sobre a janela", "Show everything while the mouse is over the window", "Mostrar todo con el ratón sobre la ventana", "إظهار كل شيء عندما يكون المؤشر فوق النافذة", "Tampilkan semua saat kursor di atas jendela"],
+    idle: ["Desfocar tudo quando ocioso", "Blur everything when idle", "Desenfocar todo sin actividad", "تمويه كل شيء عند الخمول", "Buramkan semua saat tidak aktif"],
+    still: ["Desfocar sem animação", "Blur without animation", "Desenfocar sin animación", "التمويه بلا حركة", "Buramkan tanpa animasi"],
+    amount: ["Intensidade", "Strength", "Intensidad", "الشدة", "Tingkat buram"],
+    wait: ["Esperar", "Wait", "Esperar", "الانتظار", "Tunggu"],
+    message: ["Nova mensagem", "New message", "Mensaje nuevo", "رسالة جديدة", "Pesan baru"]
+  };
+  function L(word) {
+    var at = LANGS.indexOf(window.__WR_LANG || "pt-BR");
+    return WORDS[word][at < 0 ? 1 : at];
   }
 
   // Selectors are best-effort against WhatsApp Web's current DOM; adjust here.
   // WhatsApp dropped most data-testid hooks, so each group also lists the
   // short `_akXX` class names it has kept stable since v2.3000 (the same
   // hooks the MIT-licensed "Privacy Extension for WhatsApp Web" by Lukas
-  // Lenhardt maintains) and, for photos, the profile-picture CDN host.
+  // Lenhardt maintains) and, for photos, the profile-picture CDN host. Chat rows
+  // are role=row now, no longer listitem, and the test ids are back on many of
+  // them; a new hook skips what an older one already blurs, or it blurs twice.
   var GROUPS = [
-    { id: "chat", label: function () { return L("Todas as mensagens da conversa", "All messages in chat", "Semua pesan dalam chat"); }, amt: true, sel: ["#main [data-id]", "div._amk4 > ._amk6", "div._amk4 ._am2s"] },
-    { id: "preview", label: function () { return L("Prévia das últimas mensagens", "Last message previews", "Pratinjau pesan terakhir"); }, amt: true, sel: ["#pane-side [data-testid='cell-frame-secondary']", "#pane-side [role='listitem'] div[role='gridcell']:nth-child(2) > div:nth-child(2)", "div._ak8k"] },
-    { id: "media", label: function () { return L("Prévia de mídia", "Media previews", "Pratinjau media"); }, amt: true, sel: ["#main [data-id] img", "#main [data-id] video", "#main [data-id] canvas", "#main [data-id] [style*='background-image']", "div._ahy5 > div", "div._ak4o", "div._aju3 ._agtn > div", "div.xz9dduz > div:first-child", "div._ajwt > div:first-child > div:nth-child(2) > div", "div._ak3i"] },
-    { id: "gallery", label: function () { return L("Galeria de mídia", "Media gallery", "Galeri media"); }, amt: true, sel: ["[data-animate-media-viewer] img", "[data-animate-media-viewer] video", "[role='dialog'] img", "[role='dialog'] video", "div._ajuf._ajuh._ajug > div", "div.x1conndi", "div.x4t2iug", "div._ak15 > ._ahwq"] },
-    { id: "input", label: function () { return L("Campo de texto", "Text input", "Kolom ketik pesan"); }, amt: false, sel: ["#main footer [contenteditable]", "div._ak1l", "div._ak1r", "div._ajwt [contenteditable]"] },
-    { id: "avatars", label: function () { return L("Fotos de perfil", "Profile pictures", "Foto profil"); }, amt: true, sel: ["#pane-side img", "#main header img", "#side header img", "img[src*='pps.whatsapp.net']", "[role='listitem'] ._ak8h", "[role='dialog'] ._ak8h", "div[role='button'][class=''] ._ak8h", "header > div[role='button']:first-child > div", "div._amk4 > div[role='button']", "div._ahz2", "div._ak4m", "div.overlay ._ak8h"] },
-    { id: "names", label: function () { return L("Nomes de grupos e contatos", "Group and contact names", "Nama grup dan kontak"); }, amt: true, sel: ["#pane-side [data-testid='cell-frame-title']", "#main header span[dir='auto']", "#main [data-id] [data-testid='author']", "[role='listitem'] ._ak8q", "[role='listitem'] ._am_2", "div[role='button'][class=''] ._ak8q", "[role='dialog'] ._ak8q", "[role='dialog'] div.copyable-text", "div._ahxj", "div._ahz1", "div.overlay ._ak8q", "div._ak1d > div:first-child > div:first-child > :not(:first-child)"] }
+    { id: "chat", amt: true, sel: ["#main [data-id]", "#main [data-testid='msg-container']:not([data-id] *)", "div._amk4 > ._amk6", "div._amk4 ._am2s"] },
+    { id: "preview", amt: true, sel: ["#pane-side [data-testid='cell-frame-secondary']", "#pane-side ._ak8k:not([data-testid='cell-frame-secondary'] *)", "#pane-side :is([data-testid='last-msg-status'], [data-testid='cell-frame-sub-title']):not(:is([data-testid='cell-frame-secondary'], ._ak8k, [data-testid='last-msg-status'], [data-testid='cell-frame-sub-title']) *)", "#pane-side [role='listitem'] div[role='gridcell']:nth-child(2) > div:nth-child(2)", "div._ak8k"] },
+    { id: "media", amt: true, sel: ["#main [data-id] img", "#main [data-id] video", "#main [data-id] canvas", "#main [data-id] [style*='background-image']", "div._ahy5 > div", "div._ak4o", "div._aju3 ._agtn > div", "div.xz9dduz > div:first-child", "div._ajwt > div:first-child > div:nth-child(2) > div", "div._ak3i"] },
+    { id: "gallery", amt: true, sel: ["[data-animate-media-viewer] img", "[data-animate-media-viewer] video", "[role='dialog'] img", "[role='dialog'] video", "div._ajuf._ajuh._ajug > div", "div.x1conndi", "div.x4t2iug", "div._ak15 > ._ahwq"] },
+    { id: "input", amt: false, sel: ["#main footer [contenteditable]", "#main footer [role='textbox']:not([contenteditable], [contenteditable] *)", "div._ak1l", "div._ak1r", "div._ajwt [contenteditable]"] },
+    { id: "avatars", amt: true, sel: ["#pane-side img", "#pane-side [data-testid='cell-frame-icon'] :is(image, canvas, [data-testid^='default-'])", "#main header img", "#side header img", "img[src*='pps.whatsapp.net']", "[role='listitem'] ._ak8h", "[role='dialog'] ._ak8h", "div[role='button'][class=''] ._ak8h", "header > div[role='button']:first-child > div", "div._amk4 > div[role='button']", "div._ahz2", "div._ak4m", "div.overlay ._ak8h"] },
+    { id: "names", amt: true, sel: ["#pane-side [data-testid='cell-frame-title']", "#pane-side ._ak8q:not([data-testid='cell-frame-title'] *, :has([data-testid='cell-frame-title']))", "#main header span[dir='auto']", "#main [data-id] [data-testid='author']", "[role='listitem'] ._ak8q:not(#pane-side *)", "[role='listitem'] ._am_2", "div[role='button'][class=''] ._ak8q", "[role='dialog'] ._ak8q", "[role='dialog'] div.copyable-text", "div._ahxj", "div._ahz1", "div.overlay ._ak8q", "div._ak1d > div:first-child > div:first-child > :not(:first-child)"] }
   ];
   var DEFAULTS = {
     // Off until the user turns it on: an update must never blur anyone's chats.
@@ -34,7 +61,7 @@
       avatars: { on: false, amt: 8 }, names: { on: false, amt: 8 }
     }
   };
-  var cfg = load(), idleTimer = 0, styleEl, panel, panelRoot, syncs = [], labelSeq = 0;
+  var cfg = load(), idleTimer = 0, styleEl, panel, panelRoot, first, back, syncs = [];
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
   function merge(base, over) {
@@ -78,7 +105,7 @@
     if (!styleEl) { styleEl = document.createElement("style"); styleEl.id = STYLE_ID; (document.head || root).appendChild(styleEl); }
     styleEl.textContent = css();
     root.setAttribute("data-wr-privacy", cfg.on ? "on" : "off");
-    armIdle(); save();
+    armIdle(); save(); sync(); survey();
   }
 
   // Idle blur: any input resets the timer; after `secs` without input, blur #app.
@@ -97,21 +124,47 @@
   });
 
   // ---- Panel UI (Shadow DOM so WhatsApp's CSS cannot touch it) ----
+  // The font sits on .panel: WhatsApp's reset gives every div `font: inherit`,
+  // which beats :host and left the panel in the browser's serif. The colours come
+  // from look.js.
+  var ICONS = {
+    title: "M9.88 9.88a3 3 0 1 0 4.24 4.24 M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68 M6.61 6.61A13.53 13.53 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61 M2 2l20 20",
+    close: "M18 6 6 18 M6 6l12 12",
+    chat: "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z",
+    preview: "M4 6h16 M4 12h10 M4 18h13",
+    media: "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M21 15l-5-5L5 21 M8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z",
+    gallery: "M3 3h7v7H3z M14 3h7v7h-7z M14 14h7v7h-7z M3 14h7v7H3z",
+    input: "M12 20h9 M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z",
+    avatars: "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z",
+    names: "M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M23 21v-2a4 4 0 0 0-3-3.87 M16 3.13a4 4 0 0 1 0 7.75",
+    notif: "M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9 M13.73 21a2 2 0 0 1-3.46 0",
+    hover: "M3 3l7.07 16.97 2.51-7.39 7.39-2.51L3 3z",
+    idle: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M12 6v6l4 2",
+    still: "M13 2 3 14h9l-1 8 10-12h-9l1-8z"
+  };
   var PANEL_CSS =
-    ":host{all:initial;color-scheme:light dark;font:400 13px/1.45 system-ui,-apple-system,BlinkMacSystemFont,\"Segoe UI\",Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}" +
-    ".panel{position:fixed;inset-inline-end:10px;bottom:10px;z-index:2147483647;width:308px;max-width:calc(100vw - 20px);max-height:calc(100vh - 80px);overflow:auto;overscroll-behavior:contain;background:#232626;background:light-dark(#fff,#232626);color:#fafafa;color:light-dark(#0a0a0a,#fafafa);border:1px solid #3b4040;border-color:light-dark(#d8dada,#3b4040);border-radius:12px;box-shadow:0 4px 20px #0006;padding:6px 0}.panel[hidden]{display:none}" +
-    ".head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px 6px 14px}" +
-    ".head-title{font-size:13px;font-weight:600}" +
-    ".close{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;border:0;background:transparent;color:inherit;cursor:pointer;padding:0}" +
-    ".close svg,.gear svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}" +
-    "h2{font-size:11px;margin:8px 14px 4px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#a1a5a5;color:light-dark(#595e5e,#a1a5a5)}" +
-    ".row{display:flex;align-items:center;gap:8px;padding:8px 14px;border-top:1px solid #2c3030;border-color:light-dark(#e9ebeb,#2c3030)}.row span.l{flex:1}" +
-    ".gear{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;border:1px solid #117a45;border-color:light-dark(#117a45,#21c063);background:transparent;color:#117a45;color:light-dark(#117a45,#21c063);cursor:pointer;padding:0}" +
-    ".sw{position:relative;width:44px;height:24px;border-radius:12px;background:#686e6e;background:light-dark(#7e8585,#686e6e);border:0;cursor:pointer;flex:none}.sw::after{content:'';position:absolute;top:3px;inset-inline-start:3px;width:18px;height:18px;border-radius:50%;background:#fff;transform:translateX(0);transition:transform .15s}.sw[aria-checked=true]{background:#1daa61;background:light-dark(#1daa61,#21c063)}.sw[aria-checked=true]::after{transform:translateX(20px)}" +
-    ".amt{display:flex;align-items:center;gap:8px;padding:2px 14px 10px;font-size:12px;font-variant-numeric:tabular-nums}.amt input{flex:1;accent-color:#1daa61}.amt[hidden]{display:none}" +
-    ".sw:focus-visible,.gear:focus-visible,.close:focus-visible,.amt input:focus-visible{outline:2px solid #21c063;outline-offset:2px}" +
-    "@media(hover:hover){.close:hover{background:light-dark(#00000012,#ffffff16)}.gear:hover{background:light-dark(#117a4518,#21c06322)}}" +
-    "@media(prefers-reduced-motion:reduce){.sw::after{transition:none}}";
+    "*{box-sizing:border-box}[hidden]{display:none!important}" +
+    ".panel{position:fixed;inset-inline-end:12px;top:12px;z-index:2147483647;display:flex;flex-direction:column;width:360px;max-width:calc(100vw - 24px);max-height:calc(100vh - 24px);overflow:hidden;color-scheme:var(--zeph-scheme,light dark);background:var(--zeph-card,light-dark(#fff,#131e31));color:var(--zeph-fg,light-dark(#101b2d,#e8eef8));border:1px solid var(--zeph-line,light-dark(#d3deec,#24344e));border-radius:var(--zeph-radius,14px);box-shadow:0 12px 40px #0006;font:400 14px/1.4 system-ui,-apple-system,BlinkMacSystemFont,\"Segoe UI\",Roboto,sans-serif;text-align:start;-webkit-font-smoothing:antialiased}" +
+    ".head{display:flex;align-items:center;gap:10px;flex:none;padding:10px 10px 10px 16px;font-weight:600}.head span{flex:1}[dir=rtl] .head{padding:10px 16px 10px 10px}" +
+    "svg{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}" +
+    ".head svg,.row>svg{color:var(--zeph-dim,light-dark(#51617a,#a3b3cb))}" +
+    "button{font:inherit;color:inherit;border:0;cursor:pointer}" +
+    ".close{display:grid;place-items:center;width:32px;height:32px;padding:0;border-radius:var(--zeph-pill,20px);background:transparent}" +
+    ".body{min-height:0;padding:0 8px 8px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}" +
+    "h2{margin:14px 8px 6px;font-size:12px;line-height:1.4;font-weight:600;color:var(--zeph-dim,light-dark(#51617a,#a3b3cb))}" +
+    ".row{display:flex;align-items:center;gap:12px;min-height:44px;padding:6px 8px;border-radius:calc(var(--zeph-radius,14px) - 8px)}.row+.row,.amt+.row{border-top:0}" +
+    ".l{flex:1;min-width:0;text-wrap:pretty}.l small{display:block;margin-top:1px;font-size:12px;color:var(--zeph-dim,light-dark(#51617a,#a3b3cb))}" +
+    ".main{padding:10px 12px;border-radius:calc(var(--zeph-radius,14px) - 4px);background:var(--zeph-hover,light-dark(#e2eaf5,#1b2940))}.main .l b{font-weight:600}" +
+    ".value{direction:ltr;flex:none;min-width:52px;height:28px;padding:0 8px;border-radius:var(--zeph-pill,20px);background:transparent;color:var(--zeph-ink,light-dark(#0b6580,#22d3ee));font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}" +
+    ".value[aria-expanded=true]{background:color-mix(in srgb,var(--zeph-fill,#22d3ee) 16%,transparent)}" +
+    ".sw{position:relative;flex:none;width:42px;height:24px;padding:0;border-radius:12px;background:var(--zeph-off,#71829b);transition:background-color .12s}" +
+    ".sw::after{content:'';position:absolute;top:3px;inset-inline-start:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .15s ease-out}" +
+    ".sw[aria-checked=true]{background:var(--zeph-fill,light-dark(#0891b2,#22d3ee))}.sw[aria-checked=true]::after{background:#0b1220;transform:translateX(18px)}[dir=rtl] .sw[aria-checked=true]::after{transform:translateX(-18px)}" +
+    ".amt{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;align-items:center;padding:2px 12px 12px 38px;font-size:12px;color:var(--zeph-dim,light-dark(#51617a,#a3b3cb))}[dir=rtl] .amt{padding:2px 38px 12px 12px}.amt input{width:100%;margin:0;accent-color:var(--zeph-fill,#0891b2)}" +
+    "button:focus-visible,input:focus-visible{outline:2px solid var(--zeph-ink,light-dark(#0b6580,#22d3ee));outline-offset:2px}" +
+    "@media(hover:hover){.close:hover,.row:not(.main):hover{background:var(--zeph-hover,light-dark(#e2eaf5,#1b2940))}.value:hover{background:color-mix(in srgb,var(--zeph-fill,#22d3ee) 16%,transparent)}}" +
+    "@media(forced-colors:active){.sw{border:1px solid ButtonText}.sw::after{background:ButtonText}.sw[aria-checked=true]{background:Highlight}}" +
+    "@media(prefers-reduced-motion:reduce){.sw,.sw::after{transition:none}}";
 
   function el(tag, props, kids) {
     var e = document.createElement(tag);
@@ -119,94 +172,130 @@
     (kids || []).forEach(function (k) { e.appendChild(k); });
     return e;
   }
-  function svgIcon(d) {
+  function icon(name) {
     var mk = document.createElementNS
       ? function (t) { return document.createElementNS("http://www.w3.org/2000/svg", t); }
       : function (t) { return document.createElement(t); };
-    var s = mk("svg");
+    var s = mk("svg"), p = mk("path");
     s.setAttribute("viewBox", "0 0 24 24");
     s.setAttribute("aria-hidden", "true");
-    var p = mk("path");
-    p.setAttribute("d", d);
+    p.setAttribute("d", ICONS[name]);
     s.appendChild(p);
     return s;
   }
-  function sw(get, set, labelId) {
+  function sw(obj, key, labelId) {
     var b = el("button", { "class": "sw", role: "switch", type: "button", "aria-labelledby": labelId });
-    function sync() { b.setAttribute("aria-checked", String(!!get())); }
-    syncs.push(sync);
-    b.addEventListener("click", function () { set(!get()); sync(); apply(); });
-    sync(); return b;
+    syncs.push(function () { b.setAttribute("aria-checked", String(!!obj[key])); });
+    b.addEventListener("click", function () { obj[key] = !obj[key]; apply(); });
+    return b;
   }
-  function slider(obj, key, lo, hi, unit, ariaLabel) {
-    var out = el("span", { text: obj[key] + unit });
-    var r = el("input", { type: "range", min: lo, max: hi, step: 1, "aria-label": ariaLabel }); r.value = obj[key];
-    r.addEventListener("input", function () { obj[key] = +r.value; out.textContent = r.value + unit; apply(); });
-    return [r, out];
+  function slider(obj, key, lo, hi, word, name) {
+    var r = el("input", { type: "range", min: lo, max: hi, step: 1, "aria-label": name + ": " + L(word) });
+    r.value = obj[key];
+    r.addEventListener("input", function () { obj[key] = +r.value; apply(); });
+    return [el("span", { text: L(word) }), r];
   }
-  function row(label, get, set, withGear, detail) {
-    var lid = "wr-priv-l-" + (++labelSeq);
-    var kids = [el("span", { "class": "l", id: lid, text: label })];
-    var d = detail && el("div", { "class": "amt", hidden: "" }, detail);
-    if (withGear) {
-      var g = el("button", {
-        "class": "gear", type: "button",
-        title: L("Intensidade do desfoque", "Blur amount", "Tingkat buram"),
-        "aria-label": L("Intensidade do desfoque: ", "Blur amount: ", "Tingkat buram: ") + label,
-        "aria-expanded": "false"
-      }, [svgIcon("M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z")]);
-      g.addEventListener("click", function () { d.hidden = !d.hidden; g.setAttribute("aria-expanded", String(!d.hidden)); });
-      kids.push(g);
+  // One setting: icon, name and switch. `value` gives it a button with the
+  // current amount, which opens the sliders under the row.
+  function row(name, obj, key, value, sliders) {
+    var id = "zeph-blur-" + name, kids = [icon(name), el("span", { "class": "l", id: id, text: L(name) })];
+    var more = sliders && el("div", { "class": "amt", hidden: "" }, sliders);
+    if (more) {
+      var v = el("button", { "class": "value", type: "button", "aria-expanded": "false" });
+      syncs.push(function () {
+        v.textContent = value();
+        v.setAttribute("aria-label", L(name) + ", " + L("amount") + ": " + value());
+        v.hidden = !obj[key];
+        if (!obj[key]) { more.hidden = true; v.setAttribute("aria-expanded", "false"); }
+      });
+      v.addEventListener("click", function () { more.hidden = !more.hidden; v.setAttribute("aria-expanded", String(!more.hidden)); });
+      kids.push(v);
     }
-    kids.push(sw(get, set, lid));
+    kids.push(sw(obj, key, id));
     var r = el("div", { "class": "row" }, kids);
-    return d ? [r, d] : [r];
+    return more ? [r, more] : [r];
   }
+  function sync() { syncs.forEach(function (f) { f(); }); }
   function populate(p) {
     syncs = [];
-    labelSeq = 0;
     if (p.replaceChildren) p.replaceChildren();
     else p.children = [];
-    p.setAttribute("aria-label", L("Desfoque de privacidade", "Privacy blur", "Buram privasi"));
-    var closeBtn = el("button", {
-      "class": "close", type: "button",
-      "aria-label": L("Fechar", "Close", "Tutup"),
-      title: L("Fechar", "Close", "Tutup")
-    }, [svgIcon("M18 6 6 18 M6 6l12 12")]);
-    closeBtn.addEventListener("click", function () { p.hidden = true; });
-    p.appendChild(el("div", { "class": "head" }, [
-      el("span", { "class": "head-title", text: L("Desfoque de privacidade", "Privacy blur", "Buram privasi") }),
-      closeBtn
-    ]));
-    function add(parts) { parts.forEach(function (part) { p.appendChild(part); }); }
-    add(row(L("Ativar desfoque", "Enable blur", "Aktifkan buram"), function () { return cfg.on; }, function (v) { cfg.on = v; }));
-    p.appendChild(el("h2", { text: L("O que desfocar", "What to blur", "Yang diburamkan") }));
+    p.setAttribute("aria-label", L("title"));
+    p.setAttribute("dir", window.__WR_LANG === "ar" ? "rtl" : "ltr");
+    var x = el("button", { "class": "close", type: "button", "aria-label": L("close"), title: L("close") }, [icon("close")]);
+    x.addEventListener("click", function () { show(false); });
+    p.appendChild(el("div", { "class": "head" }, [icon("title"), el("span", { text: L("title") }), x]));
+
+    var body = el("div", { "class": "body" }), hint = el("small");
+    function add(parts) { parts.forEach(function (part) { body.appendChild(part); }); }
+    var main = sw(cfg, "on", "zeph-blur-on");
+    main.setAttribute("aria-describedby", "zeph-blur-hint");
+    hint.setAttribute("id", "zeph-blur-hint");
+    syncs.push(function () { hint.textContent = L(cfg.on ? "isOn" : "isOff"); });
+    add([el("div", { "class": "row main" }, [el("span", { "class": "l" }, [el("b", { id: "zeph-blur-on", text: L("on") }), hint]), main])]);
+    first = main;
+
+    add([el("h2", { text: L("what") })]);
     GROUPS.forEach(function (g) {
       var c = cfg.g[g.id];
-      var lbl = g.label();
-      add(row(lbl, function () { return c.on; }, function (v) { c.on = v; }, g.amt,
-        g.amt ? [el("span", { text: L("Desfoque", "Blur", "Buram") })].concat(slider(c, "amt", 1, 30, "px", L("Intensidade do desfoque: ", "Blur amount: ", "Tingkat buram: ") + lbl)) : null));
+      add(row(g.id, c, "on", g.amt && function () { return c.amt + " px"; }, g.amt && slider(c, "amt", 1, 30, "amount", L(g.id))));
     });
-    add(row(L("Ocultar conteúdo das notificações", "Hide notification contents", "Sembunyikan isi notifikasi"), function () { return cfg.notif; }, function (v) { cfg.notif = v; }));
-    add(row(L("Sem animação", "No transition delay", "Tanpa jeda animasi"), function () { return cfg.noTransition; }, function (v) { cfg.noTransition = v; }));
-    add(row(L("Mostrar tudo com o mouse sobre a janela", "Unblur all on app hover", "Buka buram saat kursor di jendela"), function () { return cfg.unblurHover; }, function (v) { cfg.unblurHover = v; }));
-    var idleLabel = L("Desfocar tudo quando ocioso", "Blur everything when idle", "Buramkan semua saat tidak aktif");
-    add(row(idleLabel, function () { return cfg.idle.on; }, function (v) { cfg.idle.on = v; }, true,
-      [el("span", { text: L("Desfoque", "Blur", "Buram") })]
-        .concat(slider(cfg.idle, "amt", 1, 30, "px", L("Intensidade do desfoque: ", "Blur amount: ", "Tingkat buram: ") + idleLabel))
-        .concat([el("span", { text: L("após", "after", "setelah") })])
-        .concat(slider(cfg.idle, "secs", 5, 600, "s", L("Tempo de inatividade", "Idle delay", "Jeda tidak aktif")))));
+    add([el("h2", { text: L("more") })]);
+    add(row("notif", cfg, "notif"));
+    add(row("hover", cfg, "unblurHover"));
+    add(row("idle", cfg.idle, "on", function () { return cfg.idle.secs + " s"; },
+      slider(cfg.idle, "secs", 5, 600, "wait", L("idle")).concat(slider(cfg.idle, "amt", 1, 30, "amount", L("idle")))));
+    add(row("still", cfg, "noTransition"));
+    p.appendChild(body);
+    sync();
   }
   function build() {
-    panelRoot = el("div"); var root = panelRoot.attachShadow({ mode: "open" });
+    panelRoot = el("div", { "data-zeph": "privacy" }); var root = panelRoot.attachShadow({ mode: "open" });
     panel = el("div", { "class": "panel", hidden: "", role: "dialog" });
     populate(panel);
+    // WhatsApp's own shortcuts and "type anywhere to write" stay out of the panel.
+    ["keydown", "keyup", "keypress"].forEach(function (type) {
+      panelRoot.addEventListener(type, function (e) { e.stopPropagation(); });
+    });
     // No permanent floating button: it covered WhatsApp's send button. The
-    // panel opens with Cmd/Ctrl+Shift+P (see Settings -> Shortcuts).
+    // panel opens with Cmd/Ctrl+Shift+P, or from Settings -> Privacy.
     root.append(el("style", { text: PANEL_CSS }), panel);
     document.documentElement.appendChild(panelRoot);
   }
-  function togglePanel() { if (!panel) build(); panel.hidden = !panel.hidden; }
+  function show(open) {
+    if (!panel) build();
+    if (panel.hidden === !open) return;
+    panel.hidden = !open;
+    if (open) {
+      back = document.activeElement;
+      if (first && first.focus) first.focus({ preventScroll: true });
+    } else if (back && back.focus) { back.focus({ preventScroll: true }); back = null; }
+  }
+  document.addEventListener("pointerdown", function (e) {
+    if (panel && !panel.hidden && e.target !== panelRoot) { back = null; show(false); }
+  }, true);
+
+  // WhatsApp renames its hooks now and then, and a target that is gone blurs
+  // nothing without a word. The log gets how many elements each group finds:
+  // numbers only, and for a chat row with no preview its tags, roles and classes.
+  var surveyTimer = 0, lastSurvey = "";
+  function survey() {
+    clearTimeout(surveyTimer);
+    if (!cfg.on || !document.querySelectorAll) return;
+    surveyTimer = setTimeout(function () {
+      var row = document.querySelector("#pane-side [role='row'], #pane-side [role='listitem']"), t = window.__TAURI__;
+      if (!row || !t || !t.core) return;
+      var found = GROUPS.map(function (g) { return g.id + "=" + document.querySelectorAll(g.sel.join(",")).length; });
+      var text = "privacy: rows=" + document.querySelectorAll("#pane-side [role='row'], #pane-side [role='listitem']").length + " " + found.join(" ");
+      if (found.indexOf("preview=0") >= 0) text += " row: " + Array.prototype.slice.call(row.querySelectorAll("*"), 0, 40).map(function (e) {
+        var id = e.getAttribute("data-testid"), role = e.getAttribute("role"), known = (e.getAttribute("class") || "").match(/\b_a[a-z0-9]{3}\b/g);
+        return e.tagName.toLowerCase() + (role ? "[" + role + "]" : "") + (id ? "#" + id.replace(/[^a-z-]/gi, "").slice(0, 24) : "") + (known ? "." + known.join(".") : "");
+      }).join(" ");
+      if (text === lastSurvey) return;
+      lastSurvey = text;
+      t.core.invoke("dlog", { msg: text.slice(0, 900) }).catch(function () {});
+    }, 4000);
+  }
 
   var prevRelang = window.__wrRelang;
   window.__wrRelang = function () {
@@ -215,10 +304,12 @@
   };
 
   window.__zephPrivacy = {
-    toggle: function () { cfg.on = !cfg.on; apply(); syncs.forEach(function (f) { f(); }); },
+    // Returns the new state: Rust gives it to the other accounts.
+    toggle: function () { cfg.on = !cfg.on; apply(); return cfg.on; },
     // A mode (Work, Personal) asks for the blur on or off.
-    set: function (on) { if (cfg.on === !!on) return; cfg.on = !!on; apply(); syncs.forEach(function (f) { f(); }); },
-    panel: togglePanel,
+    set: function (on) { if (cfg.on === !!on) return; cfg.on = !!on; apply(); },
+    // The shortcut flips the panel, Settings asks for it open.
+    panel: function (open) { show(open === undefined ? !panel || panel.hidden : open); },
     // Native notifications (bridge.js) go through here first. While the blur is
     // on they must not leak what the page hides: the sender name, the message
     // and the sender's photo follow the matching groups.
@@ -230,15 +321,16 @@
       var hideText = cfg.g.chat.on || cfg.g.preview.on;
       // The sender's name and photo identify the chat as much as the text.
       if (hideText || cfg.g.names.on) title = "WhatsApp";
-      if (hideText) o.body = L("Nova mensagem", "New message", "Pesan baru");
+      if (hideText) o.body = L("message");
       if (hideText || cfg.g.names.on || cfg.g.avatars.on) { delete o.icon; delete o.image; }
       return { title: title, options: o };
     }
   };
   window.addEventListener("keydown", function (e) {
-    if (e.key === "Escape" && panel && !panel.hidden) { panel.hidden = true; return; }
+    // Only the panel closes: the same Esc would also close the chat behind it.
+    if (e.key === "Escape" && panel && !panel.hidden) { e.preventDefault(); e.stopImmediatePropagation(); show(false); return; }
     if (!(e.metaKey || e.ctrlKey) || !e.shiftKey || e.altKey) return;
-    if (e.code === "KeyP") { e.preventDefault(); e.stopPropagation(); togglePanel(); }
+    if (e.code === "KeyP") { e.preventDefault(); e.stopPropagation(); if (!e.repeat) window.__zephPrivacy.panel(); }
   }, true);
   function init() { build(); apply(); }
   // WebView2 runs init scripts before the parser creates <html>, so

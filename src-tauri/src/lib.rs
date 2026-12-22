@@ -303,6 +303,7 @@ pub fn run() {
             commands::open_bug_report_page,
             commands::open_log_folder,
             commands::whats_new,
+            commands::open_privacy_blur,
             commands::whats_new_seen,
             commands::unlock_password,
             commands::unlock_biometric,

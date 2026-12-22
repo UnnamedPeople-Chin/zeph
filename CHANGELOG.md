@@ -6,8 +6,25 @@ Zeph shows them in **Settings → System → About Zeph** when an update is read
 
 ## 1.2.1 — 2026-12-22
 
+### Added
+
+- **Unlock without pressing Enter**: Zeph opens as soon as your password is
+  complete. Off by default, in Settings → Privacy. While it is on, Zeph stores
+  how many characters the password has.
+- Settings → Privacy opens the privacy blur options, which only a shortcut and
+  a menu led to before.
+
+### Changed
+
+- What's new opens over WhatsApp right after an update, not in Settings.
+- The privacy blur panel has Zeph's look: icons, your accent and background,
+  and all five languages. It opens at the top, clear of the message box.
+
 ### Fixed
 
+- Turning the privacy blur on or off does the same in every account. Before, an
+  account could end up blurred while another was not.
+- Esc closes the privacy blur panel without also reaching the chat behind it.
 - Checking for updates works on a shared connection, such as a campus or office
   network, after GitHub's hourly limit is used up. It used to stop with
   "Network error: http status: 403".

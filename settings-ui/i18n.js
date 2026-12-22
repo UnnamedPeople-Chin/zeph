@@ -530,6 +530,13 @@
     "No Mac, use ⌘ no lugar de Ctrl.": "On a Mac, use ⌘ instead of Ctrl.",
     // settings: updates for installs that need a password
     "Baixa e confere em segundo plano. Você só confirma a instalação, que pede a senha de administrador.": "Downloads and checks it in the background. You only confirm the install, which asks for an administrator's password.",
+    // settings: privacy page
+    "Bloqueio": "Lock",
+    "Desbloquear sem apertar Enter": "Unlock without pressing Enter",
+    "Abre assim que a senha estiver completa. O Zeph guarda quantos caracteres ela tem; vale depois do próximo desbloqueio.": "Opens as soon as the password is complete. Zeph stores how many characters it has; works after your next unlock.",
+    "O que desfocar": "What to blur",
+    "Escolha o que fica desfocado no WhatsApp, a intensidade e quando.": "Choose what gets blurred in WhatsApp, how strongly and when.",
+    "Escolher…": "Choose…",
     // settings: what's new after an update (whatsnew.js)
     "Novidades desta versão": "What's new in this version",
     "Entendi": "Got it",
@@ -1041,6 +1048,13 @@
     "No Mac, use ⌘ no lugar de Ctrl.": "En Mac, usa ⌘ en lugar de Ctrl.",
     // settings: updates for installs that need a password
     "Baixa e confere em segundo plano. Você só confirma a instalação, que pede a senha de administrador.": "Lo descarga y lo comprueba en segundo plano. Solo confirmas la instalación, que pide la contraseña de administrador.",
+    // settings: privacy page
+    "Bloqueio": "Bloqueo",
+    "Desbloquear sem apertar Enter": "Desbloquear sin pulsar Intro",
+    "Abre assim que a senha estiver completa. O Zeph guarda quantos caracteres ela tem; vale depois do próximo desbloqueio.": "Se abre en cuanto la contraseña está completa. Zeph guarda cuántos caracteres tiene; funciona después del próximo desbloqueo.",
+    "O que desfocar": "Qué desenfocar",
+    "Escolha o que fica desfocado no WhatsApp, a intensidade e quando.": "Elige qué se desenfoca en WhatsApp, con qué intensidad y cuándo.",
+    "Escolher…": "Elegir…",
     // settings: what's new after an update (whatsnew.js)
     "Novidades desta versão": "Novedades de esta versión",
     "Entendi": "Entendido",
@@ -1550,6 +1564,13 @@
     "No Mac, use ⌘ no lugar de Ctrl.": "على Mac، استخدم ⌘ بدلًا من Ctrl.",
     // settings: updates for installs that need a password
     "Baixa e confere em segundo plano. Você só confirma a instalação, que pede a senha de administrador.": "يُنزّل التحديث ويتحقق منه في الخلفية. عليك فقط تأكيد التثبيت، الذي يطلب كلمة مرور المسؤول.",
+    // settings: privacy page
+    "Bloqueio": "القفل",
+    "Desbloquear sem apertar Enter": "فتح القفل دون الضغط على Enter",
+    "Abre assim que a senha estiver completa. O Zeph guarda quantos caracteres ela tem; vale depois do próximo desbloqueio.": "يُفتح فور اكتمال كلمة المرور. يحفظ Zeph عدد أحرفها؛ ويعمل بعد فتح القفل في المرة القادمة.",
+    "O que desfocar": "ما الذي يُموَّه",
+    "Escolha o que fica desfocado no WhatsApp, a intensidade e quando.": "اختر ما يُموَّه في واتساب وشدته ومتى.",
+    "Escolher…": "اختيار…",
     // settings: what's new after an update (whatsnew.js)
     "Novidades desta versão": "ما الجديد في هذا الإصدار",
     "Entendi": "حسنًا",
@@ -2058,6 +2079,13 @@
     "No Mac, use ⌘ no lugar de Ctrl.": "Di Mac, pakai ⌘ sebagai ganti Ctrl.",
     // settings: updates for installs that need a password
     "Baixa e confere em segundo plano. Você só confirma a instalação, que pede a senha de administrador.": "Mengunduh dan memeriksa di latar belakang. Anda tinggal mengonfirmasi pemasangan, yang meminta kata sandi administrator.",
+    // settings: privacy page
+    "Bloqueio": "Kunci",
+    "Desbloquear sem apertar Enter": "Buka kunci tanpa menekan Enter",
+    "Abre assim que a senha estiver completa. O Zeph guarda quantos caracteres ela tem; vale depois do próximo desbloqueio.": "Terbuka begitu kata sandinya lengkap. Zeph menyimpan jumlah karakternya; berlaku setelah Anda membuka kunci sekali lagi.",
+    "O que desfocar": "Yang diburamkan",
+    "Escolha o que fica desfocado no WhatsApp, a intensidade e quando.": "Pilih apa yang diburamkan di WhatsApp, seberapa kuat, dan kapan.",
+    "Escolher…": "Pilih…",
     // settings: what's new after an update (whatsnew.js)
     "Novidades desta versão": "Yang baru di versi ini",
     "Entendi": "Oke, paham",

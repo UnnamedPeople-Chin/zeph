@@ -15,7 +15,9 @@ function node(tag) {
     getAttribute(k) { return this.attrs[k]; },
     appendChild(c) { this.children.push(c); return c; },
     append(...c) { this.children.push(...c); },
-    addEventListener() {},
+    on: {},
+    addEventListener(ev, fn) { this.on[ev] = fn; },
+    focus() { node.focused = this; },
     attachShadow() { this._shadow = node('#shadow'); return this._shadow; },
   };
 }
@@ -69,14 +71,90 @@ test('init still runs when the script starts before <html> exists (WebView2)', (
   assert.doesNotThrow(() => docListeners.DOMContentLoaded());
 });
 
-test('non-Portuguese languages localize Indonesian and fall back to English, never Portuguese', () => {
+test('every language of Zeph has its own words, an unknown one reads English', () => {
   const idH = harness({ lang: 'id' });
   idH.window.__zephPrivacy.toggle();
   assert.equal(idH.window.__zephPrivacy.mask('Alice', { body: 'hi' }).options.body, 'Pesan baru');
 
   const esH = harness({ lang: 'es' });
   esH.window.__zephPrivacy.toggle();
-  assert.equal(esH.window.__zephPrivacy.mask('Alice', { body: 'hi' }).options.body, 'New message');
+  assert.equal(esH.window.__zephPrivacy.mask('Alice', { body: 'hi' }).options.body, 'Mensaje nuevo');
+
+  const frH = harness({ lang: 'fr' });
+  frH.window.__zephPrivacy.toggle();
+  assert.equal(frH.window.__zephPrivacy.mask('Alice', { body: 'hi' }).options.body, 'New message');
+});
+
+function opened(options) {
+  const h = harness(options);
+  h.document.body = node('body');
+  h.docListeners.DOMContentLoaded();
+  h.nodes = () => walk(h.html);
+  h.panel = h.nodes().find((n) => n.attrs.role === 'dialog');
+  return h;
+}
+
+test('no word is missing in any language', () => {
+  for (const lang of ['pt-BR', 'en', 'es', 'ar', 'id']) {
+    const h = opened({ lang });
+    for (const n of h.nodes()) assert.ok(!/undefined/.test(n.textContent + (n.attrs['aria-label'] || '')), lang + ' ' + n.tag);
+    assert.equal(h.panel.attrs.dir, lang === 'ar' ? 'rtl' : 'ltr');
+  }
+});
+
+test('Esc closes the panel and does not reach WhatsApp, which would close the chat', () => {
+  const h = opened();
+  const seen = [];
+  const esc = () => ({ key: 'Escape', preventDefault() { seen.push('prevented'); }, stopImmediatePropagation() { seen.push('stopped'); } });
+  h.listeners.keydown(esc());
+  assert.deepEqual(seen, [], 'a closed panel leaves Esc to WhatsApp');
+  h.window.__zephPrivacy.panel(true);
+  h.window.__zephPrivacy.panel(true);
+  assert.equal(h.panel.hidden, false, 'asked for twice, still open');
+  h.listeners.keydown(esc());
+  assert.deepEqual(seen, ['prevented', 'stopped']);
+  assert.equal(h.panel.hidden, true);
+});
+
+test('a click outside closes the panel, one inside does not', () => {
+  const h = opened();
+  const host = h.html.children.find((n) => n.attrs['data-zeph'] === 'privacy');
+  h.window.__zephPrivacy.panel();
+  h.docListeners.pointerdown({ target: host });
+  assert.equal(h.panel.hidden, false);
+  h.docListeners.pointerdown({ target: h.document.body });
+  assert.equal(h.panel.hidden, true);
+});
+
+test('toggle tells the new state, for the other accounts', () => {
+  const { window } = harness();
+  assert.equal(window.__zephPrivacy.toggle(), true);
+  assert.equal(window.__zephPrivacy.toggle(), false);
+});
+
+test('the switches follow a change made outside the panel', () => {
+  const h = opened();
+  const main = h.nodes().find((n) => n.attrs['aria-labelledby'] === 'zeph-blur-on');
+  assert.equal(main.attrs['aria-checked'], 'false');
+  h.window.__zephPrivacy.set(true);
+  assert.equal(main.attrs['aria-checked'], 'true');
+});
+
+test('the amount shows only for what is blurred', () => {
+  const h = opened();
+  const row = h.nodes().find((n) => n.attrs.class === 'row' && walk(n).some((c) => c.attrs.id === 'zeph-blur-names'));
+  const value = row.children.find((n) => n.attrs.class === 'value');
+  const sw = row.children.find((n) => n.attrs.role === 'switch');
+  assert.equal(value.hidden, true);
+  sw.on.click();
+  assert.equal(value.hidden, false);
+  assert.equal(value.textContent, '8 px');
+});
+
+test('current WhatsApp hooks are among the blur targets', () => {
+  const h = opened({ stored: { on: true, g: { chat: { on: true }, names: { on: true }, avatars: { on: true } } } });
+  const css = h.document.head.children[0].textContent;
+  for (const hook of ['msg-container', 'last-msg-status', 'cell-frame-sub-title', 'cell-frame-title', 'cell-frame-icon']) assert.ok(css.includes(hook), hook);
 });
 
 test('privacy panel switches, sliders, and close button have accessible names', () => {

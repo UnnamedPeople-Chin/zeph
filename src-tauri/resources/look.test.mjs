@@ -97,6 +97,27 @@ test('other sites are left alone', () => {
   assert.equal(page({ first: zeph, origin: 'https://example.com' }).window.__zephLook, undefined);
 });
 
+test('the panels Zeph draws on the page wear the colours of its own pages', () => {
+  const css = readFileSync(new URL('../../settings-ui/accent.css', import.meta.url), 'utf8');
+  const base = readFileSync(new URL('../../settings-ui/style.css', import.meta.url), 'utf8');
+  const token = (rule, name) => rule.match(new RegExp(`--${name}: (#[0-9a-f]{6})`))[1];
+  const rules = {
+    zeph: base.slice(base.indexOf(':root[data-theme="dark"] {')),
+    ...Object.fromEntries(['abyss', 'graphite', 'pixel'].map((b) => [b, css.match(new RegExp(`^:root\\[data-theme="dark"\\]\\[data-backdrop="${b}"\\] \\{.*$`, 'm'))[0]])),
+  };
+  for (const [backdrop, rule] of Object.entries(rules)) {
+    const { state } = page({ first: { accent: 'iris', backdrop } });
+    for (const [ours, theirs] of [['card', 'card'], ['hover', 'hover'], ['line', 'border'], ['off', 'switch-off'], ['fg', 'fg'], ['dim', 'dim']])
+      assert.equal(state.props['--zeph-' + ours], token(rule, theirs), backdrop + ' ' + ours);
+    assert.equal(state.props['--zeph-fill'], '#b7a4ff');
+    assert.equal(state.props['--zeph-radius'], backdrop === 'pixel' ? '0px' : '14px');
+  }
+  const light = page({ surface: '#ffffff', first: { accent: 'iris' } });
+  assert.equal(light.state.props['--zeph-scheme'], 'light');
+  assert.equal(light.state.props['--zeph-card'], '#ffffff');
+  assert.equal(light.state.props['--zeph-ink'], '#5a3fc0');
+});
+
 test('the accents are those of accent.css', () => {
   const css = read('../../settings-ui/accent.css');
   for (const [, name, dark, light, text] of source.matchAll(/(\w+): \["(#\w+)", "(#\w+)", "(#\w+)"\]/g)) {

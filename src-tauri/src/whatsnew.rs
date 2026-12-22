@@ -1,7 +1,8 @@
 //! "What's new" after an update: this version's section of CHANGELOG.md,
-//! built into the app (no network), shown once in Settings. It waits until
-//! the window is on screen and the app lock is open, so a locked or
-//! tray-only start never pops it up.
+//! built into the app (no network), shown once over WhatsApp, in the account on
+//! screen. It waits until the window is visible and the app lock is open, so a
+//! locked or tray-only start never pops it up. With Zeph's elements on WhatsApp's
+//! page turned off (Settings -> Look) it opens in Settings instead.
 //!
 //! `whats-new.json` in the config folder remembers the last version shown. A
 //! fresh install has nothing to announce and only records its version; an
@@ -12,6 +13,14 @@ use tauri::{AppHandle, Manager};
 
 const CHANGELOG: &str = include_str!("../../CHANGELOG.md");
 static PENDING: AtomicBool = AtomicBool::new(false);
+/// Defines `__zephWhatsNew(info)` on WhatsApp's page, once per page.
+const PAGE_JS: &str = concat!(
+    "(function(ReleaseNotes){",
+    include_str!("../resources/whatsnew.js"),
+    "})((function(){var window={};",
+    include_str!("../../settings-ui/notes.js"),
+    "return window.ReleaseNotes;})());"
+);
 
 #[derive(serde::Serialize, serde::Deserialize, Default)]
 struct Seen {
@@ -73,41 +82,69 @@ pub fn init(app: &AppHandle) {
         }
         return;
     }
+    announce(app);
+}
+
+/// Show the notes as soon as an account is on screen, until they are read.
+pub fn announce(app: &AppHandle) {
     PENDING.store(true, Ordering::SeqCst);
     crate::dlog::log("whats-new: pending");
     let app = app.clone();
     std::thread::spawn(move || loop {
-        std::thread::sleep(std::time::Duration::from_secs(2));
+        std::thread::sleep(std::time::Duration::from_secs(1));
         if !PENDING.load(Ordering::SeqCst) {
             return;
         }
-        let shown = app
-            .webview_windows()
-            .values()
-            .any(|w| w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(true));
-        if shown && crate::lock::is_unlocked(&app) {
+        if !crate::lock::is_unlocked(&app) {
+            continue;
+        }
+        let Some(view) = crate::sessions::on_screen(&app) else {
+            continue;
+        };
+        if !crate::settings::load(&app).page_overlays {
             crate::window::open_settings_window(&app);
             return;
+        }
+        // Again every second: the page may still be loading, or load again.
+        if let Some(script) = notes(&app).map(|info| script(&info)) {
+            let _ = view.eval(script);
         }
     });
 }
 
-/// The notes to show, while they are still pending.
-pub fn pending(app: &AppHandle) -> Option<serde_json::Value> {
-    if !PENDING.load(Ordering::SeqCst) {
-        return None;
-    }
+fn script(info: &serde_json::Value) -> String {
+    format!("{PAGE_JS}window.__zephWhatsNew&&window.__zephWhatsNew({info});")
+}
+
+fn notes(app: &AppHandle) -> Option<serde_json::Value> {
     let version = app.package_info().version.to_string();
     Some(serde_json::json!({
         "version": version,
         "notes": section(CHANGELOG, &version)?,
+        "title": crate::i18n::tr("Novidades desta versão"),
+        "ok": crate::i18n::tr("Entendi"),
+        "rtl": crate::i18n::current() == crate::i18n::Lang::Ar,
     }))
+}
+
+/// The notes for Settings, while they are pending and WhatsApp's page is off limits.
+pub fn pending(app: &AppHandle) -> Option<serde_json::Value> {
+    let here = PENDING.load(Ordering::SeqCst) && !crate::settings::load(app).page_overlays;
+    here.then(|| notes(app)).flatten()
 }
 
 /// The person closed the notes: never show this version's again.
 pub fn seen(app: &AppHandle) {
-    PENDING.store(false, Ordering::SeqCst);
+    if !PENDING.swap(false, Ordering::SeqCst) {
+        return;
+    }
     remember(app);
+    // Also open in another account when the person switched before reading them.
+    for (label, view) in app.webviews() {
+        if crate::accounts::id_from_label(&label).is_some() {
+            let _ = view.eval("window.__zephWhatsNew&&window.__zephWhatsNew(null)");
+        }
+    }
 }
 
 #[cfg(test)]

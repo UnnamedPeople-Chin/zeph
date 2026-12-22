@@ -322,12 +322,16 @@ fn local_windows_keep_exactly_their_own_commands() {
         "open_mode_menu",
         "mode_menu_ready",
         "close_mode_menu",
+        "whats_new",
+        "open_privacy_blur",
     ] {
         assert!(
             !allowed(&app, "wa-default", PAGE, cmd),
             "the page must not reach {cmd}"
         );
     }
+    // what's new opens on the page, which reports that it was read
+    assert!(allowed(&app, "wa-default", PAGE, "whats_new_seen"));
     for cmd in [
         "shell_state",
         "toggle_privacy_blur",
