@@ -374,6 +374,10 @@ fn number(v: f64, s: &Section, locale: &Locale, signed: bool) -> String {
     };
     let exp = toks.iter().position(|t| matches!(t, Tok::Exp(_)));
     let end = exp.unwrap_or(toks.len());
+    // An exponent with no digit before it (`E+0`) leaves the number no place.
+    if first >= end {
+        return general(if signed { v } else { v.abs() }, locale);
+    }
     let dot = toks[..end].iter().position(|t| *t == Tok::Dot);
     let int_end = dot.unwrap_or(end);
     let last_int = toks[..int_end].iter().rposition(is_digit).unwrap_or(first);
@@ -556,6 +560,19 @@ mod tests {
             (1234567.0, "#,##0.0,,\" jt\"", "1,2 jt"),
             (150.0, "[<100]\"kurang\";\"cukup\"", "cukup"),
             (5.0, "[$Rp-421]\\ #,##0", "Rp 5"),
+        ];
+        for (v, code, want) in cases {
+            assert_eq!(show(v, code), want, "{v} as {code}");
+        }
+    }
+
+    #[test]
+    fn an_exponent_without_digits_before_it_shows_the_plain_number() {
+        let cases = [
+            (12345.0, "E+0", "12345"),
+            (0.5, ".E+0", "0,5"),
+            (-5.0, "\"x\"E-00", "-5"),
+            (-5.0, "0;E+0", "5"),
         ];
         for (v, code, want) in cases {
             assert_eq!(show(v, code), want, "{v} as {code}");
