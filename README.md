@@ -132,6 +132,19 @@ No. The `-setup.exe` file does not need an administrator, which covers most case
 #### Windows warns me when I install it. Is that normal?
 Yes. The installer is not code-signed yet, so SmartScreen does not know it. If you downloaded it from this repository's releases, choose **More info → Run anyway**.
 
+#### Where are Zeph's settings?
+
+Click the gear next to the title of your chat list. The gear at the bottom left belongs to WhatsApp and opens WhatsApp's own settings. There are other ways too:
+
+- **macOS:** **Zeph → Settings…** in the menu bar (`Cmd+,`), or right-click the Zeph icon at the top right of the screen.
+- **Windows and Linux:** the menu of the tray icon.
+
+#### Why does Zeph look different on my Mac or on Linux?
+
+On Windows, one window holds every account. On macOS and Linux, each account opens in its own window at first, without the account bar the screenshots show. To get it, turn on **Settings → Accounts → Show all accounts in one window**, quit Zeph and open it again, then pick a bar in **Settings → Look**.
+
+On a Mac this needs macOS 14 or newer, and so does using more than one account. On older versions Zeph works with a single account.
+
 #### macOS says it cannot open Zeph
 The app is not signed by Apple. Move it to Applications, then run this once in Terminal:
 
@@ -157,6 +170,8 @@ No. WhatsApp only signs linked devices out when the phone has not been used for 
 - **Bisa telepon dan video call?** Di Windows bisa, asal tombol teleponnya muncul di WhatsApp Web akun Anda. Izinkan mikrofon dan kamera saat diminta. Di Linux belum bisa. Di macOS belum ada yang memastikan.
 - **Ada versi portable?** Belum ada. File `-setup.exe` tidak butuh akses administrator, sedangkan versi portable tidak bisa memperbarui diri. Kalau aplikasi diblokir oleh kebijakan kantor, minta izin ke tim IT dulu.
 - **Kenapa Windows memberi peringatan saat instal?** Karena installer-nya belum ditandatangani secara digital. Kalau Anda mengunduhnya dari halaman rilis repositori ini, pilih **More info → Run anyway**.
+- **Di mana pengaturan Zeph?** Klik ikon roda gigi di sebelah judul daftar chat. Roda gigi di kiri bawah itu milik WhatsApp. Di macOS bisa juga lewat menu **Zeph → Settings…** (`Cmd+,`), atau klik kanan ikon Zeph di kanan atas layar.
+- **Kenapa tampilan di Mac atau Linux berbeda?** Awalnya tiap akun punya jendela sendiri. Nyalakan **Settings → Accounts → Show all accounts in one window**, tutup Zeph, lalu buka lagi. Di Mac, fitur ini dan multi akun butuh macOS 14 ke atas.
 - **macOS tidak mau membuka Zeph?** Pindahkan ke Applications, lalu jalankan perintah `xattr` di atas sekali saja.
 - **Apakah Zeph bisa membaca chat saya?** Zeph tidak punya server sendiri. Chat Anda langsung antara komputer dan WhatsApp, seperti di browser. Selain WhatsApp, Zeph hanya menghubungi GitHub untuk mengecek pembaruan.
 - **Bisa kena ban?** Zeph membuka halaman WhatsApp Web asli dan tidak pernah mengirim pesan sendiri. Tapi Zeph tetap aplikasi tidak resmi, dan keputusan soal akun ada di WhatsApp, jadi tidak ada yang bisa menjamin.

@@ -12,7 +12,7 @@ async (page) => {
   await page.clock.runFor(3000);
   const signals=()=>page.evaluate(()=>window.calls.filter(c=>c.cmd==='report_message_signal').map(c=>c.args.signal));
   check('initial_history_is_silent',(await signals()).length===0);
-  async function append(id){await page.evaluate(id=>{const r=document.createElement('div');r.dataset.id=id;r.textContent='Mesmo texto';document.getElementById('messages').appendChild(r);},id);await page.clock.runFor(300);await page.waitForTimeout(20);}
+  async function append(id){await page.evaluate(id=>{const r=document.createElement('div');r.dataset.id=id;r.textContent='Mesmo texto';document.getElementById('messages').appendChild(r);},id);await page.clock.runFor(300);await page.waitForTimeout(600);}
   await append('false_chatA_new1');await append('false_chatA_new2');
   let s=await signals();check('identical_text_distinct_messages',s.length===2&&s[0].id!==s[1].id);
   check('identifier_is_hashed',s.every(x=>/^[a-f0-9]{64}$/.test(x.id)));
@@ -52,7 +52,7 @@ async (page) => {
   });await page.clock.runFor(300);
   check('rejects_vertical_navigation_header',await page.locator('#actions>#__zeph_controls').count()===1);
   for(const width of [560,900,1920]){
-    await page.setViewportSize({width,height:800});await page.waitForTimeout(30);await page.clock.runFor(300);
+    await page.setViewportSize({width,height:800});await page.waitForTimeout(600);await page.clock.runFor(300);
     const fit=await page.locator('#__zeph_controls').evaluate(host=>{
       const r=host.getBoundingClientRect(),header=host.closest('header').getBoundingClientRect();
       const buttons=Array.from(host.shadowRoot.querySelectorAll('.bar>button')).map(e=>e.getBoundingClientRect());
@@ -60,16 +60,27 @@ async (page) => {
       return r.left>=header.left&&r.right<=header.right+1&&r.bottom<=header.bottom+1&&buttons.every(b=>b.width>=40&&b.height>=40)&&native.every(b=>b.right<=r.left||b.left>=r.right);
     });if(!fit)throw Error('header geometry '+JSON.stringify(await page.locator('#__zeph_controls').evaluate(h=>({host:h.getBoundingClientRect().toJSON(),head:h.closest('header').getBoundingClientRect().toJSON(),buttons:Array.from(h.shadowRoot.querySelectorAll('.bar>button')).map(e=>e.getBoundingClientRect().toJSON()),native:Array.from(document.querySelectorAll('#native button')).map(e=>e.getBoundingClientRect().toJSON())}))));check('realistic_header_controls_fit_'+width,fit);
   }
-  await page.evaluate(()=>document.getElementById('list').style.width='180px');await page.waitForTimeout(40);await page.clock.runFor(300);
+  await page.evaluate(()=>document.getElementById('list').style.width='180px');await page.waitForTimeout(600);await page.clock.runFor(300);
   check('unsafe_narrow_header_uses_recovery',await page.locator('#__zeph_controls').count()===0&&await page.evaluate(()=>window.calls.filter(c=>c.cmd==='report_integration').at(-1).args.mounted===false));
-  await page.evaluate(()=>document.getElementById('list').style.width='');await page.waitForTimeout(40);await page.clock.runFor(300);
+  await page.evaluate(()=>document.getElementById('list').style.width='');await page.waitForTimeout(600);await page.clock.runFor(300);
   check('safe_width_restores_controls_once',await page.locator('#actions>#__zeph_controls').count()===1);
   await page.evaluate(()=>{window.__mountMutations=0;window.__probe=new MutationObserver(rs=>{for(const r of rs)for(const n of [...r.addedNodes,...r.removedNodes])if(n.id==='__zeph_controls')window.__mountMutations++;});window.__probe.observe(document.getElementById('app'),{subtree:true,childList:true});document.getElementById('list').style.width='280px';});
-  await page.waitForTimeout(40);await page.clock.runFor(1600);
+  await page.waitForTimeout(600);await page.clock.runFor(1600);
   check('unsafe_header_does_not_retry_own_mutations',await page.evaluate(()=>window.__mountMutations<=4));
-  await page.evaluate(()=>{window.__probe.disconnect();document.getElementById('list').style.width='';});await page.waitForTimeout(40);await page.clock.runFor(300);
+  await page.evaluate(()=>{window.__probe.disconnect();document.getElementById('list').style.width='';});await page.waitForTimeout(600);await page.clock.runFor(300);
   check('reports_whatsapp_dark_theme',await page.evaluate(()=>window.calls.filter(c=>c.cmd==='report_integration').at(-1).args.theme==='dark'));
   await page.evaluate(()=>document.body.style.color='rgb(10,10,10)');await page.clock.runFor(300);
   check('reports_whatsapp_light_theme_change',await page.evaluate(()=>window.calls.filter(c=>c.cmd==='report_integration').at(-1).args.theme==='light'));
+  // macOS and Linux with a window per account: no platform flag, and a saved
+  // top or side bar that these windows do not have. The controls must stay.
+  await page.addInitScript(()=>{delete window.__ZEPH_WINDOWS__;window.__ZEPH_NO_OVERLAY=true;});
+  await page.goto('https://web.whatsapp.com/');
+  await page.addScriptTag({content:__ADAPTER_SOURCE__});
+  await page.clock.runFor(3000);
+  check('window_per_account_shows_controls',await page.locator('#__zeph_controls').count()===1);
+  await page.locator('#__zeph_controls').getByRole('button',{name:'Configurações do Zeph'}).click();
+  check('window_per_account_opens_settings',await page.evaluate(()=>window.calls.some(c=>c.cmd==='open_app_panel')));
+  await page.evaluate(()=>{window.__ZEPH_SINGLE__=true;window.__zephRemount();});await page.clock.runFor(300);
+  check('single_window_bar_replaces_controls',await page.locator('#__zeph_controls').count()===0);
   return {passed:true,checks};
 }

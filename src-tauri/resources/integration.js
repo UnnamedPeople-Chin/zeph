@@ -1,7 +1,7 @@
 (function () {
   "use strict";
   function L(pt, en, id) { return window.__WR_LANG === "id" && id ? id : (!window.__WR_LANG || window.__WR_LANG === "pt-BR" ? pt : en); }
-  if (!(window.__ZEPH_WINDOWS__ || window.__ZEPH_SINGLE__) || location.origin !== "https://web.whatsapp.com") return;
+  if (location.origin !== "https://web.whatsapp.com") return;
   var state = { accounts: [], current_id: "", native_notifications: false };
   var misses = 0, host, root, menu, gear, accountButton, accountName, accountBadge, status, lastReport = "", observer, scheduled, resizeObserver, resizeTarget, themeObserver;
   function call(cmd, args) { var t=window.__TAURI__;if(!t||!t.core)return Promise.resolve(null);return t.core.invoke(cmd, args).catch(function () { return null; }); }
@@ -125,7 +125,9 @@
   function mount(){
     // Issue #95: with page overlays off we never touch WhatsApp's header; only
     // the message adapter below keeps running (native notifications need it).
-    if(window.__ZEPH_NO_OVERLAY){if(host&&host.isConnected)host.remove();report(false,messageRows().length>0);scanMessages();if(observer)observer.takeRecords();return;}
+    // With a window per account (macOS, Linux) there is no Zeph bar to replace
+    // the controls, so they stay whatever the navigation style says.
+    if(window.__ZEPH_NO_OVERLAY&&(window.__ZEPH_WINDOWS__||window.__ZEPH_SINGLE__)){if(host&&host.isConnected)host.remove();report(false,messageRows().length>0);scanMessages();if(observer)observer.takeRecords();return;}
     var target=anchor();if(!host)create();
     var resizeNode=document.getElementById("side")||document.documentElement;
     if(resizeObserver&&resizeTarget!==resizeNode){resizeObserver.disconnect();resizeObserver.observe(resizeNode);resizeTarget=resizeNode;}
