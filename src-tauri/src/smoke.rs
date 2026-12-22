@@ -753,7 +753,11 @@ pub fn start(app: &AppHandle) {
             typed("smoke-new")?;
             let opens = wait_until(|| crate::lock::is_unlocked(&app));
             result.push(json!({"test":"a_complete_password_unlocks_without_enter","pass":known==9&&waits&&refuses&&opens,"known":known,"waits":waits,"refuses":refuses,"opens":opens}));
-            crate::lock::unlock(&app);
+            // Unlocking runs later on the main thread: a needless second call
+            // could land after the lock below and undo it.
+            if !crate::lock::is_unlocked(&app) {
+                crate::lock::unlock(&app);
+            }
             if !wait_until(|| crate::lock::is_unlocked(&app)) {
                 return Err("unlock did not complete".into());
             }

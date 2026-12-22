@@ -73,6 +73,7 @@ function createHarness(opts = {}) {
     proxy_port: 0,
     proxy_supported: true,
     proxy_in_use: "",
+    ...opts.settings,
   };
 
   function translateText(s) {
@@ -440,6 +441,15 @@ await scenario("switching nav_style keeps page_overlays in step", {}, async (h) 
   await h.changeControl("nav_style_rail", true);
   assert.equal(h.stored().nav_style, "rail");
   assert.equal(h.stored().page_overlays, false);
+});
+
+for (const [name, settings, one] of [
+  ["a Mac that cannot keep accounts apart says so instead of offering a form that fails", { platform: "macos" }, true],
+  ["a Mac that can keep accounts apart offers to add one", { platform: "macos", single_window_supported: true }, false],
+  ["Windows offers to add an account", {}, false],
+]) await scenario(name, { settings }, async (h) => {
+  assert.equal(h.getEl("macos-note").hidden, !one);
+  assert.equal(h.getEl("add_account_row").hidden, one);
 });
 
 await scenario("the accent applies to the page and is saved", {}, async (h) => {

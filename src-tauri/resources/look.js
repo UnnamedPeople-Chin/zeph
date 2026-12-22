@@ -20,7 +20,7 @@
     graphite: ["#000000", "#0b0b0c", "#141416", "#1e1e21"],
     pixel: ["#120b26", "#1a1136", "#221744", "#2f2058"]
   };
-  // What Zeph itself draws on this page (the blur panel, what's new) wears the
+  // What Zeph itself draws on this page (account menu, blur panel, what's new) wears the
   // colours of Zeph's own pages, as in settings-ui: card, hover, line, a switch
   // that is off, text, dim text. The two "wa" rows go with WhatsApp's colours.
   var OWN = {
@@ -39,9 +39,7 @@
     var square = look.backdrop === "pixel", values = {
       scheme: dark ? "dark" : "light", card: c[0], hover: c[1], line: c[2], off: c[3], fg: c[4], dim: c[5],
       fill: accent[dark ? 0 : 1], ink: accent[dark ? 0 : 2],
-      radius: square ? "0px" : "14px", pill: square ? "0px" : "20px",
-      // The account menu (integration.js).
-      menu: wa ? "#232626" : surfaces()[2]
+      radius: square ? "0px" : "14px", pill: square ? "0px" : "20px"
     };
     for (var name in values) {
       if (painted[name] === values[name]) continue;
@@ -156,6 +154,7 @@
   function paint() {
     timer = 0;
     if (!document.documentElement) return later(50);
+    var dark = null;
     try {
       if (!sheet) {
         sheet = new CSSStyleSheet();
@@ -163,12 +162,12 @@
       }
       sheet.replaceSync("");
       var name = wordmarkText(), text = name ? wordmarkCss(name) : "";
-      var dark = pageIsDark();
+      dark = pageIsDark();
       if (dark === null) { if (tries++ < 120) later(250); }
       else if (look.page_colors !== "whatsapp") text += css(dark);
       sheet.replaceSync(text);
-      own(dark === null ? matchMedia("(prefers-color-scheme: dark)").matches : dark);
     } catch (e) { /* an older engine: WhatsApp keeps its own look */ }
+    own(dark === null ? matchMedia("(prefers-color-scheme: dark)").matches : dark);
   }
   function later(ms) { if (!timer) timer = setTimeout(paint, ms); }
   window.__zephLook = function (next) { look = next || {}; tries = 0; paint(); };

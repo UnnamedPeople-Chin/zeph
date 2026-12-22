@@ -294,6 +294,10 @@ async function load({ keepProxy = false } = {}) {
     document.getElementById("menubar_only_subtitle").textContent =
       "Requer macOS 14 (Sonoma) ou superior — este Mac não consegue manter um painel oculto conectado";
   }
+  // Below macOS 14 accounts cannot be kept apart, so adding one would only fail.
+  const oneAccount = s.platform === "macos" && !s.single_window_supported;
+  document.getElementById("macos-note").hidden = !oneAccount;
+  document.getElementById("add_account_row").hidden = oneAccount;
   // Single-window mode (Linux/macOS): applies after a restart; menu-bar-only wins.
   const swRow = document.getElementById("single_window_row");
   swRow.hidden = !s.single_window_supported;

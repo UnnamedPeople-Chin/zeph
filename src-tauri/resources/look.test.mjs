@@ -7,7 +7,7 @@ import { test } from 'node:test';
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const source = read('./look.js');
 
-function page({ first, surface = '#161717', origin = 'https://web.whatsapp.com', rules = [] }) {
+function page({ first, surface = '#161717', origin = 'https://web.whatsapp.com', rules = [], sheets = true }) {
   const state = { surface, timers: [], observers: [], props: {} };
   class CSSStyleSheet {
     text = '';
@@ -20,7 +20,7 @@ function page({ first, surface = '#161717', origin = 'https://web.whatsapp.com',
   };
   const window = { __zephLookFirst: first };
   runInNewContext(source, {
-    window, document, CSSStyleSheet, location: { origin },
+    window, document, CSSStyleSheet: sheets ? CSSStyleSheet : undefined, location: { origin },
     // WhatsApp's own value shows only while our sheet is empty.
     getComputedStyle: () => ({ getPropertyValue: () => (document.adoptedStyleSheets[0]?.text ? '#0b1220' : state.surface) }),
     MutationObserver: class { constructor(fn) { state.observers.push(fn); } observe() {} },
@@ -68,7 +68,7 @@ test('original colours and the Zeph name can be combined, and undone', () => {
   p.window.__zephLook({ accent: 'iris', page_colors: 'whatsapp', wordmark: 'zeph' });
   assert.doesNotMatch(p.css(), /--WDS-surface-default:/);
   assert.match(p.css(), /content:"Zeph"/);
-  assert.equal(p.state.props['--zeph-menu'], '#232626');
+  assert.equal(p.state.props['--zeph-card'], '#232626');
   p.window.__zephLook(zeph);
   assert.match(p.css(), /--WDS-surface-default:/);
   assert.doesNotMatch(p.css(), /wordmark/);
@@ -116,6 +116,12 @@ test('the panels Zeph draws on the page wear the colours of its own pages', () =
   assert.equal(light.state.props['--zeph-scheme'], 'light');
   assert.equal(light.state.props['--zeph-card'], '#ffffff');
   assert.equal(light.state.props['--zeph-ink'], '#5a3fc0');
+});
+
+test('an engine that cannot take the style still gets the panels\' colours', () => {
+  const p = page({ first: { accent: 'iris' }, sheets: false });
+  assert.equal(p.css(), '');
+  for (const name of ['card', 'fg', 'dim', 'fill']) assert.match(p.state.props['--zeph-' + name] || '', /^#[0-9a-f]{6}$/, name);
 });
 
 test('the accents are those of accent.css', () => {
