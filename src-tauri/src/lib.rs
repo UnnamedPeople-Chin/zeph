@@ -340,6 +340,9 @@ pub fn run() {
             // actually render for the installed app (no-op elsewhere). Must run
             // before any account window can fire a notification. See aumid.rs.
             aumid::register(handle);
+            if !smoke_mode {
+                aumid::register_links();
+            }
 
             // A reset only runs while no WebViews hold the session stores open.
             // Failure aborts startup before reading accounts or creating a view.
