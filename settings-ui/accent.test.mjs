@@ -1,5 +1,5 @@
 // The accent colours: readable in both themes, and the same set everywhere.
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import assert from "node:assert/strict";
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
@@ -62,17 +62,32 @@ check("no page keeps its own accent colour", () => {
 });
 
 check("account colours: six, readable letters in both themes, kept in one place", () => {
-  const rows = [...css.matchAll(/--t(\d)-bg: light-dark\((#\w{6}), (#\w{6})\); --t\1-fg: light-dark\((#\w{6}), (#\w{6})\)/g)];
+  const sets = [...css.matchAll(/--t0-bg:[^}]*/g)].map(([set]) => [...set.matchAll(/--t(\d)-bg: (#\w{6}); --t\1-fg: (#\w{6});/g)]);
   const count = Number(read("../src-tauri/src/accounts.rs").match(/pub const COLOURS: u8 = (\d+);/)[1]);
-  assert.equal(rows.length, count);
-  rows.forEach((r, i) => {
-    assert.equal(Number(r[1]), i);
-    assert.ok(contrast(r[4], r[2]) >= 4.5, `t${i} light: ${contrast(r[4], r[2]).toFixed(2)}`);
-    assert.ok(contrast(r[5], r[3]) >= 4.5, `t${i} dark: ${contrast(r[5], r[3]).toFixed(2)}`);
+  assert.equal(sets.length, 3, "light, dark from the system, dark as chosen");
+  assert.equal(String(sets[1]), String(sets[2]), "the two dark sets are the same");
+  sets.forEach((set, s) => {
+    assert.deepEqual(set.map((r) => Number(r[1])), [...Array(count).keys()]);
+    for (const [, i, bg, fg] of set) assert.ok(contrast(fg, bg) >= 4.5, `t${i} in set ${s}: ${contrast(fg, bg).toFixed(2)}`);
   });
   for (const f of ["shell.html", "style.css"]) assert.doesNotMatch(read("./" + f), /--t\d-(bg|fg):/, f);
   const names = read("./main.js").match(/function accountColours[\s\S]*?const names=\[([^\]]+)\]/)[1].split(",");
   assert.equal(names.length, count, "one swatch per account colour in Settings");
+});
+
+// WebKit before macOS 14.5 drops a colour written with light-dark(): the account
+// menu was see-through there. It may only back up a --zeph- colour (look.js) or
+// follow a plain value of the same property.
+check("no colour depends on light-dark()", () => {
+  const files = ["./", "../src-tauri/resources/"].flatMap((dir) => readdirSync(new URL(dir, import.meta.url))
+    .filter((f) => /\.(css|html|js)$/.test(f) && !f.startsWith("mode-menu.")) // Windows only
+    .map((f) => dir + f));
+  assert.ok(files.length > 15, "found the pages");
+  for (const f of files) {
+    const left = read(f).replace(/var\(--zeph-\w+, ?light-dark\([^()]*\)\)/g, "")
+      .replace(/(background|color):#\w+;\1:light-dark\([^()]*\)/g, "").match(/.{0,40}light-dark\(.{0,20}/);
+    assert.equal(left, null, `${f}: ${left}`);
+  }
 });
 
 if (failures) { console.log(`\n${failures} accent test(s) failed`); process.exit(1); }

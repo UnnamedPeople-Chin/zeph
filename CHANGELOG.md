@@ -4,6 +4,21 @@ All notable changes to Zeph. Each release's full notes are on the
 [Releases page](https://github.com/UnnamedPeople-Chin/zeph/releases), and
 Zeph shows them in **Settings → System → About Zeph** when an update is ready.
 
+## 1.2.3 — 2026-12-22
+
+### Added
+
+- **Settings in the macOS app menu**: Zeph → Settings…, or `Cmd+,`.
+
+### Fixed
+
+- On macOS and Linux, each account's window now has the account and settings
+  buttons next to the chat list title, as on Windows. The old arrows button
+  covered a WhatsApp icon and led nowhere with a single account.
+- On macOS 13, Settings shows the account colours again and its cards no
+  longer run past the right edge. Accounts now says that more than one account
+  needs macOS 14, instead of offering a form that fails.
+
 ## 1.2.2 — 2026-12-22
 
 ### Fixed

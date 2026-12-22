@@ -897,6 +897,10 @@ fn sync_menu(app: &AppHandle, parent: &str) {
 const FALLBACK_SETTLE: std::time::Duration = std::time::Duration::from_secs(3);
 
 pub fn integration_changed(app: &AppHandle, label: &str, controls_ok: bool) {
+    // With a window per account there is no chrome to fall back to.
+    if !enabled() {
+        return;
+    }
     static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let seq = SEQ.fetch_add(1, Ordering::Relaxed);
     crate::lock::guard(&state(app).controls_seq).insert(label.to_string(), seq);

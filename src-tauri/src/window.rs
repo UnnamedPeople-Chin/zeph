@@ -147,8 +147,7 @@ macro_rules! account_webview {
                     crate::settings::load($app).notify_when_locked,
                 )
             } else if crate::sessions::enabled() {
-                // Linux/macOS single-window mode: header switcher instead of
-                // the legacy in-page one; notifications keep their own path.
+                // Linux/macOS single-window mode; notifications keep their own path.
                 "window.__ZEPH_SINGLE__=true;".to_string()
             } else {
                 String::new()
