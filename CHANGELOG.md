@@ -16,7 +16,7 @@ Zeph shows them in **Settings → System → About Zeph** when an update is read
 
 ### Changed
 
-- What's new opens over WhatsApp right after an update, not in Settings.
+- What's new opens over your chats after an update, once they have loaded, not in Settings.
 - The privacy blur panel has Zeph's look: icons, your accent and background,
   and all five languages. Drag it by its title to move it, or collapse it to
   its main switch, to see the chat behind it.

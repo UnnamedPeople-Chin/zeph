@@ -50,10 +50,17 @@ function close() {
   host = null;
 }
 
+// Over the chats, not over WhatsApp's loading screen: once the chat list is there,
+// or the QR code of a signed-out account. After a minute and a half they open
+// anyway, in case WhatsApp renamed both.
+function loaded() {
+  return !!document.querySelector("#pane-side, canvas") || performance.now() > 90000;
+}
+
 // `info` opens the notes (once), null closes them: read in another account.
 window.__zephWhatsNew = function (info) {
   if (!info) return close();
-  if (host && host.isConnected || !document.body) return;
+  if (host && host.isConnected || !document.body || !loaded()) return;
   host = el("div");
   host.setAttribute("data-zeph", "whats-new");
   var root = host.attachShadow({ mode: "open" });

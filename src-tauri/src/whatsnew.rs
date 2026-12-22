@@ -100,7 +100,7 @@ pub fn announce(app: &AppHandle) {
         let Some(view) = crate::sessions::on_screen(&app) else {
             continue;
         };
-        // Again every second: the page may still be loading, or load again.
+        // Again every second: the page waits for the chat list, and may load again.
         if let Some(script) = notes(&app).map(|info| script(&info)) {
             let _ = view.eval(script);
         }

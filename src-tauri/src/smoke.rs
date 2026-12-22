@@ -56,6 +56,8 @@ fn on_the_page(app: &AppHandle, a: &str, b: &str) -> Result<Vec<Value>, String> 
     settings.nav_style = "top".into();
     crate::settings::save(app, &settings).map_err(|e| e.to_string())?;
     let notes = "document.querySelector('[data-zeph=whats-new]')";
+    // The page is signed out: stand in for the chat list the notes wait for.
+    eval(app, &lead, "document.getElementById('pane-side')||document.body.appendChild(Object.assign(document.createElement('div'),{id:'pane-side'}));true")?;
     crate::whatsnew::announce(app);
     let start = std::time::Instant::now();
     let open = wait_until(|| {
@@ -72,6 +74,11 @@ fn on_the_page(app: &AppHandle, a: &str, b: &str) -> Result<Vec<Value>, String> 
     )?;
     let read = format!("{notes}.shadowRoot.querySelector('button').click();!{notes}");
     let closed = is(&lead, &read);
+    eval(
+        app,
+        &lead,
+        "document.getElementById('pane-side')?.remove();true",
+    )?;
     // It stays closed, and Settings never came up for it.
     std::thread::sleep(Duration::from_millis(1500));
     let stays = is(&lead, &format!("!{notes}")) && !visible(app, "settings").unwrap_or(false);
