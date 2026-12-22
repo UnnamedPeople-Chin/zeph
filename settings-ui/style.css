@@ -122,6 +122,8 @@ button.back-button { color: var(--fg); font-weight: 400; padding-inline: 12px; }
 /* Pages */
 /* Positioned, so the visually hidden inputs scroll with it, not with the page. */
 .prefs { position: relative; flex: 1; min-height: 0; width: 100%; max-width: 920px; margin-inline: auto; overflow-y: auto; scrollbar-gutter: stable; --side: 24px; padding-block: 4px 32px; padding-inline: var(--side) calc(var(--side) - 12px); }
+/* WebKit before 18.2 cannot reserve the scrollbar's 12px: keep its clear track. */
+@supports not (scrollbar-gutter: stable) { .prefs { overflow-y: scroll; } }
 /* A page fades in when it is shown. */
 .prefs > .group { animation: motion-fade var(--motion-fade) ease-out; }
 .group-title { font-size: 22px; font-weight: 600; line-height: 1.25; margin: 0 0 16px; }
