@@ -357,7 +357,7 @@ mod imp {
     use tauri::{AppHandle, Webview};
 
     #[derive(Default)]
-    pub struct ModeMenu;
+    pub struct ModeMenu {}
 
     pub fn opener(_app: &AppHandle, view: &Webview) -> String {
         view.window().label().to_string()
