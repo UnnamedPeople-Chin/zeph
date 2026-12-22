@@ -70,6 +70,10 @@
   </screenshots>
 
   <releases>
+    <release type="stable" version="1.2.3" date="2026-12-22">
+      <url type="details">https://github.com/UnnamedPeople-Chin/zeph/releases/tag/v1.2.3</url>
+      <description><p>On macOS and Linux, the account and settings buttons now show inside each account's window. The macOS app menu has Settings.</p></description>
+    </release>
     <release type="stable" version="1.2.2" date="2026-12-22">
       <url type="details">https://github.com/UnnamedPeople-Chin/zeph/releases/tag/v1.2.2</url>
       <description><p>Previewing a spreadsheet with an unusual number format no longer closes Zeph, and Zeph restores WhatsApp links that another app's uninstaller removed on Windows.</p></description>
