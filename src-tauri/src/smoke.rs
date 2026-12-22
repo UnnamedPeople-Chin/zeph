@@ -38,6 +38,110 @@ fn wait_until(mut condition: impl FnMut() -> bool) -> bool {
         std::thread::sleep(Duration::from_millis(40));
     }
 }
+/// The mode menu of the account bar: opened from its button, each way to close it.
+#[cfg(windows)]
+fn mode_menu(app: &AppHandle) -> Result<Value, String> {
+    use crate::mode_menu::LABEL;
+    let button = "[...document.querySelectorAll('.mode-btn')].find(b=>b.getClientRects().length)";
+    // Ready for a person: visible, and with the keyboard focus on its page.
+    let shown = || {
+        app.get_window(LABEL)
+            .is_some_and(|w| w.is_visible().unwrap_or(false))
+            && eval(app, LABEL, "document.hasFocus()").ok().as_deref() == Some("true")
+    };
+    let gone = || wait_until(|| app.get_window(LABEL).is_none());
+    let open = || -> Result<u128, String> {
+        // Longer than the pause that keeps one click from closing and reopening it.
+        std::thread::sleep(Duration::from_millis(400));
+        let start = std::time::Instant::now();
+        eval(app, "shell-main", &format!("{button}.click();true"))?;
+        if wait_until(shown) {
+            Ok(start.elapsed().as_millis())
+        } else {
+            Err(format!(
+                "the mode menu did not open: {:?} {:?}",
+                eval(app, "shell-main", &format!("({button}||{{}}).id+' '+document.documentElement.dataset.mode")),
+                eval(app, LABEL, "document.readyState+' '+typeof ZephModes+' '+document.body.innerText.slice(0,60)+' '+location.href")
+            ))
+        }
+    };
+    let press = |key: &str| {
+        let script = format!("document.dispatchEvent(new KeyboardEvent('keydown',{{key:'{key}',bubbles:true,cancelable:true}}));document.activeElement.dataset.mode||''");
+        eval(app, LABEL, &script)
+    };
+    let mode = || crate::accounts::load(app).mode;
+    // The synthetic accounts outlive a run, so say here which of them are for work.
+    let set_work = |on: bool| {
+        let mut f = crate::accounts::load(app);
+        f.accounts.iter_mut().for_each(|a| a.work = on);
+        crate::accounts::save(app, &f).map_err(|e| e.to_string())
+    };
+    set_work(true)?;
+    let first = open()?;
+    let (menu, main) = (
+        app.get_window(LABEL).ok_or("missing menu")?,
+        app.get_window("main").ok_or("missing main")?,
+    );
+    let (at, size) = (
+        menu.outer_position().map_err(|e| e.to_string())?,
+        menu.inner_size().map_err(|e| e.to_string())?,
+    );
+    let (from, room) = (
+        main.inner_position().map_err(|e| e.to_string())?,
+        main.inner_size().map_err(|e| e.to_string())?,
+    );
+    let inside = at.x >= from.x
+        && at.y > from.y
+        && at.x + size.width as i32 <= from.x + room.width as i32
+        && at.y + size.height as i32 <= from.y + room.height as i32;
+    let page = eval(app, LABEL, "JSON.stringify({plain:!document.querySelector('.action'),fits:document.documentElement.scrollHeight<=innerHeight+1&&innerHeight-document.getElementById('menu').offsetHeight<3,modes:document.querySelectorAll('[role=menuitemradio]').length,checked:document.querySelector('[aria-checked=true]').dataset.mode,focus:document.hasFocus()&&document.activeElement.dataset.mode})")?;
+    let expanded = wait_until(|| {
+        eval(
+            app,
+            "shell-main",
+            &format!("{button}.getAttribute('aria-expanded')"),
+        )
+        .ok()
+        .as_deref()
+            == Some("\"true\"")
+    });
+    // The arrows move, Enter is the button's own click.
+    let moved = press("ArrowDown")?;
+    eval(app, LABEL, "document.activeElement.click();true")?;
+    let chosen = gone() && wait_until(|| mode() == crate::accounts::Mode::Focus);
+    let second = open()?;
+    press("Escape")?;
+    let escaped = gone() && mode() == crate::accounts::Mode::Focus;
+    let collapsed = wait_until(|| {
+        eval(
+            app,
+            "shell-main",
+            &format!("{button}.hasAttribute('aria-expanded')"),
+        )
+        .ok()
+        .as_deref()
+            == Some("false")
+    });
+    open()?;
+    main.set_focus().map_err(|e| e.to_string())?;
+    let left = gone();
+    open()?;
+    eval(app, "shell-main", &format!("{button}.click();true"))?;
+    let toggled = gone();
+    // Without a work account the menu offers to choose them.
+    set_work(false)?;
+    open()?;
+    eval(app, LABEL, "document.querySelector('.action').click();true")?;
+    let settings = [
+        gone(),
+        wait_until(|| visible(app, "settings").unwrap_or(false)),
+    ];
+    crate::sessions::close_panel(app);
+    crate::window::apply_mode(app, crate::accounts::Mode::Normal)?;
+    Ok(
+        json!({"test":"mode_menu_opens_from_its_button_and_closes","pass":inside&&page.contains("\\\"plain\\\":true,\\\"fits\\\":true")&&page.contains("\\\"modes\\\":4")&&expanded&&moved=="\"focus\""&&chosen&&escaped&&collapsed&&left&&toggled&&settings==[true,true],"inside":inside,"at":[at.x-from.x,at.y-from.y,size.width,size.height],"page":page,"expanded":expanded,"moved":moved,"chosen":chosen,"escaped":escaped,"collapsed":collapsed,"left":left,"toggled":toggled,"settings":settings,"open_ms":[first as u64,second as u64]}),
+    )
+}
 fn fills_client(app: &AppHandle, label: &str) -> bool {
     let handle = app.clone();
     let label = label.to_string();
@@ -359,6 +463,12 @@ pub fn start(app: &AppHandle) {
             };
             result.push(json!({"test":"accent_reaches_shell_and_settings","pass":wait_until(||accent_is_iris("shell-main")&&accent_is_iris("settings"))}));
             result.push(json!({"test":"accent_reaches_whatsapp_page","pass":wait_until(||eval(&app,&label,"document.documentElement.style.getPropertyValue('--zeph-accent')==='#a08bf5'").ok().as_deref()==Some("true"))}));
+            #[cfg(windows)]
+            {
+                crate::sessions::close_panel(&app);
+                crate::sessions::activate(&app, &label);
+                result.push(mode_menu(&app)?);
+            }
             for step in 0..12 {
                 eval(&app,&label,"window.__closeStress=new Notification('Teste de encerramento',{body:'Evento sintético para verificar a interface.'});window.__closeStress.close();window.__TAURI__.core.invoke('set_unread',{title:'WhatsApp',settled:true});true")?;
                 crate::sessions::activate(&app, &crate::accounts::window_label(&b.id));

@@ -79,6 +79,9 @@ jobs:
       - name: Settings icon tests
         run: node settings-ui/icons.test.mjs
 
+      - name: mode menu tests
+        run: node settings-ui/modes.test.mjs
+
       - name: animation tests (one source, every choice known)
         run: node settings-ui/motion.test.mjs
 

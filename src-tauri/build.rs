@@ -15,6 +15,8 @@ fn main() {
             "toggle_privacy_blur",
             "set_app_mode",
             "open_mode_menu",
+            "mode_menu_ready",
+            "close_mode_menu",
             "open_app_panel",
             "close_app_panel",
             "detach_account",

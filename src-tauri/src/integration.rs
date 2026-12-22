@@ -30,10 +30,11 @@ pub fn local_url(u: &tauri::Url) -> bool {
     )
 }
 pub fn trusted_local(v: &Webview) -> bool {
-    (matches!(v.label(), "settings" | "lock") || v.label().starts_with("shell-"))
+    (matches!(v.label(), "settings" | "lock" | crate::mode_menu::LABEL)
+        || v.label().starts_with("shell-"))
         && v.url().is_ok_and(|u| local_url(&u))
 }
-fn local(v: &Webview, app: &AppHandle) -> Result<(), String> {
+pub fn local(v: &Webview, app: &AppHandle) -> Result<(), String> {
     if !trusted_local(v) || !v.url().is_ok_and(|u| local_url(&u)) {
         return Err("forbidden".into());
     }
@@ -243,21 +244,6 @@ pub fn shell_state(window: Webview, app: AppHandle) -> Result<ShellState, String
         app_mode: accounts::load(&app).mode,
     })
 }
-/// Pop up the mode menu at the pointer, from the mode button in the account
-/// bar. The bar is a thin strip, so a native menu is the one that fits.
-#[tauri::command]
-pub fn open_mode_menu(window: Webview, app: AppHandle) -> Result<(), String> {
-    local(&window, &app)?;
-    crate::lock::require_unlocked(&app)?;
-    let items =
-        crate::tray::mode_items(&app, accounts::load(&app).mode).map_err(|e| e.to_string())?;
-    let refs: Vec<&dyn tauri::menu::IsMenuItem<tauri::Wry>> = items
-        .iter()
-        .map(|i| i as &dyn tauri::menu::IsMenuItem<tauri::Wry>)
-        .collect();
-    let menu = tauri::menu::Menu::with_items(&app, &refs).map_err(|e| e.to_string())?;
-    window.window().popup_menu(&menu).map_err(|e| e.to_string())
-}
 /// Switch the mode from the account bar or Settings.
 #[tauri::command]
 pub fn set_app_mode(window: Webview, app: AppHandle, mode: String) -> Result<(), String> {
@@ -284,8 +270,9 @@ pub async fn open_app_panel(
         local(&window, &app)?;
     }
     if crate::sessions::enabled() {
-        crate::sessions::open_panel(&app, Some(window.window().label()))
-            .map_err(|e| e.to_string())?;
+        let parent = crate::mode_menu::opener(&app, &window);
+        crate::mode_menu::close(&app, false);
+        crate::sessions::open_panel(&app, Some(&parent)).map_err(|e| e.to_string())?;
         if section.as_deref() == Some("contas") {
             if let Some(v) = app.get_webview("settings") {
                 let _ = v.eval(

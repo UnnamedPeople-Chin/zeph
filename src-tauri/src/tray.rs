@@ -239,8 +239,7 @@ pub fn rebuild_menu(app: &AppHandle) {
 
 /// One checkable item per mode, the current one checked. Their ids are
 /// `mode:<name>`, handled by the tray's menu event handler, which Tauri calls
-/// for every menu, the account bar's pop-up included. Windows shows what each
-/// mode does in the menu's right-hand column.
+/// for every menu, the account bar's pop-up on macOS and Linux included.
 pub fn mode_items(
     app: &AppHandle,
     current: accounts::Mode,
@@ -248,12 +247,7 @@ pub fn mode_items(
     accounts::Mode::ALL
         .into_iter()
         .map(|m| {
-            let label = if cfg!(windows) {
-                format!("{}\t{}", tr(m.name()), tr(m.hint()))
-            } else {
-                tr(m.name()).into_owned()
-            };
-            CheckMenuItemBuilder::with_id(format!("mode:{}", m.as_str()), label)
+            CheckMenuItemBuilder::with_id(format!("mode:{}", m.as_str()), tr(m.name()))
                 .checked(m == current)
                 .build(app)
         })

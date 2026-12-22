@@ -434,6 +434,12 @@ fn page_theme(app: &AppHandle, account: Option<&str>) -> String {
     crate::theme::resolve(&crate::theme::current(), detected)
 }
 
+/// Light or dark, as the account bar of this window shows it.
+#[cfg(windows)]
+pub fn bar_theme(app: &AppHandle, parent: &str) -> String {
+    page_theme(app, selected(app, parent).as_deref())
+}
+
 /// Re-apply `data-theme` to the open panel and shells after the Theme setting
 /// changed.
 pub fn refresh_theme(app: &AppHandle) {

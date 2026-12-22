@@ -86,16 +86,6 @@ impl Mode {
         }
     }
 
-    /// What the mode does, in the source language; pass it through `tr`.
-    pub fn hint(self) -> &'static str {
-        match self {
-            Mode::Normal => "Suas configurações",
-            Mode::Focus => "Sem notificações nem sons",
-            Mode::Work => "Só contas de trabalho; desfoque e bloqueio",
-            Mode::Personal => "Contas de trabalho em silêncio; sem desfoque",
-        }
-    }
-
     /// The privacy blur this mode asks for, or `None` to leave it as it is.
     pub fn blur(self) -> Option<bool> {
         match self {

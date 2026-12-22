@@ -320,6 +320,8 @@ fn local_windows_keep_exactly_their_own_commands() {
         "toggle_privacy_blur",
         "set_app_mode",
         "open_mode_menu",
+        "mode_menu_ready",
+        "close_mode_menu",
     ] {
         assert!(
             !allowed(&app, "wa-default", PAGE, cmd),
@@ -352,6 +354,23 @@ fn local_windows_keep_exactly_their_own_commands() {
         assert!(
             !allowed(&app, "shell-main", local, cmd),
             "shell-main must not reach {cmd}"
+        );
+        assert!(
+            !allowed(&app, "mode-menu", local, cmd),
+            "mode-menu must not reach {cmd}"
+        );
+    }
+    for cmd in [
+        "shell_state",
+        "list_accounts",
+        "set_app_mode",
+        "open_app_panel",
+        "mode_menu_ready",
+        "close_mode_menu",
+    ] {
+        assert!(
+            allowed(&app, "mode-menu", local, cmd),
+            "mode-menu must be allowed {cmd}"
         );
     }
 }

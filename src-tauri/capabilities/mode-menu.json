@@ -1,0 +1,14 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "mode-menu-local",
+  "description": "The mode menu of the account bar: read the state, switch the mode, open Settings.",
+  "webviews": ["mode-menu"],
+  "permissions": [
+    "allow-shell-state",
+    "allow-list-accounts",
+    "allow-set-app-mode",
+    "allow-open-app-panel",
+    "allow-mode-menu-ready",
+    "allow-close-mode-menu"
+  ]
+}

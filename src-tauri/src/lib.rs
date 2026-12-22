@@ -26,6 +26,7 @@ mod look;
 mod memory;
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 mod menubar;
+mod mode_menu;
 mod native_icon;
 mod notif_icon;
 mod notify;
@@ -223,6 +224,7 @@ pub fn run() {
         .manage(notify::Recent::default())
         .manage(native_icon::Broker::default())
         .manage(integration::Integration::default())
+        .manage(mode_menu::ModeMenu::default())
         .manage(accounts::ActiveAccount::new("wa-default".into()))
         .invoke_handler(tauri::generate_handler![
             integration::integration_state,
@@ -231,7 +233,9 @@ pub fn run() {
             integration::shell_state,
             integration::toggle_privacy_blur,
             integration::set_app_mode,
-            integration::open_mode_menu,
+            mode_menu::open_mode_menu,
+            mode_menu::mode_menu_ready,
+            mode_menu::close_mode_menu,
             integration::open_app_panel,
             integration::close_app_panel,
             integration::detach_account,

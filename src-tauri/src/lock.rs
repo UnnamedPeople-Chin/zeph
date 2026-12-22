@@ -185,6 +185,7 @@ fn lock_on_main(app: &AppHandle, trigger: LockTrigger) {
         *unlocked = false;
     }
     crate::notify::on_lock(app);
+    crate::mode_menu::close(app, false);
     crate::integration::broadcast(app);
     let front = crate::sessions::window_of_active(app);
     let mut hidden = Vec::new();
