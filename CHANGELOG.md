@@ -4,6 +4,16 @@ All notable changes to Zeph. Each release's full notes are on the
 [Releases page](https://github.com/UnnamedPeople-Chin/zeph/releases), and
 Zeph shows them in **Settings → System → About Zeph** when an update is ready.
 
+## 1.2.2 — 2026-12-22
+
+### Fixed
+
+- Previewing a spreadsheet with an unusual number format, such as `E+0`, no
+  longer closes Zeph. Thanks to yassersutojoyo.
+- WhatsApp links from your browser open in Zeph again when uninstalling another
+  app removed them on Windows. Zeph now restores them when it starts, unless
+  another app handles them.
+
 ## 1.2.1 — 2026-12-22
 
 ### Added
