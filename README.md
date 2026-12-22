@@ -24,6 +24,10 @@
   </p>
 </div>
 
+https://github.com/user-attachments/assets/44eac4bf-bb4d-4b3e-b0fe-c4ded301b882
+
+<p align="center"><sub>Zeph in one minute, with sound. The chats are sample data.</sub></p>
+
 ---
 
 ## 📌 Executive Summary
