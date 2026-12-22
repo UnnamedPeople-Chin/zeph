@@ -123,7 +123,15 @@ fn mode_menu(app: &AppHandle) -> Result<Value, String> {
             == Some("false")
     });
     open()?;
-    main.set_focus().map_err(|e| e.to_string())?;
+    // What a click on the main window does. set_focus() asks for the foreground,
+    // and the hidden desktop these checks run on often ignores that.
+    let hwnd = main.hwnd().map_err(|e| e.to_string())?.0 as isize;
+    app.run_on_main_thread(move || {
+        use windows::Win32::{Foundation::HWND, UI::Input::KeyboardAndMouse::SetActiveWindow};
+        // SAFETY: a window of this thread; a stale handle only makes the call fail.
+        let _ = unsafe { SetActiveWindow(HWND(hwnd as _)) };
+    })
+    .map_err(|e| e.to_string())?;
     let left = gone();
     open()?;
     eval(app, "shell-main", &format!("{button}.click();true"))?;
@@ -504,6 +512,8 @@ pub fn start(app: &AppHandle) {
             let config = crate::applock::load(&app);
             crate::dlog::log("smoke: lock_preferences_persist");
             result.push(json!({"test":"lock_preferences_persist","pass":config.lock_on_launch&&config.lock_on_hide&&config.idle_secs==120}));
+            // Off again: at an unattended computer the idle lock would act mid-run.
+            crate::commands::set_app_lock_options(panel.clone(), app.clone(), true, true, 0)?;
             crate::sessions::detach(&app, &b.id)?;
             crate::lock::lock_now(&app);
             if !wait_until(|| {
