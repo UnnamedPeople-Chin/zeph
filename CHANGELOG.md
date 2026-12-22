@@ -4,6 +4,32 @@ All notable changes to Zeph. Each release's full notes are on the
 [Releases page](https://github.com/UnnamedPeople-Chin/zeph/releases), and
 Zeph shows them in **Settings → System → About Zeph** when an update is ready.
 
+## 1.2.0 — 2026-12-22
+
+### Added
+
+- **Icons on every setting**, in the menus and in search results, so you find
+  things faster.
+- **A mode menu in Zeph's own look** (Windows): each mode has an icon and says
+  what it does, and the menu follows your accent and background. Work mode
+  tells you when no account is marked as work yet.
+
+### Changed
+
+- Look, Alerts and Behavior in Settings are split into named groups.
+- Settings search shows where each result is, for example System › Shortcuts.
+- "Show the profile picker at startup" moved to Settings → Accounts, below
+  "Account on startup".
+
+### Fixed
+
+- Unlocking Zeph opens the account you asked for, also when that account is in
+  a window of its own.
+- Unread badges, unseen status rings and a few links in WhatsApp now follow
+  your accent color.
+- Settings no longer shows Windows-only rows on macOS and Linux, and two
+  settings that shared a name have their own.
+
 ## 1.1.0 — 2026-12-21
 
 ### Added
