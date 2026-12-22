@@ -35,6 +35,19 @@ pub fn register(app: &AppHandle) {
     }
 }
 
+/// Open `whatsapp://` links in Zeph when nothing else does. Only the installer
+/// used to register them, so uninstalling another app that shared the scheme
+/// left the links dead. A handler that still works is never replaced.
+pub fn register_links() {
+    #[cfg(all(windows, not(debug_assertions)))]
+    match std::env::current_exe().map(|exe| win::register_scheme("whatsapp", &exe)) {
+        Ok(Ok(true)) => crate::dlog::log("links: whatsapp:// had no handler, registered"),
+        Ok(Ok(false)) => {}
+        Ok(Err(e)) => crate::dlog::log(&format!("links: registration failed: {e:?}")),
+        Err(e) => crate::dlog::log(&format!("links: own path unknown: {e}")),
+    }
+}
+
 /// Point the registration at the logo now chosen in Settings → Look.
 #[cfg(windows)]
 pub fn refresh_logo(app: &AppHandle, s: &crate::settings::Settings) {
@@ -75,8 +88,8 @@ mod win {
     use std::path::Path;
     use windows::core::PCWSTR;
     use windows::Win32::System::Registry::{
-        RegCloseKey, RegCreateKeyExW, RegSetValueExW, HKEY, HKEY_CURRENT_USER, KEY_WRITE,
-        REG_OPTION_NON_VOLATILE, REG_SZ,
+        RegCloseKey, RegCreateKeyExW, RegGetValueW, RegSetValueExW, HKEY, HKEY_CLASSES_ROOT,
+        HKEY_CURRENT_USER, KEY_WRITE, REG_OPTION_NON_VOLATILE, REG_SZ, RRF_RT_REG_SZ,
     };
     use windows::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID;
 
@@ -144,6 +157,90 @@ mod win {
         set
     }
 
+    /// Registers `exe` for `scheme` under HKCU, in the installer's own format so
+    /// its uninstaller recognises the entry. False when a handler is in place.
+    #[cfg_attr(debug_assertions, allow(dead_code))]
+    pub fn register_scheme(scheme: &str, exe: &Path) -> windows::core::Result<bool> {
+        if handler(scheme).is_some_and(|command| works(&command)) {
+            return Ok(false);
+        }
+        let exe = exe.to_string_lossy();
+        let base = format!("Software\\Classes\\{scheme}");
+        set_default(&format!("{base}\\DefaultIcon"), &format!("\"{exe}\",0"))?;
+        let command = format!("\"{exe}\" \"%1\"");
+        set_default(&format!("{base}\\shell\\open\\command"), &command)?;
+        set_values(&base, &[("URL Protocol", ""), ("", "URL:WhatsApp link")])?;
+        Ok(true)
+    }
+
+    fn set_default(subkey: &str, value: &str) -> windows::core::Result<()> {
+        set_values(subkey, &[("", value)])
+    }
+
+    fn set_values(subkey: &str, values: &[(&str, &str)]) -> windows::core::Result<()> {
+        let subkey = wide(subkey);
+        let mut hkey = HKEY(std::ptr::null_mut());
+        unsafe {
+            RegCreateKeyExW(
+                HKEY_CURRENT_USER,
+                PCWSTR(subkey.as_ptr()),
+                None,
+                PCWSTR::null(),
+                REG_OPTION_NON_VOLATILE,
+                KEY_WRITE,
+                None,
+                &mut hkey,
+                None,
+            )
+            .ok()?;
+        }
+        let set = values.iter().try_for_each(|(n, v)| set_sz(hkey, n, v));
+        unsafe {
+            let _ = RegCloseKey(hkey);
+        }
+        set
+    }
+
+    /// The command Windows runs for `scheme`, per user or for the whole PC.
+    fn handler(scheme: &str) -> Option<String> {
+        let subkey = wide(&format!("{scheme}\\shell\\open\\command"));
+        let mut buf = [0u16; 2048];
+        let mut size = std::mem::size_of_val(&buf) as u32;
+        let read = unsafe {
+            RegGetValueW(
+                HKEY_CLASSES_ROOT,
+                PCWSTR(subkey.as_ptr()),
+                PCWSTR::null(),
+                RRF_RT_REG_SZ,
+                None,
+                Some(buf.as_mut_ptr().cast()),
+                Some(&mut size),
+            )
+        };
+        // A command too long for the buffer is still somebody's handler.
+        if read == windows::Win32::Foundation::ERROR_MORE_DATA {
+            return Some("?".into());
+        }
+        read.ok().ok()?;
+        let len = buf.iter().position(|c| *c == 0).unwrap_or(buf.len());
+        Some(String::from_utf16_lossy(&buf[..len])).filter(|s| !s.trim().is_empty())
+    }
+
+    /// Whether the program a command names is still there. When the path cannot
+    /// be told for sure, the handler is left alone.
+    fn works(command: &str) -> bool {
+        let command = command.trim();
+        let path = match command.strip_prefix('"') {
+            Some(rest) => rest.split('"').next().unwrap_or(rest),
+            None => match command.to_ascii_lowercase().find(".exe") {
+                Some(end) => &command[..end + 4],
+                None => return true,
+            },
+        };
+        let path = Path::new(path);
+        !path.is_absolute() || path.exists()
+    }
+
     /// One REG_SZ value; its data is the NUL-terminated UTF-16 bytes of `value`.
     fn set_sz(hkey: HKEY, name: &str, value: &str) -> windows::core::Result<()> {
         let name = wide(name);
@@ -152,5 +249,40 @@ mod win {
             std::slice::from_raw_parts(data.as_ptr() as *const u8, std::mem::size_of_val(&data[..]))
         };
         unsafe { RegSetValueExW(hkey, PCWSTR(name.as_ptr()), None, REG_SZ, Some(bytes)) }.ok()
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+        use windows::Win32::System::Registry::RegDeleteTreeW;
+
+        #[test]
+        fn a_dead_link_handler_is_replaced_and_a_working_one_is_kept() {
+            let scheme = format!("zeph-test-{}", std::process::id());
+            let base = format!("Software\\Classes\\{scheme}");
+            let exe = std::env::current_exe().unwrap();
+            let ours = format!("\"{}\" \"%1\"", exe.display());
+            // What another app's uninstaller leaves: the key without a command.
+            set_values(&base, &[("URL Protocol", "")]).unwrap();
+            let empty = (register_scheme(&scheme, &exe), handler(&scheme));
+            let other = Path::new("C:\\Other App\\other.exe");
+            let kept = (register_scheme(&scheme, other), handler(&scheme));
+            // Its program is gone.
+            let command = format!("{base}\\shell\\open\\command");
+            set_default(&command, "\"C:\\No Such App\\gone.exe\" \"%1\"").unwrap();
+            let gone = (register_scheme(&scheme, &exe), handler(&scheme));
+            let key = wide(&base);
+            let _ = unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, PCWSTR(key.as_ptr())) };
+            assert_eq!(empty, (Ok(true), Some(ours.clone())));
+            assert_eq!(kept, (Ok(false), Some(ours.clone())));
+            assert_eq!(gone, (Ok(true), Some(ours)));
+        }
+
+        #[test]
+        fn a_handler_with_an_unclear_path_is_left_alone() {
+            assert!(works("rundll32 something %1"));
+            assert!(works("other.exe %1"));
+            assert!(!works("C:\\No Such App\\gone.EXE %1"));
+        }
     }
 }
