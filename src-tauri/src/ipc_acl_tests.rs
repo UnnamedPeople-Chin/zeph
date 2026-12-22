@@ -30,6 +30,7 @@ const PAGE_COMMANDS: &[&str] = &[
     "switch_account",
     "zoom_step",
     "paste_clipboard",
+    "whats_new_seen",
 ];
 /// Commands only the local settings window may use.
 const SETTINGS_COMMANDS: &[&str] = &[
@@ -190,6 +191,8 @@ fn the_whatsapp_page_cannot_reach_settings_or_lock_commands() {
         .chain(LOCK_COMMANDS)
         .chain(PREVIEW_COMMANDS)
         .chain(&["open_settings"])
+        // What's new opens on the page, which may only report that it was read.
+        .filter(|cmd| **cmd != "whats_new_seen")
     {
         assert!(
             !allowed(&app, "wa-default", PAGE, cmd),
@@ -330,8 +333,6 @@ fn local_windows_keep_exactly_their_own_commands() {
             "the page must not reach {cmd}"
         );
     }
-    // what's new opens on the page, which reports that it was read
-    assert!(allowed(&app, "wa-default", PAGE, "whats_new_seen"));
     for cmd in [
         "shell_state",
         "toggle_privacy_blur",
