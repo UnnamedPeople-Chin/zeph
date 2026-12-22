@@ -24,7 +24,7 @@
   </p>
 </div>
 
-https://github.com/user-attachments/assets/44eac4bf-bb4d-4b3e-b0fe-c4ded301b882
+https://github.com/user-attachments/assets/5776620a-e257-4a11-8a6d-b25ccd95594e
 
 <p align="center"><sub>Zeph in one minute, with sound. The chats are sample data.</sub></p>
 
