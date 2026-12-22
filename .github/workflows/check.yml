@@ -79,6 +79,9 @@ jobs:
       - name: Settings icon tests
         run: node settings-ui/icons.test.mjs
 
+      - name: Page permission tests
+        run: node --test settings-ui/commands.test.mjs
+
       - name: mode menu tests
         run: node settings-ui/modes.test.mjs
 

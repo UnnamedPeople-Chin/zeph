@@ -95,8 +95,12 @@ fn on_the_page(app: &AppHandle, a: &str, b: &str) -> Result<Vec<Value>, String> 
     let toggle = json!({"test":"blur_switch_keeps_accounts_the_same","pass":both_on&&both_off,"both_on":both_on,"both_off":both_off});
 
     crate::sessions::open_panel(app, Some("main")).map_err(|e| e.to_string())?;
-    let settings = app.get_webview("settings").ok_or("missing settings")?;
-    crate::commands::open_privacy_blur(settings, app.clone())?;
+    // By its button: that also takes the page's permission to call the command.
+    eval(
+        app,
+        "settings",
+        "document.getElementById('choose_blur').click();true",
+    )?;
     let panel = "document.querySelector('[data-zeph=privacy]').shadowRoot.querySelector('.panel')";
     let shown = wait_until(|| is(&lead, &format!("!{panel}.hidden")));
     let look = eval(app, &lead, &format!("{text}({panel}.querySelector('.l')).concat(getComputedStyle({panel}).backgroundColor,getComputedStyle(document.documentElement).getPropertyValue('--zeph-card'))"))?;
@@ -582,17 +586,21 @@ pub fn start(app: &AppHandle) {
             result.push(json!({"test":"lock_preferences_persist","pass":config.lock_on_launch&&config.lock_on_hide&&config.idle_secs==120}));
             // Off again: at an unattended computer the idle lock would act mid-run.
             crate::commands::set_app_lock_options(panel.clone(), app.clone(), true, true, 0)?;
+            // From the page, which also takes its permission to call the command.
             let auto = |password: &str| {
-                tauri::async_runtime::block_on(crate::commands::set_auto_unlock(
-                    panel.clone(),
-                    app.clone(),
-                    Some(password.into()),
-                ))
+                let call = format!("window.__auto='';invoke('set_auto_unlock',{{password:{password:?}}}).then(()=>window.__auto='ok',e=>window.__auto=String(e));true");
+                let answer = || eval(&app, "settings", "window.__auto").unwrap_or_default();
+                let _ = eval(&app, "settings", &call);
+                wait_until(|| answer().len() > 2);
+                answer()
             };
-            let refused = auto("wrong").is_err() && !crate::applock::load(&app).auto_unlock;
-            auto("smoke-new")?;
+            let wrong = auto("wrong");
+            let refused = !wrong.contains("ok")
+                && !wrong.contains("allowed")
+                && !crate::applock::load(&app).auto_unlock;
+            let right = auto("smoke-new");
             let c = crate::applock::load(&app);
-            result.push(json!({"test":"auto_unlock_takes_the_current_password","pass":refused&&c.auto_unlock&&c.password_len==9}));
+            result.push(json!({"test":"auto_unlock_takes_the_current_password","pass":refused&&c.auto_unlock&&c.password_len==9,"wrong":wrong,"right":right}));
             crate::dlog::log("smoke: on_the_page");
             let other = crate::accounts::window_label(&b.id);
             result.extend(on_the_page(&app, &label, &other)?);
