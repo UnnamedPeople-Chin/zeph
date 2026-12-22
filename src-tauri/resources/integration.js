@@ -52,7 +52,7 @@
     var style=document.createElement("style");style.textContent=`
       :host{color:inherit;font:13px system-ui}*{box-sizing:border-box}
       button{font:inherit;cursor:pointer;border:0;background:transparent;color:inherit}
-      button:hover{background:light-dark(#0a0a0a0a,#ffffff14)}button:focus-visible{outline:2px solid var(--zeph-accent,#06b6d4);outline-offset:2px}
+      button:hover{background:#8080801f;background:light-dark(#0a0a0a0a,#ffffff14)}button:focus-visible{outline:2px solid var(--zeph-accent,#06b6d4);outline-offset:2px}
       .bar{display:flex;align-items:center;gap:4px;flex:none;height:40px}
       .bar>button{display:inline-flex;align-items:center;justify-content:center;flex:none;height:40px;min-width:40px;padding:8px;border-radius:50%}
       .bar>.account{position:relative;gap:6px;border-radius:20px}
@@ -61,10 +61,10 @@
       .badge{flex:none;min-width:16px;height:16px;padding:0 4px;border-radius:9px;background:var(--zeph-accent,#06b6d4);color:#0a0a0a;font:10px/16px system-ui;text-align:center}
       :host([data-compact="true"]) .badge{position:absolute;inset-inline-end:0;top:0}
       [hidden]{display:none!important}svg{width:24px;height:24px;flex:none;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-      dialog{color:light-dark(#101b2d,#e8eef8);background:light-dark(#fff,var(--zeph-menu,#131e31));border:1px solid #8884;border-radius:12px;box-shadow:0 8px 28px #0005;width:320px;max-width:calc(100vw - 24px);max-height:calc(100vh - 24px);overflow:auto;overscroll-behavior:contain;padding:12px 6px 6px;inset:auto;margin:0;scrollbar-width:thin;scrollbar-color:rgba(134,150,160,.45) transparent}
+      dialog{color:var(--zeph-fg,light-dark(#101b2d,#e8eef8));background:var(--zeph-card,light-dark(#fff,#131e31));border:1px solid #8884;border-radius:12px;box-shadow:0 8px 28px #0005;width:320px;max-width:calc(100vw - 24px);max-height:calc(100vh - 24px);overflow:auto;overscroll-behavior:contain;padding:12px 6px 6px;inset:auto;margin:0;scrollbar-width:thin;scrollbar-color:rgba(134,150,160,.45) transparent}
       dialog::-webkit-scrollbar{width:8px}dialog::-webkit-scrollbar-track{background:transparent}dialog::-webkit-scrollbar-thumb{background-color:rgba(134,150,160,.45);border:2px solid transparent;border-radius:4px;background-clip:padding-box}
       dialog::backdrop{background:transparent}dialog button{overflow-wrap:anywhere;display:block;width:100%;text-align:start;margin:2px 0;padding:10px 14px;border-radius:8px}
-      h2{font-size:16px;font-weight:600;margin:4px 14px 10px}p{overflow-wrap:anywhere;font-size:12px;color:light-dark(#51617a,#a3b3cb);margin:12px 14px 8px}dialog [aria-current=true]{background:color-mix(in srgb,var(--zeph-accent,#06b6d4) 16%,light-dark(#fff,var(--zeph-menu,#131e31)));font-weight:600}
+      h2{font-size:16px;font-weight:600;margin:4px 14px 10px}p{overflow-wrap:anywhere;font-size:12px;color:var(--zeph-dim,light-dark(#51617a,#a3b3cb));margin:12px 14px 8px}dialog [aria-current=true]{background:color-mix(in srgb,var(--zeph-accent,#06b6d4) 16%,transparent);font-weight:600}
     `;
     var bar=document.createElement("span");bar.className="bar";
     accountButton=button("Contas",function(){draw();if(!menu.open)menu.showModal();positionMenu();accountButton.setAttribute("aria-expanded","true");var b=menu.querySelector("button");if(b)b.focus();});accountButton.className="account";accountButton.textContent="";
