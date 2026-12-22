@@ -4,6 +4,14 @@ All notable changes to Zeph. Each release's full notes are on the
 [Releases page](https://github.com/UnnamedPeople-Chin/zeph/releases), and
 Zeph shows them in **Settings → System → About Zeph** when an update is ready.
 
+## 1.2.1 — 2026-12-22
+
+### Fixed
+
+- Checking for updates works on a shared connection, such as a campus or office
+  network, after GitHub's hourly limit is used up. It used to stop with
+  "Network error: http status: 403".
+
 ## 1.2.0 — 2026-12-22
 
 ### Added
