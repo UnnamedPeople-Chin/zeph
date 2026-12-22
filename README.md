@@ -260,6 +260,12 @@ cargo tauri build -- --locked
 
 ---
 
+## 🤝 Contributing
+
+Bug reports, ideas and pull requests are welcome, in English or Indonesian. [CONTRIBUTING.md](CONTRIBUTING.md) explains the branches, commits and checks. Report security problems privately, as [SECURITY.md](SECURITY.md) describes.
+
+---
+
 ## 👥 Team & Credits
 
 <table>
