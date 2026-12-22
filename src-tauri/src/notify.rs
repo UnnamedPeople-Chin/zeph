@@ -445,8 +445,13 @@ fn deliver_event(
     } else {
         None
     };
-    let (title, body, icon) =
-        delivery_content(unlocked, attributed_title(app, label, &title), body, icon);
+    // On Windows the account is named next to the picture (`toast_picture`).
+    let title = if cfg!(windows) && icon.is_some() {
+        title
+    } else {
+        attributed_title(app, label, &title)
+    };
+    let (title, body, icon) = delivery_content(unlocked, title, body, icon);
     #[cfg(windows)]
     let page_id = if unlocked {
         page_id
@@ -484,18 +489,19 @@ fn deliver_event(
         );
     }
 }
+fn account_name(f: &crate::accounts::AccountsFile, label: &str) -> Option<String> {
+    let id = crate::accounts::id_from_label(label)?;
+    f.accounts
+        .iter()
+        .find(|a| a.id == id)
+        .map(|a| a.name.clone())
+}
 fn attributed_title(app: &AppHandle, label: &str, title: &str) -> String {
     let f = crate::accounts::load(app);
-    if f.accounts.len() > 1 {
-        if let Some(a) = f
-            .accounts
-            .iter()
-            .find(|a| Some(a.id.as_str()) == crate::accounts::id_from_label(label))
-        {
-            return format!("{}: {title}", a.name);
-        }
+    match account_name(&f, label) {
+        Some(name) if f.accounts.len() > 1 => format!("{name}: {title}"),
+        _ => title.into(),
     }
-    title.into()
 }
 
 pub fn unread_increased(app: &AppHandle, label: &str, n: u32) {
@@ -723,6 +729,14 @@ fn escape_xml(s: &str) -> String {
         .replace('\'', "&apos;")
 }
 
+/// The last line of a toast: the chat's picture, about as tall as the text, and
+/// the account. In the toast's own picture slot Windows draws it large, before
+/// the message.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn toast_picture(url: &str, account: &str) -> String {
+    format!("<group><subgroup hint-weight=\"1\"><image hint-crop=\"circle\" hint-removeMargin=\"true\" src=\"{}\"/></subgroup><subgroup hint-weight=\"12\" hint-textStacking=\"center\"><text hint-style=\"captionSubtle\">{}</text></subgroup></group>", escape_xml(url), escape_xml(account))
+}
+
 /// Toast XML for a message. Windows plays its default notification sound unless
 /// the XML carries a silent audio element; Settings → Notifications →
 /// Notification sound decides that.
@@ -921,10 +935,10 @@ fn windows_toast(
                 .as_ref()
                 .and_then(|p| tauri::Url::from_file_path(p).ok())
                 .map(|u| {
-                    format!(
-                        "<image placement=\"appLogoOverride\" hint-crop=\"circle\" src=\"{}\"/>",
-                        escape_xml(u.as_str())
-                    )
+                    let name = account
+                        .as_deref()
+                        .and_then(|label| account_name(&crate::accounts::load(&app), label));
+                    toast_picture(u.as_str(), name.as_deref().unwrap_or("Zeph"))
                 })
                 .unwrap_or_default();
             document.LoadXml(&HSTRING::from(toast_xml(&title, &body, &image, silent)))?;
@@ -1101,6 +1115,19 @@ mod tests {
     #[test]
     fn notification_xml_cannot_be_broken_by_message_content() {
         assert_eq!(escape_xml("<&\"'\0"), "&lt;&amp;&quot;&apos;");
+    }
+    #[test]
+    fn the_picture_is_a_small_last_line_with_the_account() {
+        let xml = toast_xml(
+            "Bob",
+            "hi",
+            &toast_picture("file:///a&b.png", "Work <1>"),
+            false,
+        );
+        assert!(xml.contains("<text>hi</text><group>"));
+        assert!(xml.contains("src=\"file:///a&amp;b.png\""));
+        assert!(xml.contains("Work &lt;1&gt;</text>"));
+        assert!(!xml.contains("appLogoOverride"));
     }
     #[test]
     fn toast_sound_obeys_the_setting() {

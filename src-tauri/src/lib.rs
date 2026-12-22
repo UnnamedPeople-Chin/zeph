@@ -302,7 +302,7 @@ pub fn run() {
             commands::bug_report,
             commands::open_bug_report_page,
             commands::open_log_folder,
-            commands::whats_new,
+            commands::set_auto_unlock,
             commands::open_privacy_blur,
             commands::whats_new_seen,
             commands::unlock_password,

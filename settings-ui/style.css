@@ -322,11 +322,6 @@ button.result:focus-visible { outline-offset: -3px; }
 .wave-mark.is-busy path:nth-child(3) { animation-delay: calc(var(--motion-loop) / -1.5); }
 @keyframes wave-draw { from { stroke-dashoffset: 1; } }
 @keyframes wave-flow { to { stroke-dashoffset: -1; } }
-.dlg.whats-new { max-width: 520px; padding: 24px; }
-.wn-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
-.wn-kicker { margin: 0; font-size: 13px; font-weight: 600; color: var(--accent-text); font-variant-numeric: tabular-nums; }
-.dlg.whats-new h2 { font-size: 18px; margin: 4px 0 8px; text-wrap: balance; }
-.wn-notes { max-height: min(52vh, 420px); overflow-y: auto; overscroll-behavior: contain; }
 .keys { flex: none; font: 12px ui-monospace, Menlo, Consolas, monospace; background: var(--hover); padding: 4px 8px; border-radius: 6px; white-space: nowrap; }
 .report-preview { margin-top: 12px; }
 .report-preview summary { cursor: pointer; font-size: 13px; color: var(--accent-text); padding: 6px 0; }

@@ -10,6 +10,9 @@
   var WORDS = {
     title: ["Desfoque de privacidade", "Privacy blur", "Desenfoque de privacidad", "تمويه الخصوصية", "Buram privasi"],
     close: ["Fechar", "Close", "Cerrar", "إغلاق", "Tutup"],
+    fold: ["Recolher", "Collapse", "Contraer", "طي", "Ciutkan"],
+    unfold: ["Expandir", "Expand", "Expandir", "توسيع", "Perluas"],
+    move: ["Arraste para mover", "Drag to move", "Arrastra para mover", "اسحب للتحريك", "Seret untuk memindahkan"],
     on: ["Ativar desfoque", "Enable blur", "Activar desenfoque", "تفعيل التمويه", "Aktifkan buram"],
     isOff: ["Desligado: nada está desfocado.", "Off: nothing is blurred.", "Desactivado: nada está desenfocado.", "متوقف: لا شيء مموّه.", "Mati: tidak ada yang diburamkan."],
     isOn: ["Passe o mouse sobre algo para ler.", "Point at something to read it.", "Pasa el ratón sobre algo para leerlo.", "مرّر المؤشر فوق أي شيء لقراءته.", "Arahkan kursor ke sesuatu untuk membacanya."],
@@ -59,9 +62,10 @@
       chat: { on: false, amt: 8 }, preview: { on: true, amt: 8 }, media: { on: true, amt: 12 },
       gallery: { on: true, amt: 12 }, input: { on: true, amt: 6 },
       avatars: { on: false, amt: 8 }, names: { on: false, amt: 8 }
-    }
+    },
+    pos: { x: -1, y: -1 } // -1: where the panel first opens
   };
-  var cfg = load(), idleTimer = 0, styleEl, panel, panelRoot, first, back, syncs = [];
+  var cfg = load(), idleTimer = 0, styleEl, panel, panelRoot, first, back, folded = false, syncs = [];
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
   function merge(base, over) {
@@ -130,6 +134,7 @@
   var ICONS = {
     title: "M9.88 9.88a3 3 0 1 0 4.24 4.24 M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68 M6.61 6.61A13.53 13.53 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61 M2 2l20 20",
     close: "M18 6 6 18 M6 6l12 12",
+    fold: "M18 15l-6-6-6 6",
     chat: "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z",
     preview: "M4 6h16 M4 12h10 M4 18h13",
     media: "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M21 15l-5-5L5 21 M8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z",
@@ -145,14 +150,15 @@
   var PANEL_CSS =
     "*{box-sizing:border-box}[hidden]{display:none!important}" +
     ".panel{position:fixed;inset-inline-end:12px;top:12px;z-index:2147483647;display:flex;flex-direction:column;width:360px;max-width:calc(100vw - 24px);max-height:calc(100vh - 24px);overflow:hidden;color-scheme:var(--zeph-scheme,light dark);background:var(--zeph-card,light-dark(#fff,#131e31));color:var(--zeph-fg,light-dark(#101b2d,#e8eef8));border:1px solid var(--zeph-line,light-dark(#d3deec,#24344e));border-radius:var(--zeph-radius,14px);box-shadow:0 12px 40px #0006;font:400 14px/1.4 system-ui,-apple-system,BlinkMacSystemFont,\"Segoe UI\",Roboto,sans-serif;text-align:start;-webkit-font-smoothing:antialiased}" +
-    ".head{display:flex;align-items:center;gap:10px;flex:none;padding:10px 10px 10px 16px;font-weight:600}.head span{flex:1}[dir=rtl] .head{padding:10px 16px 10px 10px}" +
+    ".head{display:flex;align-items:center;gap:4px;flex:none;padding:10px 10px 10px 16px;font-weight:600;cursor:grab;touch-action:none;user-select:none}.head:active{cursor:grabbing}.head>span{margin-inline-start:6px}.head span{flex:1}[dir=rtl] .head{padding:10px 16px 10px 10px}" +
     "svg{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}" +
     ".head svg,.row>svg{color:var(--zeph-dim,light-dark(#51617a,#a3b3cb))}" +
     "button{font:inherit;color:inherit;border:0;cursor:pointer}" +
     ".close{display:grid;place-items:center;width:32px;height:32px;padding:0;border-radius:var(--zeph-pill,20px);background:transparent}" +
-    ".body{min-height:0;padding:0 8px 8px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}" +
+    ".fold svg{transition:transform .15s ease-out}[data-folded=true] .fold svg{transform:rotate(180deg)}[data-folded=true] .body{display:none}" +
+    ".top{flex:none;padding:0 8px 8px}.body{min-height:0;padding:0 8px 8px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}" +
     "h2{margin:14px 8px 6px;font-size:12px;line-height:1.4;font-weight:600;color:var(--zeph-dim,light-dark(#51617a,#a3b3cb))}" +
-    ".row{display:flex;align-items:center;gap:12px;min-height:44px;padding:6px 8px;border-radius:calc(var(--zeph-radius,14px) - 8px)}.row+.row,.amt+.row{border-top:0}" +
+    "h2:first-child{margin-top:6px}.row{display:flex;align-items:center;gap:12px;min-height:44px;padding:6px 8px;border-radius:calc(var(--zeph-radius,14px) - 8px)}.row+.row,.amt+.row{border-top:0}" +
     ".l{flex:1;min-width:0;text-wrap:pretty}.l small{display:block;margin-top:1px;font-size:12px;color:var(--zeph-dim,light-dark(#51617a,#a3b3cb))}" +
     ".main{padding:10px 12px;border-radius:calc(var(--zeph-radius,14px) - 4px);background:var(--zeph-hover,light-dark(#e2eaf5,#1b2940))}.main .l b{font-weight:600}" +
     ".value{direction:ltr;flex:none;min-width:52px;height:28px;padding:0 8px;border-radius:var(--zeph-pill,20px);background:transparent;color:var(--zeph-ink,light-dark(#0b6580,#22d3ee));font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}" +
@@ -164,7 +170,7 @@
     "button:focus-visible,input:focus-visible{outline:2px solid var(--zeph-ink,light-dark(#0b6580,#22d3ee));outline-offset:2px}" +
     "@media(hover:hover){.close:hover,.row:not(.main):hover{background:var(--zeph-hover,light-dark(#e2eaf5,#1b2940))}.value:hover{background:color-mix(in srgb,var(--zeph-fill,#22d3ee) 16%,transparent)}}" +
     "@media(forced-colors:active){.sw{border:1px solid ButtonText}.sw::after{background:ButtonText}.sw[aria-checked=true]{background:Highlight}}" +
-    "@media(prefers-reduced-motion:reduce){.sw,.sw::after{transition:none}}";
+    "@media(prefers-reduced-motion:reduce){.sw,.sw::after,.fold svg{transition:none}}";
 
   function el(tag, props, kids) {
     var e = document.createElement(tag);
@@ -224,7 +230,15 @@
     p.setAttribute("dir", window.__WR_LANG === "ar" ? "rtl" : "ltr");
     var x = el("button", { "class": "close", type: "button", "aria-label": L("close"), title: L("close") }, [icon("close")]);
     x.addEventListener("click", function () { show(false); });
-    p.appendChild(el("div", { "class": "head" }, [icon("title"), el("span", { text: L("title") }), x]));
+    var fold = el("button", { "class": "close fold", type: "button" }, [icon("fold")]);
+    fold.addEventListener("click", function () { folded = !folded; sync(); place(); });
+    syncs.push(function () {
+      p.setAttribute("data-folded", String(folded));
+      ["aria-label", "title"].forEach(function (k) { fold.setAttribute(k, L(folded ? "unfold" : "fold")); });
+    });
+    var head = el("div", { "class": "head", title: L("move") }, [icon("title"), el("span", { text: L("title") }), fold, x]);
+    head.addEventListener("pointerdown", function (e) { if (!e.button && !e.target.closest("button")) drag(head, e); });
+    p.appendChild(head);
 
     var body = el("div", { "class": "body" }), hint = el("small");
     function add(parts) { parts.forEach(function (part) { body.appendChild(part); }); }
@@ -232,7 +246,9 @@
     main.setAttribute("aria-describedby", "zeph-blur-hint");
     hint.setAttribute("id", "zeph-blur-hint");
     syncs.push(function () { hint.textContent = L(cfg.on ? "isOn" : "isOff"); });
-    add([el("div", { "class": "row main" }, [el("span", { "class": "l" }, [el("b", { id: "zeph-blur-on", text: L("on") }), hint]), main])]);
+    p.appendChild(el("div", { "class": "top" }, [
+      el("div", { "class": "row main" }, [el("span", { "class": "l" }, [el("b", { id: "zeph-blur-on", text: L("on") }), hint]), main])
+    ]));
     first = main;
 
     add([el("h2", { text: L("what") })]);
@@ -262,18 +278,40 @@
     root.append(el("style", { text: PANEL_CSS }), panel);
     document.documentElement.appendChild(panelRoot);
   }
+  // The panel covers part of the chat: its title moves it, and it folds down to
+  // the main switch. It always stays whole inside the window.
+  function inside(p) {
+    return {
+      x: num(p.x, 12, Math.max(12, window.innerWidth - panel.offsetWidth - 12)),
+      y: num(p.y, 12, Math.max(12, window.innerHeight - panel.offsetHeight - 12))
+    };
+  }
+  function place() {
+    if (cfg.pos.x < 0) return;
+    var p = inside(cfg.pos);
+    panel.style.inset = p.y + "px auto auto " + p.x + "px";
+  }
+  function drag(head, e) {
+    var r = panel.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
+    head.setPointerCapture(e.pointerId);
+    head.onpointermove = function (m) { cfg.pos = inside({ x: m.clientX - dx, y: m.clientY - dy }); place(); };
+    head.onlostpointercapture = function () { head.onpointermove = null; save(); };
+  }
+  window.addEventListener("resize", function () { if (panel && !panel.hidden) place(); });
   function show(open) {
     if (!panel) build();
     if (panel.hidden === !open) return;
     panel.hidden = !open;
     if (open) {
+      folded = false; sync(); place();
       back = document.activeElement;
       if (first && first.focus) first.focus({ preventScroll: true });
-    } else if (back && back.focus) { back.focus({ preventScroll: true }); back = null; }
+    } else {
+      // Not when the person already went on to write in a chat.
+      if (back && back.focus && document.activeElement === panelRoot) back.focus({ preventScroll: true });
+      back = null;
+    }
   }
-  document.addEventListener("pointerdown", function (e) {
-    if (panel && !panel.hidden && e.target !== panelRoot) { back = null; show(false); }
-  }, true);
 
   // WhatsApp renames its hooks now and then, and a target that is gone blurs
   // nothing without a word. The log gets how many elements each group finds:

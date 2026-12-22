@@ -21,8 +21,7 @@ pub struct AppLockConfig {
     pub auto_unlock: bool,
     /// How many characters the password has, as the lock page counts them. Kept
     /// only for `auto_unlock`, so that a password is tried once when it is complete
-    /// and not at every key, which the limit on wrong guesses would stop. 0 == not
-    /// known yet: the next unlock tells.
+    /// and not at every key, which the limit on wrong guesses would stop.
     pub password_len: u32,
 }
 
@@ -48,10 +47,9 @@ impl AppLockConfig {
         self.enabled && self.password_phc.is_some()
     }
     /// Note the length of the right password, or forget it while `auto_unlock` is
-    /// off. True when that changed something to save.
-    pub fn note_password(&mut self, len: u32) -> bool {
-        let len = if self.auto_unlock { len } else { 0 };
-        std::mem::replace(&mut self.password_len, len) != len
+    /// off.
+    pub fn note_password(&mut self, len: u32) {
+        self.password_len = if self.auto_unlock { len } else { 0 };
     }
     pub fn should_lock_on_launch(&self) -> bool {
         self.is_active() && self.lock_on_launch
@@ -264,14 +262,13 @@ mod tests {
     #[test]
     fn the_password_length_is_kept_only_for_auto_unlock() {
         let mut c = AppLockConfig::default();
-        assert!(!c.note_password(password_len("segredo")));
+        c.note_password(password_len("segredo"));
         assert_eq!(c.password_len, 0);
         c.auto_unlock = true;
-        assert!(c.note_password(password_len("segredo")));
+        c.note_password(password_len("segredo"));
         assert_eq!(c.password_len, 7);
-        assert!(!c.note_password(7), "nothing new to save");
         c.auto_unlock = false;
-        assert!(c.note_password(7));
+        c.note_password(7);
         assert_eq!(c.password_len, 0);
         // as `value.length` counts it: an emoji is two
         assert_eq!(password_len("açaí😀"), 6);

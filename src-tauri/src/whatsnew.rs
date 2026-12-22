@@ -1,8 +1,7 @@
 //! "What's new" after an update: this version's section of CHANGELOG.md,
 //! built into the app (no network), shown once over WhatsApp, in the account on
 //! screen. It waits until the window is visible and the app lock is open, so a
-//! locked or tray-only start never pops it up. With Zeph's elements on WhatsApp's
-//! page turned off (Settings -> Look) it opens in Settings instead.
+//! locked or tray-only start never pops it up.
 //!
 //! `whats-new.json` in the config folder remembers the last version shown. A
 //! fresh install has nothing to announce and only records its version; an
@@ -101,10 +100,6 @@ pub fn announce(app: &AppHandle) {
         let Some(view) = crate::sessions::on_screen(&app) else {
             continue;
         };
-        if !crate::settings::load(&app).page_overlays {
-            crate::window::open_settings_window(&app);
-            return;
-        }
         // Again every second: the page may still be loading, or load again.
         if let Some(script) = notes(&app).map(|info| script(&info)) {
             let _ = view.eval(script);
@@ -125,12 +120,6 @@ fn notes(app: &AppHandle) -> Option<serde_json::Value> {
         "ok": crate::i18n::tr("Entendi"),
         "rtl": crate::i18n::current() == crate::i18n::Lang::Ar,
     }))
-}
-
-/// The notes for Settings, while they are pending and WhatsApp's page is off limits.
-pub fn pending(app: &AppHandle) -> Option<serde_json::Value> {
-    let here = PENDING.load(Ordering::SeqCst) && !crate::settings::load(app).page_overlays;
-    here.then(|| notes(app)).flatten()
 }
 
 /// The person closed the notes: never show this version's again.

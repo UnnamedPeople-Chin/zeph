@@ -116,14 +116,20 @@ test('Esc closes the panel and does not reach WhatsApp, which would close the ch
   assert.equal(h.panel.hidden, true);
 });
 
-test('a click outside closes the panel, one inside does not', () => {
+test('the panel stays open while the chats are used, and folds down to the main switch', () => {
   const h = opened();
-  const host = h.html.children.find((n) => n.attrs['data-zeph'] === 'privacy');
   h.window.__zephPrivacy.panel();
-  h.docListeners.pointerdown({ target: host });
-  assert.equal(h.panel.hidden, false);
-  h.docListeners.pointerdown({ target: h.document.body });
-  assert.equal(h.panel.hidden, true);
+  assert.equal(h.docListeners.pointerdown, undefined, 'a click on a chat must not close it');
+  const fold = h.nodes().find((n) => n.attrs.class === 'close fold');
+  assert.equal(fold.attrs['aria-label'], 'Collapse');
+  fold.on.click();
+  assert.equal(h.panel.attrs['data-folded'], 'true');
+  assert.equal(fold.attrs['aria-label'], 'Expand');
+  const top = h.panel.children.find((n) => n.attrs.class === 'top');
+  assert.ok(walk(top).some((n) => n.attrs.role === 'switch'), 'the main switch is outside the part that folds');
+  h.window.__zephPrivacy.panel();
+  h.window.__zephPrivacy.panel();
+  assert.equal(h.panel.attrs['data-folded'], 'false', 'opens whole again');
 });
 
 test('toggle tells the new state, for the other accounts', () => {

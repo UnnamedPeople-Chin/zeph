@@ -533,13 +533,12 @@
     // settings: privacy page
     "Bloqueio": "Lock",
     "Desbloquear sem apertar Enter": "Unlock without pressing Enter",
-    "Abre assim que a senha estiver completa. O Zeph guarda quantos caracteres ela tem; vale depois do próximo desbloqueio.": "Opens as soon as the password is complete. Zeph stores how many characters it has; works after your next unlock.",
+    "Abre assim que a senha estiver completa. O Zeph guarda quantos caracteres ela tem.": "Opens as soon as the password is complete. Zeph stores how many characters it has.",
+    "Informe sua senha atual. O Zeph guarda só quantos caracteres ela tem.": "Enter your current password. Zeph only stores how many characters it has.",
+    "Ativar": "Turn on",
     "O que desfocar": "What to blur",
     "Escolha o que fica desfocado no WhatsApp, a intensidade e quando.": "Choose what gets blurred in WhatsApp, how strongly and when.",
     "Escolher…": "Choose…",
-    // settings: what's new after an update (whatsnew.js)
-    "Novidades desta versão": "What's new in this version",
-    "Entendi": "Got it",
   };
 
 
@@ -1051,13 +1050,12 @@
     // settings: privacy page
     "Bloqueio": "Bloqueo",
     "Desbloquear sem apertar Enter": "Desbloquear sin pulsar Intro",
-    "Abre assim que a senha estiver completa. O Zeph guarda quantos caracteres ela tem; vale depois do próximo desbloqueio.": "Se abre en cuanto la contraseña está completa. Zeph guarda cuántos caracteres tiene; funciona después del próximo desbloqueo.",
+    "Abre assim que a senha estiver completa. O Zeph guarda quantos caracteres ela tem.": "Se abre en cuanto la contraseña está completa. Zeph guarda cuántos caracteres tiene.",
+    "Informe sua senha atual. O Zeph guarda só quantos caracteres ela tem.": "Introduce tu contraseña actual. Zeph solo guarda cuántos caracteres tiene.",
+    "Ativar": "Activar",
     "O que desfocar": "Qué desenfocar",
     "Escolha o que fica desfocado no WhatsApp, a intensidade e quando.": "Elige qué se desenfoca en WhatsApp, con qué intensidad y cuándo.",
     "Escolher…": "Elegir…",
-    // settings: what's new after an update (whatsnew.js)
-    "Novidades desta versão": "Novedades de esta versión",
-    "Entendi": "Entendido",
   };
 
   // Arabic and Indonesian; a key missing here falls back to English.
@@ -1567,13 +1565,12 @@
     // settings: privacy page
     "Bloqueio": "القفل",
     "Desbloquear sem apertar Enter": "فتح القفل دون الضغط على Enter",
-    "Abre assim que a senha estiver completa. O Zeph guarda quantos caracteres ela tem; vale depois do próximo desbloqueio.": "يُفتح فور اكتمال كلمة المرور. يحفظ Zeph عدد أحرفها؛ ويعمل بعد فتح القفل في المرة القادمة.",
+    "Abre assim que a senha estiver completa. O Zeph guarda quantos caracteres ela tem.": "يُفتح فور اكتمال كلمة المرور. يحفظ Zeph عدد أحرفها.",
+    "Informe sua senha atual. O Zeph guarda só quantos caracteres ela tem.": "أدخل كلمة مرورك الحالية. يحفظ Zeph عدد أحرفها فقط.",
+    "Ativar": "تفعيل",
     "O que desfocar": "ما الذي يُموَّه",
     "Escolha o que fica desfocado no WhatsApp, a intensidade e quando.": "اختر ما يُموَّه في واتساب وشدته ومتى.",
     "Escolher…": "اختيار…",
-    // settings: what's new after an update (whatsnew.js)
-    "Novidades desta versão": "ما الجديد في هذا الإصدار",
-    "Entendi": "حسنًا",
   };
 
   var ID = {
@@ -2082,13 +2079,12 @@
     // settings: privacy page
     "Bloqueio": "Kunci",
     "Desbloquear sem apertar Enter": "Buka kunci tanpa menekan Enter",
-    "Abre assim que a senha estiver completa. O Zeph guarda quantos caracteres ela tem; vale depois do próximo desbloqueio.": "Terbuka begitu kata sandinya lengkap. Zeph menyimpan jumlah karakternya; berlaku setelah Anda membuka kunci sekali lagi.",
+    "Abre assim que a senha estiver completa. O Zeph guarda quantos caracteres ela tem.": "Terbuka begitu kata sandinya lengkap. Zeph menyimpan jumlah karakternya.",
+    "Informe sua senha atual. O Zeph guarda só quantos caracteres ela tem.": "Masukkan kata sandi Anda saat ini. Zeph hanya menyimpan jumlah karakternya.",
+    "Ativar": "Aktifkan",
     "O que desfocar": "Yang diburamkan",
     "Escolha o que fica desfocado no WhatsApp, a intensidade e quando.": "Pilih apa yang diburamkan di WhatsApp, seberapa kuat, dan kapan.",
     "Escolher…": "Pilih…",
-    // settings: what's new after an update (whatsnew.js)
-    "Novidades desta versão": "Yang baru di versi ini",
-    "Entendi": "Oke, paham",
   };
 
   var TABLES = { en: EN, es: ES, ar: AR, id: ID };

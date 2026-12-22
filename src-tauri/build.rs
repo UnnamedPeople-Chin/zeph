@@ -84,7 +84,7 @@ fn main() {
             "bug_report",
             "open_bug_report_page",
             "open_log_folder",
-            "whats_new",
+            "set_auto_unlock",
             "open_privacy_blur",
             "whats_new_seen",
             // settings window and lock screen

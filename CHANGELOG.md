@@ -9,8 +9,8 @@ Zeph shows them in **Settings → System → About Zeph** when an update is read
 ### Added
 
 - **Unlock without pressing Enter**: Zeph opens as soon as your password is
-  complete. Off by default, in Settings → Privacy. While it is on, Zeph stores
-  how many characters the password has.
+  complete. Off by default, in Settings → Privacy. Turning it on asks for the
+  password once, and Zeph stores only how many characters it has.
 - Settings → Privacy opens the privacy blur options, which only a shortcut and
   a menu led to before.
 
@@ -18,7 +18,10 @@ Zeph shows them in **Settings → System → About Zeph** when an update is read
 
 - What's new opens over WhatsApp right after an update, not in Settings.
 - The privacy blur panel has Zeph's look: icons, your accent and background,
-  and all five languages. It opens at the top, clear of the message box.
+  and all five languages. Drag it by its title to move it, or collapse it to
+  its main switch, to see the chat behind it.
+- Windows notifications show the chat's picture small in the last line, next to
+  the account, instead of large before the message.
 
 ### Fixed
 

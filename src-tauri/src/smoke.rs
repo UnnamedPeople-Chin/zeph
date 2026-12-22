@@ -51,6 +51,10 @@ fn on_the_page(app: &AppHandle, a: &str, b: &str) -> Result<Vec<Value>, String> 
     let other = if lead == a { b } else { a };
     let text = "(e=>{const c=getComputedStyle(e);return [c.fontFamily.split(',')[0],c.fontSize]})";
 
+    // With the account bar, whose settings also say "nothing of Zeph on the page".
+    let mut settings = crate::settings::load(app);
+    settings.nav_style = "top".into();
+    crate::settings::save(app, &settings).map_err(|e| e.to_string())?;
     let notes = "document.querySelector('[data-zeph=whats-new]')";
     crate::whatsnew::announce(app);
     let start = std::time::Instant::now();
@@ -572,19 +576,23 @@ pub fn start(app: &AppHandle) {
                 "smoke-new".into(),
                 "smoke-new".into(),
             ))?;
-            crate::commands::set_app_lock_options(
-                panel.clone(),
-                app.clone(),
-                true,
-                true,
-                120,
-                false,
-            )?;
+            crate::commands::set_app_lock_options(panel.clone(), app.clone(), true, true, 120)?;
             let config = crate::applock::load(&app);
             crate::dlog::log("smoke: lock_preferences_persist");
             result.push(json!({"test":"lock_preferences_persist","pass":config.lock_on_launch&&config.lock_on_hide&&config.idle_secs==120}));
             // Off again: at an unattended computer the idle lock would act mid-run.
-            crate::commands::set_app_lock_options(panel.clone(), app.clone(), true, true, 0, true)?;
+            crate::commands::set_app_lock_options(panel.clone(), app.clone(), true, true, 0)?;
+            let auto = |password: &str| {
+                tauri::async_runtime::block_on(crate::commands::set_auto_unlock(
+                    panel.clone(),
+                    app.clone(),
+                    Some(password.into()),
+                ))
+            };
+            let refused = auto("wrong").is_err() && !crate::applock::load(&app).auto_unlock;
+            auto("smoke-new")?;
+            let c = crate::applock::load(&app);
+            result.push(json!({"test":"auto_unlock_takes_the_current_password","pass":refused&&c.auto_unlock&&c.password_len==9}));
             crate::dlog::log("smoke: on_the_page");
             let other = crate::accounts::window_label(&b.id);
             result.extend(on_the_page(&app, &label, &other)?);
@@ -704,7 +712,7 @@ pub fn start(app: &AppHandle) {
             })}));
             crate::window::show_main(&app);
             result.push(json!({"test":"reopen_locked_app_prompts_without_revealing_account","pass":wait_until(||app.get_window("lock").is_some_and(|w|w.is_visible().unwrap_or(false)))&&!app.get_window("main").unwrap().is_visible().unwrap_or(true)}));
-            // The unlock above told how long the password is: now it needs no Enter.
+            // With the password's length known, it needs no Enter.
             crate::dlog::log("smoke: a_complete_password_unlocks_without_enter");
             let typed = |text: &str| {
                 eval(&app, "lock", &format!("(p=>{{p.value='';for(const c of {text:?}){{p.value+=c;p.dispatchEvent(new InputEvent('input',{{data:c,inputType:'insertText',bubbles:true}}))}}return true}})(document.getElementById('password'))"))

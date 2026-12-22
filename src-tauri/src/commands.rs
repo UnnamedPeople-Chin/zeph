@@ -537,19 +537,6 @@ pub fn open_bug_report_page(window: tauri::Webview, app: tauri::AppHandle) -> Re
     Ok(())
 }
 
-/// This version's notes after an update, while not yet dismissed.
-#[tauri::command]
-pub fn whats_new(
-    window: tauri::Webview,
-    app: tauri::AppHandle,
-) -> Result<Option<serde_json::Value>, String> {
-    if is_remote(&window) {
-        return Err("forbidden".into());
-    }
-    lock::require_unlocked(&app)?;
-    Ok(crate::whatsnew::pending(&app))
-}
-
 /// Settings -> Privacy: back to WhatsApp, with the panel that says what is blurred.
 #[tauri::command(async)]
 pub fn open_privacy_blur(window: tauri::Webview, app: tauri::AppHandle) -> Result<(), String> {
@@ -1276,7 +1263,6 @@ pub async fn set_app_lock_password(
         return Err(tr("O bloqueio já está ativado.").into());
     }
     lock::validate_new_password(&new, &confirm)?;
-    c.note_password(applock::password_len(&new));
     c.password_phc = Some(hash_off_thread(new).await?);
     c.enabled = true;
     applock::save(&app, &c).map_err(|e| e.to_string())?;
@@ -1343,7 +1329,6 @@ pub fn set_app_lock_options(
     lock_on_launch: bool,
     lock_on_hide: bool,
     idle_secs: u32,
-    auto_unlock: bool,
 ) -> Result<(), String> {
     if is_remote(&window) {
         return Err("forbidden".into());
@@ -1353,9 +1338,33 @@ pub fn set_app_lock_options(
     c.lock_on_launch = lock_on_launch;
     c.lock_on_hide = lock_on_hide;
     c.idle_secs = idle_secs;
-    c.auto_unlock = auto_unlock;
-    let len = c.password_len;
-    c.note_password(len);
+    applock::save(&app, &c).map_err(|e| e.to_string())
+}
+
+/// Unlock as soon as the password is complete. Turning it on takes the current
+/// password, whose length the lock screen needs, so it works from the next lock.
+#[tauri::command]
+pub async fn set_auto_unlock(
+    window: tauri::Webview,
+    app: tauri::AppHandle,
+    password: Option<String>,
+) -> Result<(), String> {
+    if is_remote(&window) {
+        return Err("forbidden".into());
+    }
+    lock::require_unlocked(&app)?;
+    let mut c = applock::load(&app);
+    c.auto_unlock = password.is_some();
+    c.note_password(password.as_deref().map_or(0, applock::password_len));
+    if let Some(password) = password {
+        let phc = c
+            .password_phc
+            .clone()
+            .ok_or_else(|| tr("O bloqueio não está ativado.").into_owned())?;
+        if !verify_off_thread(password, phc).await {
+            return Err(tr("A senha atual está incorreta.").into());
+        }
+    }
     applock::save(&app, &c).map_err(|e| e.to_string())
 }
 
@@ -1431,7 +1440,6 @@ pub async fn unlock_password(
             return Err(format!("throttled:{secs}"));
         }
     }
-    let len = applock::password_len(&password);
     let ok = verify_off_thread(password, phc).await;
     {
         let mut t = lock::guard(&lock::THROTTLE);
@@ -1443,12 +1451,6 @@ pub async fn unlock_password(
         }
     }
     if ok {
-        let mut c = applock::load(&app);
-        if c.note_password(len) {
-            if let Err(e) = applock::save(&app, &c) {
-                crate::dlog::log(&format!("lock: could not save: {e}"));
-            }
-        }
         lock::unlock(&app);
     }
     Ok(ok)

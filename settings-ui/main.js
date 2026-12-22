@@ -783,7 +783,6 @@ async function saveLockOptions() {
     lockOnLaunch: document.getElementById("lock_on_launch").checked,
     lockOnHide: document.getElementById("lock_on_hide").checked,
     idleSecs: Math.max(0, idleMin) * 60,
-    autoUnlock: document.getElementById("auto_unlock").checked,
   });
 }
 
@@ -857,8 +856,25 @@ function wireLock() {
     await loadLock();
   });
 
+  document.getElementById("auto_unlock").addEventListener("change", async (e) => {
+    const on = e.target.checked;
+    const password = on ? await Dlg.prompt("Informe sua senha atual. O Zeph guarda só quantos caracteres ela tem.", {
+      title: "Desbloquear sem apertar Enter",
+      password: true,
+      okLabel: "Ativar",
+      requiredMessage: "Informe sua senha atual.",
+    }) : null;
+    if (on && password === null) { e.target.checked = false; return; }
+    try {
+      await invoke("set_auto_unlock", { password });
+    } catch (err) {
+      await Dlg.alert(String(err), { title: "Não foi possível salvar" });
+    }
+    await loadLock();
+  });
+
   const reportLockOptionFailure = (e) => Dlg.alert(String(e), { title: "Não foi possível salvar" });
-  for (const id of ["lock_on_launch", "lock_on_hide", "auto_unlock"]) {
+  for (const id of ["lock_on_launch", "lock_on_hide"]) {
     document.getElementById(id).addEventListener("change", () => saveLockOptions().catch(reportLockOptionFailure));
   }
   document.getElementById("idle_min").addEventListener("change", () => saveLockOptions().catch(reportLockOptionFailure));

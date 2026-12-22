@@ -70,8 +70,8 @@ const SETTINGS_COMMANDS: &[&str] = &[
     "bug_report",
     "open_bug_report_page",
     "open_log_folder",
-    "whats_new",
-    "whats_new_seen",
+    "set_auto_unlock",
+    "open_privacy_blur",
     "set_activity_recording",
     "clear_activity_log",
 ];
@@ -191,8 +191,6 @@ fn the_whatsapp_page_cannot_reach_settings_or_lock_commands() {
         .chain(LOCK_COMMANDS)
         .chain(PREVIEW_COMMANDS)
         .chain(&["open_settings"])
-        // What's new opens on the page, which may only report that it was read.
-        .filter(|cmd| **cmd != "whats_new_seen")
     {
         assert!(
             !allowed(&app, "wa-default", PAGE, cmd),
@@ -325,8 +323,6 @@ fn local_windows_keep_exactly_their_own_commands() {
         "open_mode_menu",
         "mode_menu_ready",
         "close_mode_menu",
-        "whats_new",
-        "open_privacy_blur",
     ] {
         assert!(
             !allowed(&app, "wa-default", PAGE, cmd),
