@@ -20,6 +20,8 @@ Zeph shows them in **Settings → System → About Zeph** when an update is read
 - Settings search shows where each result is, for example System › Shortcuts.
 - "Show the profile picker at startup" moved to Settings → Accounts, below
   "Account on startup".
+- About Zeph lists the people who wrote code for Zeph itself, and credits
+  whatRust, which Zeph is based on, in a line of its own.
 
 ### Fixed
 

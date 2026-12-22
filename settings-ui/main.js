@@ -643,9 +643,9 @@ async function loadAccounts() {
   }
 }
 
-// Code contributors, credited on the About page. Links open in the browser
+// People who wrote code for Zeph itself; whatRust's are credited in the note below the list. Links open in the browser
 // through the backend, which builds the github.com address itself.
-const CONTRIBUTORS = ["UnnamedPeople-Chin", "karem505", "matheuscardosoj", "janbridley", "maerlin", "LILQK", "vrieza", "t43riz"];
+const CONTRIBUTORS = ["UnnamedPeople-Chin"];
 function renderContributors() {
   const list = document.getElementById("contributors");
   if (!list) return;
