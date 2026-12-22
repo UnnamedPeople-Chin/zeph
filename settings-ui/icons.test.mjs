@@ -16,5 +16,12 @@ const bare = [...html.matchAll(/<(?:label|div) class="row(?: [^"]*)?"[^>]*>/g)].
   .filter((tag) => !tag.includes("data-icon=") && !/class="row sub\b/.test(tag));
 assert.deepEqual(bare, [], "rows without an icon");
 
+// The About page's logo vanished in 1.2.1 with the script that drew it, and
+// nothing complained: what a script takes from another must exist.
+const scripts = [...html.matchAll(/<script src="([^"]+)"/g)].map((m) => readFileSync(new URL(m[1], import.meta.url), "utf8")).join("\n");
+const taken = [...new Set([...scripts.matchAll(/\bZeph[A-Z]\w*(?=[.(])|(?<=window\.)Zeph[A-Z]\w*/g)].map((m) => m[0]))];
+assert.ok(taken.length, "found shared functions");
+assert.deepEqual(taken.filter((name) => !new RegExp(`\\.${name} ?= ?`).test(scripts)), [], "used but not defined on the Settings page");
+
 for (const [name, d] of Object.entries(PATHS)) assert.match(d, /^M[\dMmLlHhVvCcSsAaZz .,-]+$/, name);
 console.log("icons: ok");

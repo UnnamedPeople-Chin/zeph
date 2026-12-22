@@ -4,6 +4,12 @@ All notable changes to Zeph. Each release's full notes are on the
 [Releases page](https://github.com/UnnamedPeople-Chin/zeph/releases), and
 Zeph shows them in **Settings → System → About Zeph** when an update is ready.
 
+## Unreleased
+
+### Fixed
+
+- The logo in **About Zeph** shows again. It had been blank since 1.2.1.
+
 ## 1.2.3 — 2026-12-22
 
 ### Added
