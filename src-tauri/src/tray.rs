@@ -146,9 +146,38 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
+/// Settings… (Cmd+,) in the macOS app menu, where Mac users look for it. It has
+/// the tray item's id: the tray's handler receives every menu event, so both
+/// open Settings the same way, lock included.
+#[cfg(target_os = "macos")]
+fn settings_in_app_menu(app: &AppHandle) -> tauri::Result<()> {
+    let Some(items) = app.menu().map(|menu| menu.items()).transpose()? else {
+        return Ok(());
+    };
+    let Some(app_menu) = items.first().and_then(|item| item.as_submenu()) else {
+        return Ok(());
+    };
+    let text = format!("{}…", tr("Configurações"));
+    if let Some(item) = app_menu.get("settings") {
+        return item
+            .as_menuitem()
+            .map_or(Ok(()), |item| item.set_text(text));
+    }
+    let settings = MenuItemBuilder::with_id("settings", text)
+        .accelerator("Cmd+,")
+        .build(app)?;
+    let separator = tauri::menu::PredefinedMenuItem::separator(app)?;
+    // After About and its separator.
+    app_menu.insert_items(&[&settings, &separator], 2)
+}
+
 /// Rebuild the tray menu from the current accounts list: one `acct:<id>` item per
 /// account showing `name (n)`, then the static `Accounts… / Settings / Reload / [Update to X] / [Lock now] / Quit`.
 pub fn rebuild_menu(app: &AppHandle) {
+    #[cfg(target_os = "macos")]
+    if let Err(e) = settings_in_app_menu(app) {
+        crate::dlog::log(&format!("menu: Settings not added: {e}"));
+    }
     let Some(tray) = app.tray_by_id("main-tray") else {
         return;
     };
