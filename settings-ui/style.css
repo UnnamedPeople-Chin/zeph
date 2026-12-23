@@ -373,7 +373,7 @@ button.result:focus-visible { outline-offset: -3px; }
   .settings-nav a:hover:not([aria-current=page]), .tile:hover, button.result:hover:not(:disabled), label.row:hover,
   .account-actions button:hover:not(:disabled), .contributors a:hover { background: var(--hover); filter: none; }
   .account-actions .account-colours-row button:hover:not(:disabled) { background: var(--tint-bg); }
-  .account-actions .account-colours-row button:hover:not(:disabled):not([aria-checked="true"]) { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--line); }
+  .account-actions .account-colours-row button:hover:not(:disabled):not([aria-checked="true"]) { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--border); }
   .settings-nav a:hover:not([aria-current=page]), .sub-nav a:hover { color: var(--fg); }
   :is(.accent-card, .nav-style-card):hover { background: var(--hover); }
 }
