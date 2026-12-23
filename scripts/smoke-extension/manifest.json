@@ -1,0 +1,8 @@
+{
+  "manifest_version": 3,
+  "name": "Zeph smoke probe",
+  "version": "1.0",
+  "host_permissions": ["<all_urls>"],
+  "options_ui": { "page": "options.html" },
+  "content_scripts": [{ "matches": ["<all_urls>"], "js": ["probe.js"], "all_frames": true }]
+}

@@ -751,6 +751,12 @@ fn layout_on_main(app: &AppHandle, parent: &str) {
     let Some(w) = app.get_window(parent) else {
         return;
     };
+    // A window that is its own page (file preview, call, extension options) has
+    // nothing to arrange. Locking hides it like the others, and treating its page
+    // as an inactive account here left it blank after unlocking.
+    if app.get_webview(parent).is_some() {
+        return;
+    }
     // Child WebViews do not automatically inherit the native parent's hidden
     // or minimized state. Without this, document.hidden stays false and the
     // open chat may suppress its own desktop notification.

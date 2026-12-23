@@ -13,6 +13,7 @@ mod commands;
 mod decorations;
 mod dlog;
 mod downloads;
+mod extensions;
 #[cfg(target_os = "linux")]
 mod gpu;
 mod i18n;
@@ -275,6 +276,11 @@ pub fn run() {
             commands::set_account_photo,
             commands::remove_account_photo,
             commands::open_contributor,
+            extensions::extensions_overview,
+            extensions::set_extensions_enabled,
+            extensions::add_extension,
+            extensions::remove_extension,
+            extensions::open_extension_options,
             commands::reset_app_icon,
             commands::list_accounts,
             commands::add_account,
@@ -370,7 +376,10 @@ pub fn run() {
                 }
                 accounts::save(handle, &f)?;
                 applock::save(handle, &applock::AppLockConfig::default())?;
+                #[cfg(all(windows, debug_assertions))]
+                extensions::seed_smoke(handle).map_err(std::io::Error::other)?;
             }
+            extensions::init(handle);
 
             // Backfill a persisted store_uuid for any non-default account missing one
             // (older state predating multi-account). Save only if something changed.

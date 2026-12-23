@@ -34,7 +34,7 @@
         <a href="#sec-notificacoes" data-icon="avisos">Notificações</a><a href="#sec-diagnostico" data-icon="atividade">Diagnóstico</a>
       </nav>
       <nav class="sub-nav" data-page="sec-sistema" aria-label="Sistema" hidden>
-        <a href="#sec-sistema" data-icon="sistema">Comportamento</a><a href="#sec-rede" data-icon="rede">Rede</a><a href="#sec-atalhos" data-icon="teclado">Atalhos</a><a href="#sec-atualizacoes" data-icon="info">Sobre o Zeph</a><a href="#sec-relatorio" data-icon="problema">Relatar um problema</a>
+        <a href="#sec-sistema" data-icon="sistema">Comportamento</a><a href="#sec-rede" data-icon="rede">Rede</a><a href="#sec-extensoes" id="extensions-link" data-icon="extensao" hidden>Extensões</a><a href="#sec-atalhos" data-icon="teclado">Atalhos</a><a href="#sec-atualizacoes" data-icon="info">Sobre o Zeph</a><a href="#sec-relatorio" data-icon="problema">Relatar um problema</a>
       </nav>
 
       <section class="group" id="search-results" hidden>
@@ -513,6 +513,26 @@
         <p id="proxy_restart" class="hotkey-hint" hidden><span>Reinicie o Zeph para aplicar o proxy.</span> <button type="button" id="proxy_restart_btn" class="secondary">Reiniciar agora</button></p>
       </section>
 
+      <section class="group" id="sec-extensoes">
+        <h2 class="group-title">Extensões</h2>
+        <div id="extensions-body" hidden>
+          <div class="boxed-list">
+            <label class="row" data-icon="extensao">
+              <span class="row-text"><span class="row-title">Usar extensões do navegador</span>
+                <span class="row-subtitle">Experimental. Extensões do Chrome funcionam nas páginas do WhatsApp, em todas as contas.</span></span>
+              <input type="checkbox" class="switch" id="extensions_enabled" />
+            </label>
+          </div>
+          <p class="group-note">Uma extensão pode ler todas as suas conversas, enviá-las a outros e agir no seu lugar. Adicione só extensões em que você confia.</p>
+          <div id="extensions-list" class="boxed-list" hidden></div>
+          <div class="group-actions"><button type="button" id="extension_add">Adicionar pasta…</button></div>
+          <p id="extensions-note" class="group-note note" role="status"></p>
+          <p id="extensions_restart" class="hotkey-hint" hidden><span>Reinicie o Zeph para aplicar as extensões.</span> <button type="button" id="extensions_restart_btn" class="secondary">Reiniciar agora</button></p>
+          <p class="group-note">Escolha a pasta da extensão já extraída do ZIP. O Zeph guarda uma cópia: para atualizar, escolha a pasta nova.</p>
+          <p class="group-note">O Zeph não tem a barra de botões do Chrome, então uma extensão que depende dela não funciona. As opções de cada extensão são guardadas por conta e abrem para a conta que está na tela.</p>
+        </div>
+      </section>
+
       <section class="group" id="sec-atalhos">
         <h2 class="group-title">Atalhos</h2>
         <div class="boxed-list">
@@ -663,6 +683,7 @@
     <script src="overview.js"></script>
     <script src="search.js"></script>
     <script src="notes.js"></script>
+    <script src="extensions.js"></script>
     <script src="updates.js"></script>
     <script src="report.js"></script>
   </body>

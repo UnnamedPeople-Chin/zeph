@@ -1035,6 +1035,7 @@ pub async fn remove_account(
         let mut map = crate::lock::guard(&state);
         map.remove(&removed.id);
     }
+    crate::extensions::close_options(&app);
     accounts::delete_profile(&app, &removed.id);
     crate::accountphoto::clear(&app, &removed.id);
 
