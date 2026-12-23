@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "mode-menu-local",
-  "description": "The mode menu of the account bar: read the state, switch the mode, open Settings.",
+  "description": "Zeph's own menus, of the account bar and the tray icon: read the state, switch the mode or account, open Settings.",
   "webviews": ["mode-menu"],
   "permissions": [
     "allow-shell-state",
@@ -9,6 +9,8 @@
     "allow-set-app-mode",
     "allow-open-app-panel",
     "allow-mode-menu-ready",
-    "allow-close-mode-menu"
+    "allow-close-mode-menu",
+    "allow-tray-menu-state",
+    "allow-tray-menu-pick"
   ]
 }

@@ -36,11 +36,19 @@ Zeph shows them in **Settings → System → About Zeph** when an update is read
   accounts share it.
 - **Drag accounts into order** in the tabs and the side rail. `Esc` puts the
   account back.
+- **Relaunch** in the tray menu, on every system. If Zeph was locked, it opens
+  locked again.
 
 ### Changed
 
 - On Windows, the lock screen has its own browser profile instead of sharing the
   one of the main account.
+- **Lock screen:** the password is typed into boxes, like a PIN, with letters
+  still allowed. They turn red when it is wrong, and fill up as the lock opens
+  when it is right. The boxes never show how long your password is.
+- **The tray menu on Windows** now has Zeph's own look: account pictures, unread
+  badges, and the four modes in one row, in your theme and accent. While Zeph is
+  locked it shows no account names or counts.
 
 ### Fixed
 
@@ -48,21 +56,12 @@ Zeph shows them in **Settings → System → About Zeph** when an update is read
   accounts. It used to repeat the count of the account you were looking at.
 - On Windows, a file preview or call window that was open while Zeph locked no
   longer comes back blank after unlocking.
-### Fixed
-
 - **Blank account after a crash:** if the browser engine behind an account stops
   on Windows, Zeph now opens that account again by itself. Before, it stayed
   blank until Zeph was restarted. An account waking up from sleep also gets the
   right size.
-### Fixed
-
 - **Lock screen position:** it opens in the middle of the screen again, wherever
   it was dragged to before.
-### Changed
-
-- **Lock screen:** the password is typed into boxes, like a PIN, with letters
-  still allowed. They turn red when it is wrong, and fill up as the lock opens
-  when it is right. The boxes never show how long your password is.
 
 ## 1.2.4 — 2026-12-23
 

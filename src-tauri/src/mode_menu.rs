@@ -1,10 +1,11 @@
-//! The mode menu of the account bar: Normal, Focus, Work, Personal.
+//! Zeph's own menus: the modes of the account bar (Normal, Focus, Work,
+//! Personal), and the menu of the tray icon (tray-menu.html).
 //!
 //! On Windows it is a small window of Zeph's own (mode-menu.html): the system's
 //! menu has no room for an icon or an explanation and cannot follow Settings ->
 //! Look. macOS and Linux keep the system's menu.
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Webview};
 
 pub const LABEL: &str = "mode-menu";
@@ -75,6 +76,30 @@ fn place(
     )
 }
 
+/// Top left corner of the tray's menu: it opens from the pointer, away from the
+/// nearer edge of the `screen`, and stays off the taskbar.
+#[cfg(any(windows, test))]
+fn place_at(point: (i32, i32), size: (i32, i32), screen: Area, gap: i32) -> (i32, i32) {
+    let (w, h) = size;
+    let x = if point.0 + w + gap <= screen.x + screen.w {
+        point.0
+    } else {
+        point.0 - w
+    };
+    let y = if point.1 > screen.y + screen.h / 2 {
+        point.1 - h
+    } else {
+        point.1
+    };
+    let within = |v: i32, len: i32, start: i32, total: i32| {
+        v.min(start + total - len - gap).max(start + gap)
+    };
+    (
+        within(x, w, screen.x, screen.w),
+        within(y, h, screen.y, screen.h),
+    )
+}
+
 /// The bar has nowhere to show an error, so it goes to the log.
 fn logged<T>(step: &str, result: Result<T, String>) -> Result<T, String> {
     if let Err(e) = &result {
@@ -98,23 +123,94 @@ pub async fn open_mode_menu(
 /// The page has drawn itself: size the window to it, place it and show it.
 #[tauri::command]
 pub async fn mode_menu_ready(window: Webview, app: AppHandle, page: Page) -> Result<(), String> {
-    crate::integration::local(&window, &app)?;
+    own(&window)?;
     logged("show", imp::ready(&app, page))
 }
 
 /// Close the menu and give the focus back to the account bar.
 #[tauri::command]
 pub async fn close_mode_menu(window: Webview, app: AppHandle) -> Result<(), String> {
-    crate::integration::local(&window, &app)?;
+    own(&window)?;
     imp::close(&app, true);
     Ok(())
+}
+
+/// One of the menus. The tray's also opens while Zeph is locked.
+fn own(window: &Webview) -> Result<(), String> {
+    if window.label() == LABEL && crate::integration::trusted_local(window) {
+        Ok(())
+    } else {
+        Err("forbidden".into())
+    }
+}
+
+/// What the tray's menu shows. While Zeph is locked, only that.
+#[derive(Default, Serialize)]
+pub struct TrayState {
+    locked: bool,
+    accounts: Vec<crate::commands::AccountView>,
+    active: Option<String>,
+    mode: Option<crate::accounts::Mode>,
+    /// The app lock is set up.
+    lock: bool,
+    update: Option<String>,
+}
+
+#[tauri::command]
+pub async fn tray_menu_state(window: Webview, app: AppHandle) -> Result<TrayState, String> {
+    own(&window)?;
+    if !crate::lock::is_unlocked(&app) {
+        return Ok(TrayState {
+            locked: true,
+            ..TrayState::default()
+        });
+    }
+    let active = crate::sessions::selected(&app, "main");
+    Ok(TrayState {
+        locked: false,
+        accounts: crate::commands::account_views(&app),
+        active: active.and_then(|label| crate::accounts::id_from_label(&label).map(str::to_owned)),
+        mode: Some(crate::accounts::load(&app).mode),
+        lock: crate::applock::load(&app).is_active(),
+        update: crate::update_service::available_version(),
+    })
+}
+
+/// A row of the tray's menu was pressed. `tray::act` checks the lock.
+#[tauri::command]
+pub async fn tray_menu_pick(window: Webview, app: AppHandle, id: String) -> Result<(), String> {
+    own(&window)?;
+    imp::close(&app, false);
+    let ui = app.clone();
+    app.run_on_main_thread(move || crate::tray::act(&ui, &id))
+        .map_err(|e| e.to_string())
+}
+
+/// Right click on the tray icon, at this point of the screen. If Zeph's own menu
+/// cannot open, the system's does: Quit must always be within reach.
+#[cfg(windows)]
+pub fn open_tray(app: &AppHandle, at: (i32, i32)) {
+    let app = app.clone();
+    // Building a window inside an event handler deadlocks WebView2.
+    tauri::async_runtime::spawn_blocking(move || {
+        if logged("open for the tray", imp::open_tray(&app, at)).is_err() {
+            let ui = app.clone();
+            let _ = app.run_on_main_thread(move || {
+                use tauri::Manager;
+                if let (Some(w), Ok(menu)) = (ui.get_window("main"), crate::tray::system_menu(&ui))
+                {
+                    let _ = w.popup_menu(&menu);
+                }
+            });
+        }
+    });
 }
 
 pub use imp::{close, opener, ModeMenu};
 
 #[cfg(windows)]
 mod imp {
-    use super::{place, Anchor, Area, Page, LABEL};
+    use super::{place, place_at, Anchor, Area, Page, LABEL};
     use std::sync::Mutex;
     use std::time::{Duration, Instant};
     use tauri::{
@@ -123,14 +219,17 @@ mod imp {
     };
 
     const WIDTH: f64 = 312.0;
+    const TRAY_WIDTH: f64 = 296.0;
     const GAP: f64 = 6.0;
 
     #[derive(Default)]
     pub struct ModeMenu(Mutex<State>);
     #[derive(Default)]
     struct State {
-        /// The window whose bar opened the menu.
+        /// The window whose bar opened the menu. None for the tray's.
         parent: String,
+        /// Where the tray icon was clicked.
+        tray: Option<(i32, i32)>,
         button: Option<(Area, bool)>,
         shown: bool,
         refocus: bool,
@@ -184,31 +283,73 @@ mod imp {
             };
         }
         let theme = crate::sessions::bar_theme(app, parent.label());
+        let owner = parent.hwnd().map_err(|e| e.to_string())?;
+        build(app, "mode-menu.html", &theme, anchor.keyboard, WIDTH, |b| {
+            b.owner_raw(owner)
+        })?;
+        Ok(true)
+    }
+
+    pub fn open_tray(app: &AppHandle, at: (i32, i32)) -> Result<(), String> {
+        // One click at a time: a second one may come while the first still opens.
+        static OPENING: Mutex<()> = Mutex::new(());
+        let _one = crate::lock::guard(&OPENING);
+        // The click took the focus from a menu that was open: let it go first.
+        let start = Instant::now();
+        while app.get_webview_window(LABEL).is_some() && start.elapsed() < Duration::from_secs(3) {
+            close(app, false);
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        if start.elapsed() > Duration::from_millis(300) {
+            crate::dlog::log(&format!(
+                "mode menu: the last one took {} ms to close",
+                start.elapsed().as_millis()
+            ));
+        }
+        *crate::lock::guard(&app.state::<ModeMenu>().0) = State {
+            tray: Some(at),
+            ..State::default()
+        };
+        let theme = crate::sessions::bar_theme(app, "main");
+        // Above the taskbar and its flyout, as the system's menu is.
+        build(app, "tray-menu.html", &theme, false, TRAY_WIDTH, |b| {
+            b.always_on_top(true).title("Zeph")
+        })
+    }
+
+    type Builder<'a> = WebviewWindowBuilder<'a, tauri::Wry, AppHandle>;
+
+    /// The hidden window; its page calls `ready` once it is drawn.
+    fn build<'a>(
+        app: &'a AppHandle,
+        page: &str,
+        theme: &str,
+        keyboard: bool,
+        width: f64,
+        more: impl FnOnce(Builder<'a>) -> Builder<'a>,
+    ) -> Result<(), String> {
         let start = format!(
-            "document.documentElement.dataset.theme={theme:?};document.documentElement.toggleAttribute('data-keys',{});",
-            anchor.keyboard
+            "document.documentElement.dataset.theme={theme:?};document.documentElement.toggleAttribute('data-keys',{keyboard});"
         );
         let data = app
             .path()
             .app_data_dir()
             .map_err(|e| e.to_string())?
             .join("management");
-        let menu = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("mode-menu.html".into()))
+        let menu = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App(page.into()))
             .initialization_script(crate::i18n::init_script())
             .initialization_script(crate::look::init_script(app))
             .initialization_script(start)
             .data_directory(data)
             .on_navigation(crate::integration::local_url)
             .title(crate::i18n::tr("Modo"))
-            .inner_size(WIDTH, 260.0)
+            .inner_size(width, 260.0)
             .resizable(false)
             .decorations(false)
             .shadow(true)
             .skip_taskbar(true)
-            .visible(false)
-            .owner_raw(parent.hwnd().map_err(|e| e.to_string())?)
-            .build()
-            .map_err(|e| e.to_string())?;
+            .visible(false);
+        let menu = more(menu).build().map_err(|e| e.to_string())?;
         let app = app.clone();
         menu.clone().on_window_event(move |event| match event {
             tauri::WindowEvent::Focused(false) => {
@@ -228,7 +369,7 @@ mod imp {
             tauri::WindowEvent::Destroyed => closed(&app),
             _ => {}
         });
-        Ok(true)
+        Ok(())
     }
 
     /// Whether the focus went to another window, not from the frame to its page.
@@ -245,11 +386,37 @@ mod imp {
         let (Some(menu), state) = (app.get_webview_window(LABEL), app.state::<ModeMenu>()) else {
             return Ok(());
         };
-        let (parent, (button, beside)) = {
+        let (parent, button, tray) = {
             let s = crate::lock::guard(&state.0);
-            (s.parent.clone(), s.button.ok_or("closed")?)
+            (s.parent.clone(), s.button, s.tray)
+        };
+        let of = |m: &tauri::Monitor| {
+            let a = m.work_area();
+            Area {
+                x: a.position.x,
+                y: a.position.y,
+                w: a.size.width as i32,
+                h: a.size.height as i32,
+            }
         };
         let run = || -> tauri::Result<()> {
+            if let Some(at) = tray {
+                let m = match app.monitor_from_point(at.0 as f64, at.1 as f64)? {
+                    Some(m) => m,
+                    None => app.primary_monitor()?.ok_or(tauri::Error::WindowNotFound)?,
+                };
+                let (scale, screen) = (m.scale_factor(), of(&m));
+                let gap = (GAP * scale).round() as i32;
+                let size = PhysicalSize::new(
+                    (TRAY_WIDTH * scale).round() as u32,
+                    ((page.height.max(40.0) * scale).ceil() as i32).min(screen.h - 2 * gap) as u32,
+                );
+                let (x, y) = place_at(at, (size.width as i32, size.height as i32), screen, gap);
+                // Windows counts the invisible frame around the window in its position.
+                let frame = (menu.outer_size()?.width - menu.inner_size()?.width) as i32 / 2;
+                return show(app, &menu, (x - frame, y), size, page);
+            }
+            let (button, beside) = button.ok_or(tauri::Error::WindowNotFound)?;
             let parent = app
                 .get_window(&parent)
                 .ok_or(tauri::Error::WindowNotFound)?;
@@ -265,16 +432,8 @@ mod imp {
                 w: inner.width as i32,
                 h: inner.height as i32,
             };
-            let screen = parent.current_monitor()?.map_or(window, |m| {
-                let a = m.work_area();
-                Area {
-                    x: a.position.x,
-                    y: a.position.y,
-                    w: a.size.width as i32,
-                    h: a.size.height as i32,
-                }
-            });
-            let (x, y) = place(
+            let screen = parent.current_monitor()?.map_or(window, |m| of(&m));
+            let at = place(
                 button,
                 (size.width as i32, size.height as i32),
                 window,
@@ -282,19 +441,29 @@ mod imp {
                 beside,
                 (GAP * scale).round() as i32,
             );
-            // The position first: on a screen of another scale it resizes the window.
-            menu.set_position(PhysicalPosition::new(x, y))?;
-            menu.set_size(size)?;
-            let [r, g, b] = page.background;
-            menu.set_background_color(Some(Color(r, g, b, 255)))?;
-            frame(app, &menu, page.border);
-            menu.show()?;
-            crate::lock::guard(&state.0).shown = true;
-            menu.set_focus()?;
-            let view: &Webview = menu.as_ref();
-            view.set_focus()
+            show(app, &menu, at, size, page)
         };
         run().map_err(|e| e.to_string())
+    }
+
+    fn show(
+        app: &AppHandle,
+        menu: &WebviewWindow,
+        (x, y): (i32, i32),
+        size: PhysicalSize<u32>,
+        page: Page,
+    ) -> tauri::Result<()> {
+        // The position first: on a screen of another scale it resizes the window.
+        menu.set_position(PhysicalPosition::new(x, y))?;
+        menu.set_size(size)?;
+        let [r, g, b] = page.background;
+        menu.set_background_color(Some(Color(r, g, b, 255)))?;
+        frame(app, menu, page.border);
+        menu.show()?;
+        crate::lock::guard(&app.state::<ModeMenu>().0).shown = true;
+        menu.set_focus()?;
+        let view: &Webview = menu.as_ref();
+        view.set_focus()
     }
 
     /// Windows 11's own corners and shadow, with a border in Zeph's colour.
@@ -431,6 +600,20 @@ mod tests {
             place(button(1880, 700), MENU, WINDOW, SCREEN, true, 6),
             (1562, 472)
         );
+    }
+
+    #[test]
+    fn the_tray_menu_opens_from_the_pointer_and_stays_off_the_taskbar() {
+        let size = (296, 420);
+        // The flyout over a taskbar at the bottom, then the taskbar itself.
+        assert_eq!(place_at((1500, 950), size, SCREEN, 6), (1500, 530));
+        assert_eq!(place_at((1500, 1060), size, SCREEN, 6), (1500, 614));
+        // No room on the right; a taskbar at the top.
+        assert_eq!(place_at((1900, 950), size, SCREEN, 6), (1604, 530));
+        let below = Area { y: 40, ..SCREEN };
+        assert_eq!(place_at((1500, 20), size, below, 6), (1500, 46));
+        // More accounts than the screen has room for.
+        assert_eq!(place_at((1500, 1000), (296, 1028), SCREEN, 6), (1500, 6));
     }
 
     #[test]

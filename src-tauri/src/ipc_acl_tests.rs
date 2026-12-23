@@ -339,6 +339,8 @@ fn local_windows_keep_exactly_their_own_commands() {
         "open_mode_menu",
         "mode_menu_ready",
         "close_mode_menu",
+        "tray_menu_state",
+        "tray_menu_pick",
     ] {
         assert!(
             !allowed(&app, "wa-default", PAGE, cmd),
@@ -385,6 +387,8 @@ fn local_windows_keep_exactly_their_own_commands() {
         "open_app_panel",
         "mode_menu_ready",
         "close_mode_menu",
+        "tray_menu_state",
+        "tray_menu_pick",
     ] {
         assert!(
             allowed(&app, "mode-menu", local, cmd),

@@ -242,6 +242,8 @@ pub fn run() {
             mode_menu::open_mode_menu,
             mode_menu::mode_menu_ready,
             mode_menu::close_mode_menu,
+            mode_menu::tray_menu_state,
+            mode_menu::tray_menu_pick,
             integration::open_app_panel,
             integration::close_app_panel,
             integration::detach_account,
@@ -378,7 +380,7 @@ pub fn run() {
             // Window model for this run (Linux/macOS opt-in; Windows always single).
             sessions::init_mode(&s);
             unread::set_show(s.show_unread_counts);
-            let args: Vec<String> = std::env::args().collect();
+            let (args, was_locked) = commands::launch_args();
             let start_hidden = settings::start_hidden(s.start_minimized, &args);
 
             // Load accounts (seeds a single `default` on first run / corrupt file).
@@ -410,7 +412,7 @@ pub fn run() {
 
             // App lock: decide the initial state and whether to start hidden.
             let lock_cfg = applock::load(handle);
-            let lock_on_launch = lock_cfg.should_lock_on_launch();
+            let lock_on_launch = was_locked || lock_cfg.should_lock_on_launch();
             handle.manage(lock::LockState::new(!lock_on_launch));
             let open_hidden = start_hidden || lock_on_launch;
 

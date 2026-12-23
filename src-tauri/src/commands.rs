@@ -463,11 +463,36 @@ pub fn restart_app(window: tauri::Webview, app: tauri::AppHandle) -> Result<(), 
         return Err("forbidden".into());
     }
     lock::require_unlocked(&app)?;
-    // Use request_restart() instead of restart(): synchronous commands run on
-    // the main thread, where restart() skips RunEvent::ExitRequested / Exit and
-    // spawns the new process while single-instance's Windows mutex is still held.
-    app.request_restart();
+    relaunch(&app);
     Ok(())
+}
+
+/// Set for the process a relaunch starts. It gets this one's arguments again, and
+/// they are not for it: `--autostart` would keep its window hidden, and a chat link
+/// would open a second time. "locked" when Zeph was: it stays locked, also where it
+/// does not lock at launch.
+pub const RELAUNCHED: &str = "ZEPH_RELAUNCHED";
+
+pub fn relaunch(app: &tauri::AppHandle) {
+    // Restore panel geometry before window state is saved.
+    #[cfg(target_os = "macos")]
+    crate::menubar::restore_all(app);
+    let locked = !lock::is_unlocked(app);
+    std::env::set_var(RELAUNCHED, if locked { "locked" } else { "open" });
+    // Use request_restart() instead of restart(): on the main thread restart()
+    // skips RunEvent::ExitRequested / Exit and spawns the new process while
+    // single-instance's Windows mutex is still held.
+    app.request_restart();
+}
+
+/// This process's arguments, or only `--show` after a relaunch, and whether Zeph was
+/// locked then.
+pub fn launch_args() -> (Vec<String>, bool) {
+    let Ok(state) = std::env::var(RELAUNCHED) else {
+        return (std::env::args().collect(), false);
+    };
+    std::env::remove_var(RELAUNCHED);
+    (vec![String::new(), "--show".into()], state == "locked")
 }
 
 /// Everything Settings → Updates shows. Local settings window only, and not while locked.
@@ -822,7 +847,7 @@ pub struct AccountView {
     pub work: bool,
 }
 
-fn account_views(app: &tauri::AppHandle) -> Vec<AccountView> {
+pub fn account_views(app: &tauri::AppHandle) -> Vec<AccountView> {
     let f = accounts::load(app);
     let map = app.state::<UnreadMap>();
     let map = crate::lock::guard(&map);
