@@ -30,11 +30,12 @@
       </button>
     </header>
 
+    <svg class="lock-wind" viewBox="0 0 388 200" preserveAspectRatio="none" aria-hidden="true"><path d="M-10 70c90-60 160 50 270 0s110-10 140-20 M-10 110c100-60 180 45 280-5s100 0 130-10 M-10 150c90-50 150 30 250-5s120 0 160-15" /></svg>
     <main class="lock-card">
       <div class="lock-glyph" aria-hidden="true">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
           <rect x="4.5" y="10.5" width="15" height="10" rx="2.5" />
-          <path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" />
+          <path class="shackle" d="M8 10.5V7.5a4 4 0 0 1 8 0v3" />
           <circle cx="12" cy="15.5" r="1.15" fill="currentColor" stroke="none" />
         </svg>
       </div>
@@ -44,10 +45,11 @@
 
       <form id="unlock-form" class="lock-form" novalidate>
         <div class="pw-field" id="pw-field">
+          <!-- What is typed, one box a character; the input itself lies invisibly on top. -->
+          <div class="boxes" id="boxes" dir="ltr" aria-hidden="true"></div>
           <input
             type="password"
             id="password"
-            placeholder="Digite sua senha"
             autocomplete="current-password"
             aria-label="Senha"
             aria-describedby="error"

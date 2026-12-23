@@ -463,16 +463,24 @@ pub fn restart(app: &AppHandle) -> Result<(), String> {
 
 /// Settings → Updates (tray item, notification click).
 pub fn open_updates(app: &AppHandle) {
+    open_section(app, "#sec-atualizacoes");
+}
+
+/// Settings, at the page this link of its side bar leads to.
+pub fn open_section(app: &AppHandle, link: &'static str) {
+    static CALLS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);
+    let call = CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     crate::window::open_settings_window(app);
     let app = app.clone();
     std::thread::spawn(move || {
-        // The page may still be loading; clicking the nav link is idempotent.
+        // The page may still be loading. Once it has gone there, whoever moves on
+        // to another page is left alone.
         for ms in [300u64, 700, 1200, 2000, 3500] {
             std::thread::sleep(Duration::from_millis(ms));
             if let Some(v) = app.get_webview("settings") {
-                let _ = v.eval(
-                    "(function(){var a=document.querySelector('a[href=\"#sec-atualizacoes\"]');if(a)a.click();})()",
-                );
+                let _ = v.eval(format!(
+                    "if(document.readyState==='complete'&&window.__zephSection!=={call}){{window.__zephSection={call};document.querySelector('a[href=\"{link}\"]')?.click()}}"
+                ));
             }
         }
     });

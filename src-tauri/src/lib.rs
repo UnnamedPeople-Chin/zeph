@@ -2,6 +2,7 @@
 mod accent;
 mod accountphoto;
 mod accounts;
+mod ai;
 mod appicon;
 mod applock;
 mod archive;
@@ -13,6 +14,7 @@ mod commands;
 mod decorations;
 mod dlog;
 mod downloads;
+mod extensions;
 #[cfg(target_os = "linux")]
 mod gpu;
 mod i18n;
@@ -186,6 +188,9 @@ pub fn run() {
                             & !tauri_plugin_window_state::StateFlags::VISIBLE
                             & !tauri_plugin_window_state::StateFlags::DECORATIONS,
                     )
+                    // Always in the middle: a remembered place could be a screen
+                    // edge, or a monitor that is gone.
+                    .with_denylist(&["lock"])
                     .build(),
             )
             .plugin(
@@ -230,12 +235,15 @@ pub fn run() {
             integration::integration_state,
             integration::report_integration,
             integration::report_message_signal,
+            commands::set_chat_list_width,
             integration::shell_state,
             integration::toggle_privacy_blur,
             integration::set_app_mode,
             mode_menu::open_mode_menu,
             mode_menu::mode_menu_ready,
             mode_menu::close_mode_menu,
+            mode_menu::tray_menu_state,
+            mode_menu::tray_menu_pick,
             integration::open_app_panel,
             integration::close_app_panel,
             integration::detach_account,
@@ -265,6 +273,10 @@ pub fn run() {
             commands::switch_account,
             commands::zoom_step,
             clipboard::paste_clipboard,
+            ai::translate_ready,
+            ai::translate_message,
+            ai::translate_draft,
+            ai::summarize_chat,
             commands::get_settings,
             commands::set_settings,
             commands::open_settings,
@@ -274,8 +286,18 @@ pub fn run() {
             commands::set_account_photo,
             commands::remove_account_photo,
             commands::open_contributor,
+            extensions::extensions_overview,
+            extensions::set_extensions_enabled,
+            extensions::add_extension,
+            extensions::remove_extension,
+            extensions::open_extension_options,
             commands::reset_app_icon,
             commands::list_accounts,
+            ai::get_ai,
+            ai::set_ai,
+            ai::test_ai,
+            ai::ai_models,
+            ai::open_ai_page,
             commands::add_account,
             commands::remove_account,
             commands::rename_account,
@@ -305,6 +327,7 @@ pub fn run() {
             commands::set_auto_unlock,
             commands::open_privacy_blur,
             commands::whats_new_seen,
+            commands::quick_replies,
             commands::unlock_password,
             commands::unlock_biometric,
             commands::reset_app_lock,
@@ -357,7 +380,7 @@ pub fn run() {
             // Window model for this run (Linux/macOS opt-in; Windows always single).
             sessions::init_mode(&s);
             unread::set_show(s.show_unread_counts);
-            let args: Vec<String> = std::env::args().collect();
+            let (args, was_locked) = commands::launch_args();
             let start_hidden = settings::start_hidden(s.start_minimized, &args);
 
             // Load accounts (seeds a single `default` on first run / corrupt file).
@@ -369,7 +392,10 @@ pub fn run() {
                 }
                 accounts::save(handle, &f)?;
                 applock::save(handle, &applock::AppLockConfig::default())?;
+                #[cfg(all(windows, debug_assertions))]
+                extensions::seed_smoke(handle).map_err(std::io::Error::other)?;
             }
+            extensions::init(handle);
 
             // Backfill a persisted store_uuid for any non-default account missing one
             // (older state predating multi-account). Save only if something changed.
@@ -386,7 +412,7 @@ pub fn run() {
 
             // App lock: decide the initial state and whether to start hidden.
             let lock_cfg = applock::load(handle);
-            let lock_on_launch = lock_cfg.should_lock_on_launch();
+            let lock_on_launch = was_locked || lock_cfg.should_lock_on_launch();
             handle.manage(lock::LockState::new(!lock_on_launch));
             let open_hidden = start_hidden || lock_on_launch;
 

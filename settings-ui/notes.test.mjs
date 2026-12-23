@@ -17,6 +17,7 @@ function check(name, fn) {
 function fakeDoc() {
   const mk = (tag) => ({
     tag, children: [], _text: "",
+    addEventListener(type, fn) { this[type] = () => fn({ preventDefault() {} }); },
     get firstChild() { return this.children[0] || null; },
     appendChild(c) { this.children.push(c); return c; },
     removeChild(c) { this.children.splice(this.children.indexOf(c), 1); },
@@ -59,6 +60,20 @@ check("a badge (link around an image) and plain images disappear; links keep the
   assert.deepEqual(N.parse("[![Sponsor](https://img/x.svg)](https://github.com/sponsors/x)"), []);
   assert.deepEqual(N.inline("see [the docs](https://example.com/a?b=c) now"), [{ t: "text", s: "see the docs now" }]);
   assert.deepEqual(N.inline("![alt](http://x/y.png) text"), [{ t: "text", s: " text" }]);
+});
+
+check("a GitHub profile stays a link, and opens through the page that shows it", () => {
+  assert.deepEqual(N.inline("Thanks to [ana-b](https://github.com/ana-b)."), [
+    { t: "text", s: "Thanks to " }, { t: "a", s: "ana-b", login: "ana-b" }, { t: "text", s: "." }]);
+  for (const url of ["https://github.com/a/b", "https://github.com.evil.test/a", "http://github.com/a", "https://github.com/a?x", "javascript:alert"]) {
+    assert.deepEqual(N.inline(`[x](${url})`), [{ t: "text", s: "x" }], url);
+  }
+  const doc = fakeDoc(), box = doc.createElement("div"), opened = [];
+  N.render(doc, box, "- by [ana](https://github.com/ana)", (login) => opened.push(login));
+  const a = box.children[0].children[0].children[1];
+  assert.equal(a.href, "https://github.com/ana");
+  a.click();
+  assert.deepEqual(opened, ["ana"]);
 });
 
 check("HTML in a release body is shown as text, never as elements", () => {

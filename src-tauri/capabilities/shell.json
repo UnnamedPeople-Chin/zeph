@@ -12,6 +12,7 @@
     "allow-lock-app",
     "allow-list-accounts",
     "allow-open-account",
+    "allow-reorder-accounts",
     "allow-open-app-panel",
     "allow-close-app-panel"
   ]

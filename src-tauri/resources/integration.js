@@ -15,9 +15,12 @@
     var keepFocus=menu.open && !!focusKey;
     var own=state.accounts.find(function(a){return a.id===state.current_id;});
     accountName.textContent=own ? own.name : L("Contas","Accounts","Akun");
-    accountBadge.textContent=own && own.unread ? String(own.unread>99?"99+":own.unread) : "";
+    // The open account's own unread chats are in the list right below; what cannot be
+    // seen from here is that another account has some.
+    var elsewhere=state.accounts.reduce(function(n,a){return a===own?n:n+a.unread;},0);
+    accountBadge.textContent=elsewhere ? String(elsewhere>99?"99+":elsewhere) : "";
     accountBadge.hidden=!accountBadge.textContent;
-    accountButton.setAttribute("aria-label",L("Trocar conta","Switch account","Ganti akun")+(own?": "+own.name:"")+(own&&own.unread?" · "+own.unread+L(" conversas não lidas"," unread chats"," chat belum dibaca"):""));
+    accountButton.setAttribute("aria-label",L("Trocar conta","Switch account","Ganti akun")+(own?": "+own.name:"")+(elsewhere?" · "+elsewhere+L(" conversas não lidas em outras contas"," unread chats in other accounts"," chat belum dibaca di akun lain"):""));
     accountButton.title=own ? L("Conta: ","Account: ","Akun: ")+own.name+L(" — Trocar conta"," — Switch account"," — Ganti akun") : L("Trocar conta do WhatsApp","Switch WhatsApp account","Ganti akun WhatsApp");
     gear.setAttribute("aria-label",L("Configurações do Zeph","Zeph settings","Pengaturan Zeph"));gear.title=L("Configurações do Zeph","Zeph settings","Pengaturan Zeph");menu.setAttribute("aria-label",L("Contas do Zeph","Zeph accounts","Akun Zeph"));
     menu.replaceChildren();

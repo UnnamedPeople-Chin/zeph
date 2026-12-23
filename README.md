@@ -2,7 +2,7 @@
   <img src="src-tauri/icons/icon.png" width="124" alt="Zeph Logo" />
 
   <h1>Zeph</h1>
-  <p><strong>Lightweight, native WhatsApp Web desktop client built with Rust &amp; Tauri v2 — fast, private, and multi-account ready.</strong></p>
+  <p><strong>WhatsApp Web desktop client built with Rust &amp; Tauri v2 — private, open source, and multi-account ready.</strong></p>
 
   <p>
     <a href="https://github.com/UnnamedPeople-Chin/zeph/releases"><img src="https://img.shields.io/github/v/release/UnnamedPeople-Chin/zeph?include_prereleases&label=Release&color=06B6D4&style=for-the-badge" alt="Release" /></a>
@@ -32,9 +32,9 @@ https://github.com/user-attachments/assets/5776620a-e257-4a11-8a6d-b25ccd95594e
 
 ## 📌 Executive Summary
 
-Official desktop messaging clients typically ship an entire Electron/Chromium runtime per app, consuming hundreds of megabytes of RAM before a single chat is opened. **Zeph** solves this by wrapping the official `web.whatsapp.com` inside your operating system's native webview (**WebView2** on Windows, **WKWebView** on macOS, **WebKitGTK** on Linux) powered by a lean **Rust + Tauri v2** core.
+**Zeph** opens the official `web.whatsapp.com` inside your operating system's own webview (**WebView2** on Windows, **WKWebView** on macOS, **WebKitGTK** on Linux), with a **Rust + Tauri v2** core. It does not bundle a browser, so the Windows installers are under 4 MB. WhatsApp Web itself still needs memory, [as it does in a browser](#how-much-memory-does-zeph-use).
 
-Beyond low overhead, Zeph adds desktop-first capabilities that a browser tab cannot provide: isolated multi-account sessions with a color per account, one-click Focus, Work and Personal modes, instant switching between 3 navigation layouts, sandboxed in-app document/archive Quick-Peek, Argon2id/biometric app lock with private locked notifications, and native `whatsapp://` deep-link handling (including chats, group invites, and channels).
+Zeph adds desktop-first capabilities that a browser tab cannot provide: isolated multi-account sessions with a color per account, one-click Focus, Work and Personal modes, instant switching between 3 navigation layouts, sandboxed in-app document/archive Quick-Peek, Argon2id/biometric app lock with private locked notifications, and native `whatsapp://` deep-link handling (including chats, group invites, and channels).
 
 > **Disclaimer:** Zeph is an independent, unofficial open-source project and is not affiliated with, endorsed by, or sponsored by WhatsApp or Meta.
 
@@ -104,7 +104,8 @@ Zeph tells you when there is an update. To check a download yourself, compare it
 - **A Color per Account:** Pick one of six colors per account. The avatar, the window border and the window title all show it, so you always know which number is open.
 - **Focus, Work & Personal Modes:** One click in the account bar or the tray. *Focus* silences every account, *Work* lets only accounts marked as work notify and turns on the privacy blur and lock-on-hide, *Personal* keeps work accounts quiet.
 - **Backgrounds & Accents:** Midnight, Abyss, Graphite (true black for OLED) or Pixel, with one of four accent colors, across Zeph and WhatsApp's own page.
-- **3 Instant Navigation Styles:** Switch live without restarting between **Minimal** (header controls), **Top Tabs**, and **Left Avatar Rail** in *Settings → Look*.
+- **3 Instant Navigation Styles:** Switch live without restarting between **Minimal** (header controls), **Top Tabs**, and **Left Avatar Rail** in *Settings → Look*. Drag accounts into the order you want in the tabs and the sidebar.
+- **Adjustable Chat List:** Drag the line beside the chat list to make it wider or narrower, in every account at once. Double-click to reset.
 - **Idle Account Sleep:** Optionally unload inactive background accounts after 1–24 hours to reclaim RAM, automatically waking them on switch.
 
 ### 🔍 In-App Quick-Peek & File Handling
@@ -119,6 +120,8 @@ Zeph tells you when there is an update. To check a download yourself, compare it
 - **Privacy Blur & Do Not Disturb:** Toggle selective chat/contact blur with `Ctrl+Shift+P` (or a global hotkey), silence WhatsApp Web chimes, pick custom Windows toast sounds, and schedule quiet hours across midnight.
 
 ### 🖥️ Deep OS Integration
+- **Quick Replies:** Save texts you send often in *Settings → System*, type `/` in an empty message and pick one. Zeph fills in the text; sending stays with you.
+- **Translate and Summarize:** Point at a received message and press **Translate** (or `Alt+T`), or **Summarize from here** (`Alt+S`) for that message and everything after it. Before you send your own text, **Translate into** (`Alt+Shift+T`) puts it in another language. Runs on Ollama on your own computer, or on Gemini, OpenAI, Groq, OpenRouter and similar services with your API key. Google Translate is there too, without a key, for translating only. Off until you set it up.
 - **Full `whatsapp://` Deep Links:** Open click-to-chat (`wa.me`, `whatsapp://send`), group invites (`chat.whatsapp.com`), and **WhatsApp Channels** (`whatsapp://channel/...`, `whatsapp.com/channel/...`) directly inside Zeph.
 - **Reliable Calls & Persistent Storage:** Clean call pop-out window lifecycle (prevents zombie windows and UI hangs on close/reopen) and pre-granted WebView2 `PersistentStorage` so WhatsApp Web IndexedDB sessions stay logged in even under low disk space.
 - **5 Built-in Languages:** English, Indonesian (`id`), Portuguese (`pt-BR`), Spanish (`es`), and Arabic (`ar` with full RTL layout).
@@ -156,17 +159,25 @@ The app is not signed by Apple. Move it to Applications, then run this once in T
 xattr -dr com.apple.quarantine /Applications/Zeph.app
 ```
 
+#### Can I use Chrome extensions?
+On Windows, as an experiment that is off by default. Turn it on in **Settings → System → Extensions**, choose the extension's folder (extracted from its ZIP) and restart Zeph. It has to be an extension that works on WhatsApp Web without a button in Chrome's toolbar, because Zeph has no such toolbar.
+
+An extension can read all your chats, send them somewhere else and act in your name, so only add ones you trust. macOS and Linux use another browser engine, which cannot load them.
+
 #### Can Zeph read my messages?
-Zeph has no server of its own. Your chats go straight between your computer and WhatsApp, as in a browser. Apart from WhatsApp, Zeph only contacts GitHub to look for updates. A problem report is text that you read first and paste into GitHub yourself.
+Zeph has no server of its own. Your chats go straight between your computer and WhatsApp, as in a browser. Apart from WhatsApp, Zeph only contacts GitHub to look for updates. If you set up **Translation and summaries** in Settings, the messages you choose to translate or summarize go to the service you picked; with Ollama they stay on your computer. An extension you add yourself has its own rules. A problem report is text that you read first and paste into GitHub yourself.
 
 #### Could WhatsApp ban my account for using it?
-Zeph opens WhatsApp's own web page and never sends messages by itself. It is still an unofficial app, though, and WhatsApp alone decides about accounts, so nobody can promise you anything.
+Zeph opens WhatsApp's own web page and never sends messages by itself. An extension could, so avoid any that send in bulk or reply on their own. It is still an unofficial app, though, and WhatsApp alone decides about accounts, so nobody can promise you anything.
 
 #### How many accounts can I use?
 Zeph sets no limit. Each account counts as one linked device on its phone, and WhatsApp allows four of those per number.
 
 #### Does my phone have to stay on?
 No. WhatsApp only signs linked devices out when the phone has not been used for 14 days.
+
+#### How much memory does Zeph use?
+Expect several hundred MB. On one Windows 11 PC with two accounts open, Task Manager's number was mostly between 500 and 850 MB. In the highest measurement most of it was WhatsApp Web: Zeph's own process took 26 MB, and its bar and menus 88 MB. The number can drop to about 170 MB when the PC runs short of memory, because Windows then moves part of it to disk. That is not what Zeph needs while you use it. Yours depends on your chats, accounts and computer. To use less, turn on **Sleep unused accounts** in Settings. A sleeping account does not notify you until you open it again.
 
 <details>
 <summary><b>FAQ dalam Bahasa Indonesia</b></summary>
@@ -177,10 +188,12 @@ No. WhatsApp only signs linked devices out when the phone has not been used for 
 - **Di mana pengaturan Zeph?** Klik ikon roda gigi di sebelah judul daftar chat. Roda gigi di kiri bawah itu milik WhatsApp. Di macOS bisa juga lewat menu **Zeph → Settings…** (`Cmd+,`), atau klik kanan ikon Zeph di kanan atas layar.
 - **Kenapa tampilan di Mac atau Linux berbeda?** Awalnya tiap akun punya jendela sendiri. Nyalakan **Settings → Accounts → Show all accounts in one window**, tutup Zeph, lalu buka lagi. Di Mac, fitur ini dan multi akun butuh macOS 14 ke atas.
 - **macOS tidak mau membuka Zeph?** Pindahkan ke Applications, lalu jalankan perintah `xattr` di atas sekali saja.
-- **Apakah Zeph bisa membaca chat saya?** Zeph tidak punya server sendiri. Chat Anda langsung antara komputer dan WhatsApp, seperti di browser. Selain WhatsApp, Zeph hanya menghubungi GitHub untuk mengecek pembaruan.
+- **Apakah Zeph bisa membaca chat saya?** Zeph tidak punya server sendiri. Chat Anda langsung antara komputer dan WhatsApp, seperti di browser. Selain WhatsApp, Zeph hanya menghubungi GitHub untuk mengecek pembaruan. Kalau Anda menyalakan **Terjemahan dan ringkasan** di pengaturan, pesan yang Anda pilih untuk diterjemahkan atau diringkas dikirim ke layanan pilihan Anda; dengan Ollama pesannya tetap di komputer Anda. Ekstensi yang Anda tambahkan sendiri punya aturannya sendiri.
+- **Bisa pakai ekstensi Chrome?** Bisa di Windows, masih eksperimental dan mati dari awal. Nyalakan di **Settings → System → Extensions**, pilih folder ekstensinya, lalu mulai ulang Zeph. Ekstensi bisa membaca semua chat Anda, jadi tambahkan hanya yang Anda percaya.
 - **Bisa kena ban?** Zeph membuka halaman WhatsApp Web asli dan tidak pernah mengirim pesan sendiri. Tapi Zeph tetap aplikasi tidak resmi, dan keputusan soal akun ada di WhatsApp, jadi tidak ada yang bisa menjamin.
 - **Bisa berapa akun?** Zeph tidak membatasi. Tiap akun dihitung sebagai satu perangkat tertaut, dan WhatsApp mengizinkan empat per nomor.
 - **Apakah HP harus tetap menyala?** Tidak. WhatsApp hanya mengeluarkan perangkat tertaut kalau HP tidak dipakai selama 14 hari.
+- **Makan RAM berapa?** Beberapa ratus MB. Di satu PC Windows 11 dengan dua akun terbuka, angka di Task Manager kebanyakan antara 500 dan 850 MB. Di pengukuran tertinggi, sebagian besar dipakai WhatsApp Web: proses Zeph sendiri 26 MB, ditambah 88 MB untuk bar dan menunya. Angkanya bisa turun sampai sekitar 170 MB kalau RAM PC sedang sesak, karena Windows memindahkan sebagian ke disk. Itu bukan kebutuhan Zeph saat dipakai. Hasil di komputer Anda tergantung chat dan jumlah akun. Supaya lebih hemat, nyalakan **Sleep unused accounts** di Settings. Akun yang tidur tidak memberi notifikasi sampai dibuka lagi.
 
 </details>
 

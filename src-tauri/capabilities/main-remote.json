@@ -20,12 +20,18 @@
     "allow-switch-account",
     "allow-zoom-step",
     "allow-paste-clipboard",
+    "allow-translate-ready",
+    "allow-translate-draft",
+    "allow-translate-message",
+    "allow-summarize-chat",
     "notification:allow-is-permission-granted",
     "allow-integration-state",
     "allow-report-integration",
     "allow-report-message-signal",
+    "allow-set-chat-list-width",
     "allow-open-app-panel",
-    "allow-whats-new-seen"
+    "allow-whats-new-seen",
+    "allow-quick-replies"
   ],
   "webviews": [
     "wa-*"

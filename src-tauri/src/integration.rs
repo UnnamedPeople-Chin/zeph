@@ -229,6 +229,8 @@ pub struct ShellState {
     pub nav_style: String,
     pub active_id: Option<String>,
     pub lock_enabled: bool,
+    /// Browser extensions are on: the bar shows their button.
+    pub extensions: bool,
 }
 #[tauri::command]
 pub fn shell_state(window: Webview, app: AppHandle) -> Result<ShellState, String> {
@@ -242,6 +244,7 @@ pub fn shell_state(window: Webview, app: AppHandle) -> Result<ShellState, String
         active_id,
         lock_enabled: crate::applock::load(&app).is_active(),
         app_mode: accounts::load(&app).mode,
+        extensions: crate::extensions::in_bar(&app),
     })
 }
 /// Switch the mode from the account bar or Settings.

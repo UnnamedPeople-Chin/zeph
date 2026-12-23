@@ -80,7 +80,7 @@ check("account colours: six, readable letters in both themes, kept in one place"
 // follow a plain value of the same property.
 check("no colour depends on light-dark()", () => {
   const files = ["./", "../src-tauri/resources/"].flatMap((dir) => readdirSync(new URL(dir, import.meta.url))
-    .filter((f) => /\.(css|html|js)$/.test(f) && !f.startsWith("mode-menu.")) // Windows only
+    .filter((f) => /\.(css|html|js)$/.test(f) && !/^(mode|tray|popup)-menu\./.test(f)) // Windows only
     .map((f) => dir + f));
   assert.ok(files.length > 15, "found the pages");
   for (const f of files) {

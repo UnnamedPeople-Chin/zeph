@@ -6,6 +6,71 @@ Zeph shows them in **Settings → System → About Zeph** when an update is read
 
 ## Unreleased
 
+### Added
+
+- **Quick replies:** save texts you send often in **Settings → System → Quick
+  replies**, then type `/` in an empty message to pick one. Zeph fills in the
+  text and never sends it for you.
+- **Google Translate for translations:** choose it in **Settings → System →
+  Translation and summaries**. It needs no key and usually answers fast, but it
+  cannot summarize, the text goes to Google, and this free access is not
+  official, so Google may refuse it.
+- **Translate a message:** point at a message you received and press
+  **Translate**, or Alt+T. It uses an AI service of your own: Ollama, which keeps
+  messages on your computer, or Gemini, OpenAI, Groq, OpenRouter and the like with
+  your API key. Off until you set it up in **Settings → System →
+  Translation and summaries**, which explains how to get a key from each service
+  and lists its models.
+- **Translate what you write:** with text in the message box, **Translate into**
+  (Alt+Shift+T) puts it in the language you choose. Ctrl+Z brings your text back,
+  and nothing is sent until you send it.
+- **Summarize a chat:** next to it, **Summarize from here** (Alt+S) sums up that
+  message and the ones after it.
+- **An extensions button in the account bar on Windows**, once extensions are
+  on. It lists what is added, opens an extension's own page, and says so when it
+  has none.
+- **Chrome extensions, experimental and only on Windows**: turn them on in
+  **Settings → System → Extensions** and add the folder of an extension that
+  works on WhatsApp Web. Off by default, because an extension can read every
+  chat. Extensions run on WhatsApp's pages only, never in Settings or on the
+  lock screen.
+- **Chat list width**: drag the line between the chat list and the open chat, or
+  use the arrow keys on it. Double-click to go back to WhatsApp's width. All
+  accounts share it.
+- **Drag accounts into order** in the tabs and the side rail. `Esc` puts the
+  account back.
+- **Relaunch** in the tray menu, on every system. If Zeph was locked, it opens
+  locked again.
+
+### Changed
+
+- **About Zeph** lists the maintainer and people with five merged pull requests.
+  Everyone who contributes is credited here, with a link to their GitHub profile
+  that opens from Zeph too.
+- On Windows, the lock screen has its own browser profile instead of sharing the
+  one of the main account.
+- **Lock screen:** the password is typed into boxes, like a PIN, with letters
+  still allowed. They turn red when it is wrong, and fill up as the lock opens
+  when it is right. The boxes never show how long your password is.
+- **The tray menu on Windows** now has Zeph's own look: account pictures, unread
+  badges, and the four modes in one row, in your theme and accent. While Zeph is
+  locked it shows no account names or counts.
+
+### Fixed
+
+- The space around an open **status** now has the colour of your theme instead
+  of WhatsApp's grey.
+- The number on the account button now counts unread chats in your **other**
+  accounts. It used to repeat the count of the account you were looking at.
+- On Windows, a file preview or call window that was open while Zeph locked no
+  longer comes back blank after unlocking.
+- **Blank account after a crash:** if the browser engine behind an account stops
+  on Windows, Zeph now opens that account again by itself. Before, it stayed
+  blank until Zeph was restarted. An account waking up from sleep also gets the
+  right size.
+- **Lock screen position:** it opens in the middle of the screen again, wherever
+  it was dragged to before.
+
 ## 1.2.4 — 2026-12-23
 
 ### Fixed
@@ -35,7 +100,8 @@ Zeph shows them in **Settings → System → About Zeph** when an update is read
 ### Fixed
 
 - Previewing a spreadsheet with an unusual number format, such as `E+0`, no
-  longer closes Zeph. Thanks to yassersutojoyo.
+  longer closes Zeph. Thanks to
+  [yassersutojoyo](https://github.com/yassersutojoyo).
 - WhatsApp links from your browser open in Zeph again when uninstalling another
   app removed them on Windows. Zeph now restores them when it starts, unless
   another app handles them.

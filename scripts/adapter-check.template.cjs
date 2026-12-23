@@ -33,9 +33,19 @@ async (page) => {
   check('missing_header_activates_recovery',await page.evaluate(()=>window.calls.some(c=>c.cmd==='report_integration'&&c.args.mounted===false)));
   await page.evaluate(()=>{const h=document.createElement('header');h.innerHTML='<h1>WhatsApp</h1>';document.getElementById('app').prepend(h);});await page.clock.runFor(300);
   check('header_replacement_remounts_once',await page.locator('#__zeph_controls').count()===1);
-  await page.getByRole('button',{name:'Trocar conta: Matheus · 2 conversas não lidas',exact:true}).click();
+  await page.getByRole('button',{name:'Trocar conta: Matheus',exact:true}).click();
   await page.evaluate(()=>window.__zephState({accounts:[{id:'default',name:'Matheus',unread:3}],current_id:'default',native_notifications:true}));
   check('live_unread_update_preserves_menu_focus',await page.locator('#__zeph_controls').evaluate(host=>host.shadowRoot.activeElement?.dataset.item==='default'));
+  const badge=()=>page.locator('#__zeph_controls').evaluate(host=>{const b=host.shadowRoot.querySelector('.badge');return b.hidden?'':b.textContent;});
+  const unread=(...n)=>page.evaluate(n=>window.__zephState({accounts:n.map((unread,i)=>({id:i?'b'+i:'default',name:i?'Conta '+i:'Matheus',unread})),current_id:'default',native_notifications:true}),n);
+  check('own_unread_chats_are_not_counted',await badge()==='');
+  await unread(3,4,1);
+  check('badge_counts_the_other_accounts',await badge()==='5'&&await page.locator('#__zeph_controls').evaluate(host=>[...host.shadowRoot.querySelectorAll('button')].some(b=>b.getAttribute('aria-label')==='Trocar conta: Matheus · 5 conversas não lidas em outras contas')));
+  await unread(0,80,70);
+  check('badge_stops_at_99',await badge()==='99+');
+  await unread(3,0,0);
+  check('badge_goes_when_they_are_read',await badge()==='');
+  await unread(3);
   await page.keyboard.press('Escape');
   check('escape_restores_focus',await page.locator('#__zeph_controls').evaluate(host=>host.shadowRoot.activeElement?.title==='Conta: Matheus — Trocar conta'));
   for(const width of [560,900,1920]){await page.setViewportSize({width,height:800});const box=await page.locator('#__zeph_controls').boundingBox();check('header_fits_'+width,box.x>=0&&box.x+box.width<=width);}

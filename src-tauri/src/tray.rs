@@ -66,55 +66,28 @@ fn app_scale(app: &AppHandle) -> f64 {
 }
 
 pub fn setup(app: &AppHandle) -> tauri::Result<()> {
+    let tray = TrayIconBuilder::with_id("main-tray");
     // Placeholder menu; rebuild_menu fills in the per-account items at startup.
-    let menu = MenuBuilder::new(app).build()?;
-
-    TrayIconBuilder::with_id("main-tray")
-        .icon(icon(app, false)?)
+    // Windows has none: a right click opens Zeph's own (mode_menu.rs).
+    #[cfg(not(windows))]
+    let tray = tray.menu(&MenuBuilder::new(app).build()?);
+    tray.icon(icon(app, false)?)
         .icon_as_template(ICON_IS_TEMPLATE)
         .tooltip("WhatsApp")
-        .menu(&menu)
         .show_menu_on_left_click(false)
-        .on_menu_event(|app, event| {
-            let id = event.id().as_ref();
-            // While locked, every menu action except Quit just (re)shows the lock screen.
-            if !crate::lock::is_unlocked(app) && id != "quit" {
-                crate::lock::show_lock_window(app);
-                return;
-            }
-            if let Some(mode) = id.strip_prefix("mode:").and_then(accounts::Mode::parse) {
-                if let Err(e) = crate::window::apply_mode(app, mode) {
-                    crate::dlog::log(&format!("tray: mode not saved: {e}"));
-                }
-                return;
-            }
-            if let Some(acct_id) = id.strip_prefix("acct:") {
-                // In menu-bar-only mode show_account opens it as a panel.
-                crate::window::show_account(app, &accounts::window_label(acct_id));
-                return;
-            }
-            match id {
-                "accounts" | "settings" => crate::window::open_settings_window(app),
-                "update" => crate::update_service::open_updates(app),
-                "reload" => {
-                    if let Some(active) = app.try_state::<crate::accounts::ActiveAccount>() {
-                        let label = crate::lock::guard(&active).clone();
-                        if let Some(w) = app.get_webview(&label) {
-                            let _ = w.eval("window.location.reload()");
-                        }
-                    }
-                }
-                "lock" => crate::lock::lock_now(app),
-                "quit" => {
-                    // Restore panel geometry before window state is saved.
-                    #[cfg(target_os = "macos")]
-                    crate::menubar::restore_all(app);
-                    app.exit(0)
-                }
-                _ => {}
-            }
-        })
+        .on_menu_event(|app, event| act(app, event.id().as_ref()))
         .on_tray_icon_event(|tray, event| {
+            #[cfg(windows)]
+            if let TrayIconEvent::Click {
+                button: MouseButton::Right,
+                button_state: MouseButtonState::Up,
+                position,
+                ..
+            } = &event
+            {
+                let at = (position.x as i32, position.y as i32);
+                crate::mode_menu::open_tray(tray.app_handle(), at);
+            }
             // Note: Linux does not deliver left-click tray events; use the menu there.
             if let TrayIconEvent::Click {
                 button: MouseButton::Left,
@@ -146,6 +119,48 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
+/// Do what a menu item says, by its id.
+pub fn act(app: &AppHandle, id: &str) {
+    // While locked, every menu action except Relaunch and Quit just (re)shows the lock screen.
+    if !crate::lock::is_unlocked(app) && !matches!(id, "relaunch" | "quit") {
+        crate::lock::show_lock_window(app);
+        return;
+    }
+    if let Some(mode) = id.strip_prefix("mode:").and_then(accounts::Mode::parse) {
+        if let Err(e) = crate::window::apply_mode(app, mode) {
+            crate::dlog::log(&format!("tray: mode not saved: {e}"));
+        }
+        return;
+    }
+    if let Some(acct_id) = id.strip_prefix("acct:") {
+        // In menu-bar-only mode show_account opens it as a panel.
+        crate::window::show_account(app, &accounts::window_label(acct_id));
+        return;
+    }
+    match id {
+        "accounts" => crate::update_service::open_section(app, "#sec-contas"),
+        "settings" => crate::window::open_settings_window(app),
+        "update" => crate::update_service::open_updates(app),
+        "reload" => {
+            if let Some(active) = app.try_state::<crate::accounts::ActiveAccount>() {
+                let label = crate::lock::guard(&active).clone();
+                if let Some(w) = app.get_webview(&label) {
+                    let _ = w.eval("window.location.reload()");
+                }
+            }
+        }
+        "lock" => crate::lock::lock_now(app),
+        "relaunch" => crate::commands::relaunch(app),
+        "quit" => {
+            // Restore panel geometry before window state is saved.
+            #[cfg(target_os = "macos")]
+            crate::menubar::restore_all(app);
+            app.exit(0)
+        }
+        _ => {}
+    }
+}
+
 /// Settings… (Cmd+,) in the macOS app menu, where Mac users look for it. It has
 /// the tray item's id: the tray's handler receives every menu event, so both
 /// open Settings the same way, lock included.
@@ -171,33 +186,33 @@ fn settings_in_app_menu(app: &AppHandle) -> tauri::Result<()> {
     app_menu.insert_items(&[&settings, &separator], 2)
 }
 
-/// Rebuild the tray menu from the current accounts list: one `acct:<id>` item per
-/// account showing `name (n)`, then the static `Accounts… / Settings / Reload / [Update to X] / [Lock now] / Quit`.
+/// Rebuild the tray menu after something it shows has changed. Windows draws its
+/// own each time it opens.
 pub fn rebuild_menu(app: &AppHandle) {
     #[cfg(target_os = "macos")]
     if let Err(e) = settings_in_app_menu(app) {
         crate::dlog::log(&format!("menu: Settings not added: {e}"));
     }
-    let Some(tray) = app.tray_by_id("main-tray") else {
-        return;
-    };
+    #[cfg(windows)]
+    let _ = app;
+    #[cfg(not(windows))]
+    if let (Some(tray), Ok(menu)) = (app.tray_by_id("main-tray"), system_menu(app)) {
+        let _ = tray.set_menu(Some(menu));
+    }
+}
 
-    let lock_active = crate::applock::load(app).is_active();
-
+/// One `acct:<id>` item per account showing `name (n)`, then the static
+/// `Mode / Accounts… / Settings / Reload account / [Update to X] / [Lock now] /
+/// Relaunch / Quit`.
+pub fn system_menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
+    let item = |id: &str, text: &str| MenuItemBuilder::with_id(id, text).build(app);
     let f = accounts::load(app);
-
-    // Snapshot per-account unread, then DROP the UnreadMap guard before building the
-    // static items (update_badge / other paths may re-lock the map).
-    let counts: std::collections::HashMap<String, u32> = {
-        let state = app.state::<UnreadMap>();
-        let map = crate::lock::guard(&state);
-        map.clone()
-    };
-
+    // A snapshot: update_badge and others lock the map again.
+    let counts = crate::lock::guard(&app.state::<UnreadMap>()).clone();
     let mut accts = f.accounts.clone();
     accts.sort_by_key(|a| a.order);
 
-    let mut builder = MenuBuilder::new(app);
+    let mut menu = MenuBuilder::new(app);
     for a in &accts {
         let unread = crate::unread::visible(counts.get(&a.id).copied().unwrap_or(0));
         let label = if unread > 0 {
@@ -205,65 +220,28 @@ pub fn rebuild_menu(app: &AppHandle) {
         } else {
             a.name.clone()
         };
-        let item = match MenuItemBuilder::with_id(format!("acct:{}", a.id), label).build(app) {
-            Ok(i) => i,
-            Err(_) => return,
-        };
-        builder = builder.item(&item);
+        menu = menu.item(&item(&format!("acct:{}", a.id), &label)?);
     }
-
-    let Ok(accounts_item) = MenuItemBuilder::with_id("accounts", tr("Contas…")).build(app) else {
-        return;
-    };
-    let Ok(settings) = MenuItemBuilder::with_id("settings", tr("Configurações")).build(app)
-    else {
-        return;
-    };
-    let Ok(reload) = MenuItemBuilder::with_id("reload", tr("Recarregar")).build(app) else {
-        return;
-    };
-    let Ok(quit) = MenuItemBuilder::with_id("quit", tr("Sair")).build(app) else {
-        return;
-    };
-
     let mut modes = SubmenuBuilder::new(app, trf("Modo: {0}", &[&tr(f.mode.name())]));
-    let Ok(items) = mode_items(app, f.mode) else {
-        return;
-    };
-    for item in &items {
-        modes = modes.item(item);
+    for mode in &mode_items(app, f.mode)? {
+        modes = modes.item(mode);
     }
-    let Ok(modes) = modes.build() else {
-        return;
-    };
-
-    let mut tail = builder
+    menu = menu
         .separator()
-        .item(&modes)
-        .item(&accounts_item)
-        .item(&settings)
-        .item(&reload);
+        .item(&modes.build()?)
+        .item(&item("accounts", &tr("Contas…"))?)
+        .item(&item("settings", &tr("Configurações"))?)
+        .item(&item("reload", &tr("Recarregar conta"))?);
     if let Some(version) = crate::update_service::available_version() {
-        let Ok(update_item) =
-            MenuItemBuilder::with_id("update", trf("Atualizar para {0}", &[&version])).build(app)
-        else {
-            return;
-        };
-        tail = tail.item(&update_item);
+        menu = menu.item(&item("update", &trf("Atualizar para {0}", &[&version]))?);
     }
-    if lock_active {
-        let Ok(lock_item) = MenuItemBuilder::with_id("lock", tr("Bloquear agora")).build(app)
-        else {
-            return;
-        };
-        tail = tail.item(&lock_item);
+    menu = menu.separator();
+    if crate::applock::load(app).is_active() {
+        menu = menu.item(&item("lock", &tr("Bloquear agora"))?);
     }
-    let menu = match tail.item(&quit).build() {
-        Ok(m) => m,
-        Err(_) => return,
-    };
-
-    let _ = tray.set_menu(Some(menu));
+    menu.item(&item("relaunch", &tr("Reiniciar o app"))?)
+        .item(&item("quit", &tr("Sair"))?)
+        .build()
 }
 
 /// One checkable item per mode, the current one checked. Their ids are
