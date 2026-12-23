@@ -86,7 +86,11 @@
   // `openProfile(login)` opens a profile where a page cannot follow links itself.
   function render(doc, container, md, openProfile) {
     while (container.firstChild) container.removeChild(container.firstChild);
-    parse(md).forEach(function (b) {
+    draw(doc, container, parse(md), openProfile);
+  }
+
+  function draw(doc, container, blocks, openProfile) {
+    blocks.forEach(function (b) {
       var el;
       if (b.k === "h") { el = doc.createElement("h4"); fill(doc, el, b.c, openProfile); }
       else if (b.k === "p") { el = doc.createElement("p"); fill(doc, el, b.c, openProfile); }
@@ -99,7 +103,43 @@
     });
   }
 
-  var api = { parse: parse, inline: inline, render: render };
+  // The same notes for the About page: one part per heading, to open and close,
+  // with the first one open. How to download and install Zeph is of no use inside
+  // Zeph, and the people to thank stay in sight at the end.
+  var SETUP = /^(install|updating)$/i, THANKS = /^(thanks|credits)$/i;
+  function parts(doc, container, md, openProfile) {
+    while (container.firstChild) container.removeChild(container.firstChild);
+    var groups = [{ title: "", blocks: [] }], opened = false;
+    parse(md).forEach(function (b) {
+      if (b.k === "h") groups.push({ title: b.c.map(function (x) { return x.s; }).join(""), blocks: [] });
+      else groups[groups.length - 1].blocks.push(b);
+    });
+    groups.sort(function (a, b) { return THANKS.test(a.title) - THANKS.test(b.title); });
+    groups.forEach(function (g) {
+      if (!g.blocks.length || SETUP.test(g.title)) return;
+      var fold = g.title && !THANKS.test(g.title);
+      var part = doc.createElement(fold ? "details" : "div");
+      part.className = "note-part";
+      if (g.title) {
+        var head = doc.createElement(fold ? "summary" : "h4"), name = doc.createElement("span");
+        name.textContent = g.title;
+        head.appendChild(name);
+        var items = g.blocks.reduce(function (n, b) { return n + (b.k === "ul" ? b.items.length : 0); }, 0);
+        if (fold && items) {
+          var count = doc.createElement("span");
+          count.className = "note-count";
+          count.textContent = items;
+          head.appendChild(count);
+        }
+        part.appendChild(head);
+      }
+      if (fold && !opened) part.open = opened = true;
+      draw(doc, part, g.blocks, openProfile);
+      container.appendChild(part);
+    });
+  }
+
+  var api = { parse: parse, inline: inline, render: render, parts: parts };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.ReleaseNotes = api;
 })(typeof window !== "undefined" ? window : globalThis);

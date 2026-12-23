@@ -33,6 +33,9 @@ Zeph shows them in **Settings → System → About Zeph** when an update is read
 
 ### Changed
 
+- **What's new in About Zeph has its own box.** Each part opens and closes, the
+  download instructions are left out, and the people to thank are listed at the
+  end.
 - **Search in Settings finds more:** section headings, color and background
   choices, and AI services. The arrow keys move through the results.
 - **More downloads offer a preview,** such as contacts (`.vcf`), calendar
