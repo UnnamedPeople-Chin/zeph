@@ -2,7 +2,7 @@
 Version=1.0
 Type=Application
 Name=Zeph
-Comment=Lightweight unofficial WhatsApp Web client
+Comment=Unofficial WhatsApp Web client
 Icon=io.github.unnamedpeoplechin.zeph
 Exec=zeph %u
 Terminal=false
