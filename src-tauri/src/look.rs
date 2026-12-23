@@ -121,15 +121,16 @@ pub fn init_script(app: &AppHandle) -> String {
 
 /// What `resources/look.js` needs on a WhatsApp page.
 fn page_look(s: &Settings) -> String {
-    serde_json::json!({ "accent": s.accent, "backdrop": s.backdrop, "page_colors": s.page_colors, "wordmark": s.wordmark, "wordmark_text": s.wordmark_text })
+    serde_json::json!({ "accent": s.accent, "backdrop": s.backdrop, "page_colors": s.page_colors, "wordmark": s.wordmark, "wordmark_text": s.wordmark_text, "chat_list": s.chat_list_width })
         .to_string()
 }
 
 pub fn page_script(app: &AppHandle) -> String {
     format!(
-        "window.__zephLookFirst={};{}",
+        "window.__zephLookFirst={};{}{}",
         page_look(&crate::settings::load(app)),
-        include_str!("../resources/look.js")
+        include_str!("../resources/look.js"),
+        include_str!("../resources/chat-list.js")
     )
 }
 

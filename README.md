@@ -105,6 +105,7 @@ Zeph tells you when there is an update. To check a download yourself, compare it
 - **Focus, Work & Personal Modes:** One click in the account bar or the tray. *Focus* silences every account, *Work* lets only accounts marked as work notify and turns on the privacy blur and lock-on-hide, *Personal* keeps work accounts quiet.
 - **Backgrounds & Accents:** Midnight, Abyss, Graphite (true black for OLED) or Pixel, with one of four accent colors, across Zeph and WhatsApp's own page.
 - **3 Instant Navigation Styles:** Switch live without restarting between **Minimal** (header controls), **Top Tabs**, and **Left Avatar Rail** in *Settings → Look*.
+- **Adjustable Chat List:** Drag the line beside the chat list to make it wider or narrower, in every account at once. Double-click to reset.
 - **Idle Account Sleep:** Optionally unload inactive background accounts after 1–24 hours to reclaim RAM, automatically waking them on switch.
 
 ### 🔍 In-App Quick-Peek & File Handling

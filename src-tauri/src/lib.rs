@@ -230,6 +230,7 @@ pub fn run() {
             integration::integration_state,
             integration::report_integration,
             integration::report_message_signal,
+            commands::set_chat_list_width,
             integration::shell_state,
             integration::toggle_privacy_blur,
             integration::set_app_mode,

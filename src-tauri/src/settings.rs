@@ -105,6 +105,9 @@ pub struct Settings {
     pub wordmark: String,
     /// The name shown for `custom`; empty shows WhatsApp's own.
     pub wordmark_text: String,
+    /// Width of WhatsApp's chat list in CSS pixels, set by dragging its edge.
+    /// 0 leaves it to WhatsApp.
+    pub chat_list_width: u32,
     /// Linux: `auto` uses the GPU, except on GPUs too old for WebKit's GPU
     /// compositor; `software` always renders in software (issue #87). Read at
     /// startup, so a change applies after a restart. See `gpu`.
@@ -182,6 +185,7 @@ impl Default for Settings {
             page_colors: PAGE_COLORS[0].to_string(),
             wordmark: WORDMARKS[0].to_string(),
             wordmark_text: String::new(),
+            chat_list_width: 0,
             rendering: RENDERING_AUTO.to_string(),
             hide_app_banner: true,
             page_overlays: true,
@@ -417,6 +421,9 @@ impl Settings {
         self.page_colors = sanitize_choice(&self.page_colors, &PAGE_COLORS);
         self.wordmark = sanitize_choice(&self.wordmark, &WORDMARKS);
         self.wordmark_text = sanitize_wordmark_text(&self.wordmark_text);
+        if self.chat_list_width != 0 {
+            self.chat_list_width = self.chat_list_width.clamp(265, 4000);
+        }
         self.rendering = sanitize_rendering(&self.rendering);
         self.nav_style = sanitize_nav_style(&self.nav_style, self.page_overlays);
         self.page_overlays = self.nav_style == NAV_STYLE_MINIMAL;
@@ -987,6 +994,14 @@ mod blur_shortcut_tests {
     fn page_look_defaults_and_rejects_unknown_values() {
         let s = Settings::default();
         assert_eq!((&*s.page_colors, &*s.wordmark), ("zeph", "whatsapp"));
+        let list = |chat_list_width| {
+            let s = Settings {
+                chat_list_width,
+                ..Settings::default()
+            };
+            s.sanitized().chat_list_width
+        };
+        assert_eq!((list(0), list(12), list(420)), (0, 265, 420));
         use crate::settings::*;
         assert_eq!(sanitize_choice("whatsapp", &PAGE_COLORS), "whatsapp");
         assert_eq!(sanitize_choice("custom", &WORDMARKS), "custom");

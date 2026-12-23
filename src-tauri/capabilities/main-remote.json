@@ -24,6 +24,7 @@
     "allow-integration-state",
     "allow-report-integration",
     "allow-report-message-signal",
+    "allow-set-chat-list-width",
     "allow-open-app-panel",
     "allow-whats-new-seen"
   ],

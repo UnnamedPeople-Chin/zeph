@@ -84,6 +84,29 @@ fn on_the_page(app: &AppHandle, a: &str, b: &str) -> Result<Vec<Value>, String> 
     let stays = is(&lead, &format!("!{notes}")) && !visible(app, "settings").unwrap_or(false);
     let whats_new = json!({"test":"whats_new_opens_over_whatsapp_once","pass":open&&closed&&stays&&!look.contains("Times"),"open":open,"open_ms":open_ms,"closed":closed,"stays":stays,"look":look});
 
+    // The chat list's edge, moved with the keyboard: saved, and the other account follows.
+    let list = "(()=>{const e=document.createElement('div');e.id='smoke-list';e.style='position:fixed;inset:0;display:flex';e.innerHTML='<div style=\"flex:0 0 30%\"><div id=side>x</div></div><div style=\"flex:1\"></div>';document.body.append(e);return true})()";
+    let grip = "document.querySelector('#smoke-list [data-zeph-grip]')";
+    eval(app, &lead, list)?;
+    eval(app, other, list)?;
+    let grips = wait_until(|| is(&lead, &format!("!!{grip}")) && is(other, &format!("!!{grip}")));
+    eval(
+        app,
+        &lead,
+        &format!("{grip}?.dispatchEvent(new KeyboardEvent('keydown',{{key:'Home'}}));true"),
+    )?;
+    let narrow = "Math.round(document.querySelector('[data-zeph-list]').getBoundingClientRect().width)===265";
+    let saved = wait_until(|| crate::settings::load(app).chat_list_width == 265);
+    let both = wait_until(|| is(&lead, narrow) && is(other, narrow));
+    for label in [&*lead, other] {
+        eval(
+            app,
+            label,
+            "document.getElementById('smoke-list')?.remove();true",
+        )?;
+    }
+    let chat_list = json!({"test":"chat_list_width_is_saved_for_every_account","pass":grips&&saved&&both,"grips":grips,"saved":saved,"both":both});
+
     // One account blurred, the other not: the switch leaves both the same.
     let set =
         |label: &str, on: bool| eval(app, label, &format!("window.__zephPrivacy.set({on});true"));
@@ -115,7 +138,7 @@ fn on_the_page(app: &AppHandle, a: &str, b: &str) -> Result<Vec<Value>, String> 
     let settings_gone = wait_until(|| !visible(app, "settings").unwrap_or(true));
     let escaped = is(&lead, &format!("window.dispatchEvent(new KeyboardEvent('keydown',{{key:'Escape',cancelable:true}}))===false&&{panel}.hidden"));
     let blur = json!({"test":"blur_panel_opens_from_settings_in_zeph_look","pass":shown&&fits&&settings_gone&&escaped&&!look.contains("Times")&&look.contains("14px"),"shown":shown,"fits":fits,"settings_gone":settings_gone,"escaped":escaped,"look":look});
-    Ok(vec![whats_new, toggle, blur])
+    Ok(vec![chat_list, whats_new, toggle, blur])
 }
 /// The mode menu of the account bar: opened from its button, each way to close it.
 #[cfg(windows)]

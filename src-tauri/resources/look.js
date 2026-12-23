@@ -170,7 +170,7 @@
     own(dark === null ? matchMedia("(prefers-color-scheme: dark)").matches : dark);
   }
   function later(ms) { if (!timer) timer = setTimeout(paint, ms); }
-  window.__zephLook = function (next) { look = next || {}; tries = 0; paint(); };
+  window.__zephLook = function (next) { look = next || {}; tries = 0; paint(); if (window.__zephList) window.__zephList(look.chat_list); };
 
   // WhatsApp switches theme with a class, or follows the system by media query.
   function watch() {

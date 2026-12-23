@@ -11,6 +11,7 @@ fn main() {
             "integration_state",
             "report_integration",
             "report_message_signal",
+            "set_chat_list_width",
             "shell_state",
             "toggle_privacy_blur",
             "set_app_mode",

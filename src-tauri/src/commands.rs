@@ -265,9 +265,28 @@ pub fn set_settings(
     }
     // The icon is only switched through choose_app_icon / reset_app_icon.
     settings.custom_icon = stored.custom_icon;
+    // Set by dragging on WhatsApp's page; an open Settings page may hold an old one.
+    settings.chat_list_width = stored.chat_list_width;
     crate::proxy::validate(&mut settings)?;
     crate::settings::save(&app, &settings).map_err(|e| e.to_string())?;
     Ok(crate::settings::apply(&app, &settings))
+}
+
+/// The chat list's edge was dragged on WhatsApp's page. Every account follows.
+#[tauri::command(async)]
+pub fn set_chat_list_width(
+    window: tauri::Webview,
+    app: tauri::AppHandle,
+    width: u32,
+) -> Result<(), String> {
+    crate::integration::remote(&window)?;
+    lock::require_unlocked(&app)?;
+    let mut settings = crate::settings::load(&app);
+    settings.chat_list_width = width;
+    let settings = settings.sanitized();
+    crate::settings::save(&app, &settings).map_err(|e| e.to_string())?;
+    crate::look::apply(&app, &settings);
+    Ok(())
 }
 
 /// A Zeph settings backup: preferences and the account list (names and
