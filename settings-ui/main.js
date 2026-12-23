@@ -724,7 +724,7 @@ async function listAi() {
     aiField("models").replaceChildren(...list.map((name) => new Option("", name)));
     const model = aiField("model");
     if (!model.value.trim() && list.length) {
-      model.value = list.find((n) => n === "gemini-flash-latest") || list.find((n) => /:free$/.test(n)) || list.find((n) => /-mini$/.test(n)) || list[0];
+      model.value = list.find((n) => n === "gemini-flash-lite-latest") || list.find((n) => n === "gemini-flash-latest") || list.find((n) => /:free$/.test(n)) || list.find((n) => /-mini$/.test(n)) || list[0];
     }
     aiField("note").textContent = t("Modelos encontrados: {0}. Apague o campo para ver todos.", [list.length]);
   } catch (error) {
