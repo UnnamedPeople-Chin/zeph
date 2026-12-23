@@ -2,7 +2,7 @@
   <img src="src-tauri/icons/icon.png" width="124" alt="Zeph Logo" />
 
   <h1>Zeph</h1>
-  <p><strong>Lightweight, native WhatsApp Web desktop client built with Rust &amp; Tauri v2 — fast, private, and multi-account ready.</strong></p>
+  <p><strong>WhatsApp Web desktop client built with Rust &amp; Tauri v2 — private, open source, and multi-account ready.</strong></p>
 
   <p>
     <a href="https://github.com/UnnamedPeople-Chin/zeph/releases"><img src="https://img.shields.io/github/v/release/UnnamedPeople-Chin/zeph?include_prereleases&label=Release&color=06B6D4&style=for-the-badge" alt="Release" /></a>
@@ -32,9 +32,9 @@ https://github.com/user-attachments/assets/5776620a-e257-4a11-8a6d-b25ccd95594e
 
 ## 📌 Executive Summary
 
-Official desktop messaging clients typically ship an entire Electron/Chromium runtime per app, consuming hundreds of megabytes of RAM before a single chat is opened. **Zeph** solves this by wrapping the official `web.whatsapp.com` inside your operating system's native webview (**WebView2** on Windows, **WKWebView** on macOS, **WebKitGTK** on Linux) powered by a lean **Rust + Tauri v2** core.
+**Zeph** opens the official `web.whatsapp.com` inside your operating system's own webview (**WebView2** on Windows, **WKWebView** on macOS, **WebKitGTK** on Linux), with a **Rust + Tauri v2** core. It does not bundle a browser, so the Windows installers are under 4 MB. WhatsApp Web itself still needs memory, [as it does in a browser](#how-much-memory-does-zeph-use).
 
-Beyond low overhead, Zeph adds desktop-first capabilities that a browser tab cannot provide: isolated multi-account sessions with a color per account, one-click Focus, Work and Personal modes, instant switching between 3 navigation layouts, sandboxed in-app document/archive Quick-Peek, Argon2id/biometric app lock with private locked notifications, and native `whatsapp://` deep-link handling (including chats, group invites, and channels).
+Zeph adds desktop-first capabilities that a browser tab cannot provide: isolated multi-account sessions with a color per account, one-click Focus, Work and Personal modes, instant switching between 3 navigation layouts, sandboxed in-app document/archive Quick-Peek, Argon2id/biometric app lock with private locked notifications, and native `whatsapp://` deep-link handling (including chats, group invites, and channels).
 
 > **Disclaimer:** Zeph is an independent, unofficial open-source project and is not affiliated with, endorsed by, or sponsored by WhatsApp or Meta.
 
@@ -168,6 +168,9 @@ Zeph sets no limit. Each account counts as one linked device on its phone, and W
 #### Does my phone have to stay on?
 No. WhatsApp only signs linked devices out when the phone has not been used for 14 days.
 
+#### How much memory does Zeph use?
+About 840 MB with two accounts open, in one measurement on a Windows 11 PC. Most of it was WhatsApp Web. Zeph's own process took 26 MB, and its bar and menus 88 MB. That PC was short on free memory, which can make the number look lower than it is, and yours depends on your chats, accounts and computer. To use less, turn on **Sleep unused accounts** in Settings. A sleeping account does not notify you until you open it again.
+
 <details>
 <summary><b>FAQ dalam Bahasa Indonesia</b></summary>
 
@@ -181,6 +184,7 @@ No. WhatsApp only signs linked devices out when the phone has not been used for 
 - **Bisa kena ban?** Zeph membuka halaman WhatsApp Web asli dan tidak pernah mengirim pesan sendiri. Tapi Zeph tetap aplikasi tidak resmi, dan keputusan soal akun ada di WhatsApp, jadi tidak ada yang bisa menjamin.
 - **Bisa berapa akun?** Zeph tidak membatasi. Tiap akun dihitung sebagai satu perangkat tertaut, dan WhatsApp mengizinkan empat per nomor.
 - **Apakah HP harus tetap menyala?** Tidak. WhatsApp hanya mengeluarkan perangkat tertaut kalau HP tidak dipakai selama 14 hari.
+- **Makan RAM berapa?** Sekitar 840 MB dengan dua akun terbuka, dari satu kali pengukuran di PC Windows 11. Sebagian besar dipakai WhatsApp Web. Proses Zeph sendiri 26 MB, ditambah 88 MB untuk bar dan menunya. RAM kosong di PC itu sedang sedikit, jadi angka sebenarnya bisa lebih tinggi, dan hasil di komputer Anda tergantung chat dan jumlah akun. Supaya lebih hemat, nyalakan **Sleep unused accounts** di Settings. Akun yang tidur tidak memberi notifikasi sampai dibuka lagi.
 
 </details>
 

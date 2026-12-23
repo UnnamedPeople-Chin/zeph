@@ -3,7 +3,7 @@
 <component type="desktop-application">
   <id>io.github.unnamedpeoplechin.zeph</id>
   <name>Zeph</name>
-  <summary>Lightweight unofficial WhatsApp Web client</summary>
+  <summary>Unofficial WhatsApp Web client</summary>
 
   <developer id="io.github.unnamedpeoplechin">
     <name>JizdanYr</name>
