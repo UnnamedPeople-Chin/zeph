@@ -1,9 +1,10 @@
 name: check
 on:
   # A branch with a pull request is checked by that pull request. Running on its
-  # pushes too would start every job twice for the same commit.
+  # pushes, or on `develop` after the merge, would only repeat it. `main` runs for
+  # the build cache that every pull request starts from.
   push:
-    branches: [main, develop]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
