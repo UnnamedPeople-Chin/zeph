@@ -1463,7 +1463,7 @@ pub fn account_focused(app: &AppHandle, label: &str) -> bool {
 mod sleep_tests {
     use super::{
         chrome_layout, idle_too_long, should_accept_fallback, should_hide_native_menu,
-        should_show_shell, takes_main_slot, ChromeLayout, NavStyle,
+        should_show_shell, takes_main_slot, wait_before_reopening, ChromeLayout, NavStyle,
     };
     use std::time::Duration;
 
