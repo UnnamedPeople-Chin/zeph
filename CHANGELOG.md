@@ -50,6 +50,10 @@ Zeph shows them in **Settings → System → About Zeph** when an update is read
   on Windows, Zeph now opens that account again by itself. Before, it stayed
   blank until Zeph was restarted. An account waking up from sleep also gets the
   right size.
+### Fixed
+
+- **Lock screen position:** it opens in the middle of the screen again, wherever
+  it was dragged to before.
 
 ## 1.2.4 — 2026-12-23
 
