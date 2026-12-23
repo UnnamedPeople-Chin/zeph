@@ -11,6 +11,10 @@ Zeph shows them in **Settings → System → About Zeph** when an update is read
 - **Quick replies:** save texts you send often in **Settings → System → Quick
   replies**, then type `/` in an empty message to pick one. Zeph fills in the
   text and never sends it for you.
+- **Google Translate for translations:** choose it in **Settings → System →
+  Translation and summaries**. It needs no key and usually answers fast, but it
+  cannot summarize, the text goes to Google, and this free access is not
+  official, so Google may refuse it.
 - **Translate a message:** point at a message you received and press
   **Translate**, or Alt+T. It uses an AI service of your own: Ollama, which keeps
   messages on your computer, or Gemini, OpenAI, Groq, OpenRouter and the like with

@@ -48,6 +48,22 @@ test('a summary takes the chosen message and the later ones, with names, and kee
   assert.deepEqual([cut.lines.length, cut.lines[0], cut.lines.at(-1), cut.cut], [150, 'A: m50', 'A: m199', true]);
 });
 
+test('with a service that only translates, Alt+T works and Alt+S is left alone', async () => {
+  const message = { querySelectorAll: () => [el('SPAN', {}, text('Hi'))], matches: () => true, closest: () => message, isConnected: true };
+  for (const [ready, taken] of [['translate', false], ['all', true]]) {
+    const p = page(ready, undefined, [message]);
+    const press = (code) => {
+      let stopped = false;
+      try { p.on.keydown({ code, altKey: true, preventDefault() { stopped = true; }, stopImmediatePropagation() {} }); } catch { /* drawing needs a real page */ }
+      return stopped;
+    };
+    press('KeyT');
+    await new Promise((r) => setTimeout(r));
+    assert.equal(press('KeyS'), taken, ready);
+    assert.equal(press('KeyT'), true, ready);
+  }
+});
+
 test('nothing is sent by pointing at a message, and Alt+T is left alone while it is off', async () => {
   const p = page(false);
   p.on.mouseover({ target: { closest: () => ({ matches: () => true, querySelectorAll: () => [el('SPAN', {}, text('Hi'))] }) } });
