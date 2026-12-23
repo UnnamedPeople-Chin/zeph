@@ -343,8 +343,10 @@ pub fn read_entries_matching(
             break;
         }
         let mut buf = Vec::new();
-        let read = stream_entry(&mut file, &entry, remaining as u64, &mut buf)? as usize;
-        remaining = remaining.saturating_sub(read);
+        let Ok(read) = stream_entry(&mut file, &entry, remaining as u64, &mut buf) else {
+            continue;
+        };
+        remaining = remaining.saturating_sub(read as usize);
         out.insert(entry.info.name, buf);
     }
     Ok(out)
@@ -680,6 +682,31 @@ pub(crate) mod tests {
             4096
         );
         assert!(read_entry_bytes(&zip_path, "big.txt", 1024).is_err());
+
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn read_entries_matching_skips_oversized_entry_without_dropping_others() {
+        let d = scratch_dir("partial");
+        let zip_path = d.join("media.zip");
+        let big = vec![b'X'; 4096];
+        let small = b"PNGDATA";
+        std::fs::write(
+            &zip_path,
+            build_test_zip(&[
+                ("word/media/huge.png", &big, true),
+                ("word/media/ok.png", small, true),
+            ]),
+        )
+        .unwrap();
+
+        let got = read_entries_matching(&zip_path, |n| n.starts_with("word/media/"), 1024).unwrap();
+        assert!(!got.contains_key("word/media/huge.png"));
+        assert_eq!(
+            got.get("word/media/ok.png").map(Vec::as_slice),
+            Some(&small[..])
+        );
 
         let _ = std::fs::remove_dir_all(&d);
     }
