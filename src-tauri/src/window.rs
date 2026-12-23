@@ -174,7 +174,9 @@ macro_rules! account_webview {
                 ""
             })
             .initialization_script(MEDIA_JS)
+            .initialization_script(include_str!("../resources/translate.js"))
             .initialization_script(include_str!("../resources/privacy.js"))
+            .initialization_script(include_str!("../resources/quick-replies.js"))
             .initialization_script(if crate::settings::load($app).hide_app_banner {
                 UPSELL_JS
             } else {
@@ -739,7 +741,7 @@ pub(crate) fn build_account_view(
         if account.id != "default" {
             builder = builder.data_directory(accounts::profile_dir(app, &account.id)?);
         }
-        builder
+        builder.browser_extensions_enabled(crate::extensions::active())
     };
     #[cfg(not(windows))]
     let builder = apply_view_isolation(builder, account, app);
@@ -757,7 +759,12 @@ pub(crate) fn build_account_view(
     {
         let handle = app.clone();
         let view_label = label.clone();
-        view.with_webview(move |platform| enable_media_windows(platform, handle, view_label))?;
+        view.with_webview(move |platform| {
+            if crate::extensions::active() {
+                crate::extensions::sync(&handle, &platform);
+            }
+            enable_media_windows(platform, handle, view_label)
+        })?;
     }
     #[cfg(not(windows))]
     {
@@ -2133,6 +2140,35 @@ fn should_allow_whatsapp_permission(uri: &str, kind: i32) -> bool {
         )
 }
 
+/// WebView2 restarts neither its browser nor a page after a crash.
+#[cfg(target_os = "windows")]
+fn watch_for_crashes(
+    core: &webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2,
+    app: &AppHandle,
+    label: &str,
+) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::{
+        COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED,
+        COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED,
+    };
+    let (app, label) = (app.clone(), label.to_string());
+    let handler = webview2_com::ProcessFailedEventHandler::create(Box::new(move |_, args| {
+        let Some(args) = args else { return Ok(()) };
+        let mut kind = Default::default();
+        // SAFETY: the UI thread, with the arguments WebView2 just handed over.
+        unsafe { args.ProcessFailedKind(&mut kind)? };
+        crate::dlog::log(&format!("webview2: a process stopped, kind={}", kind.0));
+        let browser = kind == COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED;
+        if browser || kind == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED {
+            crate::sessions::page_stopped(&app, &label, browser);
+        }
+        Ok(())
+    }));
+    let mut token = 0;
+    // SAFETY: called on the UI thread that owns `core`.
+    let _ = unsafe { core.add_ProcessFailed(&handler, &mut token) };
+}
+
 #[cfg(target_os = "windows")]
 fn enable_media_windows(webview: tauri::webview::PlatformWebview, app: AppHandle, label: String) {
     use webview2_com::Microsoft::Web::WebView2::Win32::{
@@ -2181,6 +2217,9 @@ fn enable_media_windows(webview: tauri::webview::PlatformWebview, app: AppHandle
         ));
         let mut token: i64 = 0;
         let _ = core.add_PermissionRequested(&handler, &mut token);
+        if label.starts_with("wa-") {
+            watch_for_crashes(&core, &app, &label);
+        }
 
         // Overwrite any previously persisted DENY for durable_storage on existing
         // profiles so QuotaManager promotes WhatsApp Web's IndexedDB to persistent.

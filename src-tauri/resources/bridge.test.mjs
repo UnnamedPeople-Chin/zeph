@@ -24,6 +24,11 @@ function assert(cond, msg) {
 }
 const b64 = (s) => Buffer.from(s).toString("base64");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Files are decoded in many small steps, so on a busy machine no fixed time is
+// long enough. The assertion after it still fails when this gives up.
+const until = async (done) => {
+  for (const t0 = Date.now(); !done() && Date.now() - t0 < 5000; ) await sleep(5);
+};
 
 // --- minimal DOM stubs -------------------------------------------------------
 class FakeFile {
@@ -425,7 +430,7 @@ async function testMixedDropLosesNothing() {
   feedFile(w, 1, 1, "report.pdf", "application/pdf", "pdfbytes");
   const ack = w.__zephDropFeed({ op: "commit", drop: 1, files: 2 });
   assert(ack === "QUEUED:2", `commit acks both files (got ${ack})`);
-  await sleep(30);
+  await until(() => docInput.batches.length);
   assert(mediaInput.batches.length === 0, "media input untouched for a mixed drop");
   assert(docInput.batches.length === 1, "document input received one batch");
   const names = (docInput.batches[0] || []).map((f) => f.name).sort();
@@ -440,7 +445,7 @@ async function testPureMediaGoesToMediaInput() {
   const { window: w, mediaInput, docInput } = makeHarness();
   feedFile(w, 2, 0, "clip.mp4", "video/mp4", "mp4bytes");
   w.__zephDropFeed({ op: "commit", drop: 2, files: 1 });
-  await sleep(30);
+  await until(() => mediaInput.batches.length);
   assert(mediaInput.batches.length === 1, "media input received the video");
   assert(docInput.batches.length === 0, "document input untouched");
 }
@@ -453,7 +458,7 @@ async function testDistinctSameNamedFilesBothAttach() {
   feedFile(w, 3, 1, "same.mp4", "video/mp4", header + "-second");
   const ack = w.__zephDropFeed({ op: "commit", drop: 3, files: 2 });
   assert(ack === "QUEUED:2", `both distinct files queued (got ${ack})`);
-  await sleep(30);
+  await until(() => mediaInput.batches.length);
   assert(
     mediaInput.batches.length === 1 && mediaInput.batches[0].length === 2,
     "one change event carrying both files"
@@ -467,7 +472,7 @@ async function testChunkReassemblyByteExact() {
   for (let i = 0; i < content.length; i++) content[i] = (i * 31 + 7) & 0xff;
   feedFile(w, 4, 0, "big.mp4", "video/mp4", content, { chunks: 7 });
   w.__zephDropFeed({ op: "commit", drop: 4, files: 1 });
-  await sleep(30);
+  await until(() => mediaInput.batches.length);
   const file = mediaInput.batches[0] && mediaInput.batches[0][0];
   assert(!!file, "file arrived");
   assert(file && file.size === content.length, "size preserved across chunks");
@@ -497,7 +502,7 @@ async function testFromBase64FastPath() {
   feedFile(w, 13, 0, "fast.mp4", "video/mp4", content, { chunks: 3 });
   const ack = w.__zephDropFeed({ op: "commit", drop: 13, files: 1 });
   assert(ack === "QUEUED:1", `fast-path stream queued (got ${ack})`);
-  await sleep(30);
+  await until(() => mediaInput.batches.length);
   const file = mediaInput.batches[0]?.[0];
   assert(fastDecodes === 3, `fromBase64 decoded all three stanzas (got ${fastDecodes})`);
   assert(file?.bytes().equals(content), "fast-path bytes reassemble exactly");
@@ -513,12 +518,12 @@ async function testChunksDecodeBeforeCommit() {
     },
   });
   feedFile(w, 11, 0, "streaming.mp4", "video/mp4", "twelve-bytes", { chunks: 3 });
-  await sleep(30);
+  await until(() => decodes === 3);
   assert(decodes === 3, `all three stanzas decoded before commit (got ${decodes})`);
   assert(mediaInput.batches.length === 0, "decoding alone does not inject a file");
   const ack = w.__zephDropFeed({ op: "commit", drop: 11, files: 1 });
   assert(ack === "QUEUED:1", `decoded stream still validates at commit (got ${ack})`);
-  await sleep(30);
+  await until(() => mediaInput.batches.length);
   assert(mediaInput.batches[0]?.[0]?.name === "streaming.mp4", "decoded file injects after commit");
 }
 
@@ -535,7 +540,7 @@ async function testIncompleteFileSkippedAbortHonored() {
   feedFile(w, 5, 2, "good.pdf", "application/pdf", "gooddata");
   const ack = w.__zephDropFeed({ op: "commit", drop: 5, files: 3 });
   assert(ack === "QUEUED:1", `only the complete file is queued (got ${ack})`);
-  await sleep(30);
+  await until(() => docInput.batches.length);
   const all = [...mediaInput.batches.flat(), ...docInput.batches.flat()].map((f) => f.name);
   assert(JSON.stringify(all) === JSON.stringify(["good.pdf"]), `only good.pdf attached (got ${all})`);
 }
@@ -564,8 +569,8 @@ async function testCommittedDropsInjectSequentially() {
   feedFile(w, 7, 0, "second.mp4", "video/mp4", "two");
   w.__zephDropFeed({ op: "commit", drop: 7, files: 1 });
   // First drop's composer stays "open" ~80ms; the queue must hold drop #7 until
-  // it closes, then inject — so wait past both cycles.
-  await sleep(400);
+  // it closes, then inject.
+  await until(() => mediaInput.batches.length === 2);
   const seen = mediaInput.batches.map((b) => b.map((f) => f.name).join(","));
   assert(
     JSON.stringify(seen) === JSON.stringify(["first.mp4", "second.mp4"]),
@@ -582,11 +587,12 @@ async function testCommitWithoutDataAcksEmpty() {
 
 async function testDecodeFailureBeforeCommitAcksErr() {
   console.log("a pre-commit decode failure is delegated to Rust exactly once");
+  let failed = false;
   const { window: w, mediaInput, invocations } = makeHarness({
-    atob: () => { throw new Error("forced early decode failure"); },
+    atob: () => { failed = true; throw new Error("forced early decode failure"); },
   });
   feedFile(w, 12, 0, "broken-early.mp4", "video/mp4", "bytes");
-  await sleep(30);
+  await until(() => failed);
   const ack = w.__zephDropFeed({ op: "commit", drop: 12, files: 1 });
   assert(ack === "ERR", `pre-commit failure acks ERR for Rust (got ${ack})`);
   assert(mediaInput.batches.length === 0, "failed decode is never injected");
@@ -604,7 +610,7 @@ async function testDecodeFailureNotifies() {
   feedFile(w, 10, 0, "broken.mp4", "video/mp4", "bytes");
   const ack = w.__zephDropFeed({ op: "commit", drop: 10, files: 1 });
   assert(ack === "QUEUED:1", `valid stream is accepted into the queue (got ${ack})`);
-  await sleep(30);
+  await until(() => invocations.some((x) => x.cmd === "notify"));
   assert(mediaInput.batches.length === 0, "failed decode is never injected");
   assert(
     invocations.some((x) => x.cmd === "notify" && /Não foi possível anexar/.test(x.args.body)),
@@ -1587,7 +1593,7 @@ async function testEmptyPasteAttachesTheClipboardImage() {
     invokeResult: (cmd) => (cmd === "paste_clipboard" ? PNG_B64 : undefined),
   });
   paste(h, { types: [], files: [] });
-  await sleep(150);
+  await until(() => h.mediaInput.batches.length);
   assert(pasteCalls(h) === 1, "asks Rust for the clipboard image once");
   const batch = h.mediaInput.batches[0] || [];
   assert(batch.length === 1, "one file reaches the photo input, not the document input");
@@ -1653,7 +1659,7 @@ async function testMenuEntryIsClickedAsSoonAsTheMenuRenders() {
     const t0 = Date.now();
     feedFile(h.window, 50, 0, name, type, "data");
     h.window.__zephDropFeed({ op: "commit", drop: 50, files: 1 });
-    while (!h[input].batches.length && Date.now() - t0 < 2500) await sleep(10);
+    await until(() => h[input].batches.length);
     const took = Date.now() - t0;
     assert(h[input].batches.length === 1, kind + ": the file reaches the " + kind + " input");
     assert(took < 500, kind + ": attached in " + took + "ms (was over 1000ms)");
@@ -1667,8 +1673,7 @@ async function testElementsOnThePageBeforeTheMenuAreNeverClicked() {
   const h = makeHarness({ lazyInputs: true, menuDelayMs: 200 });
   feedFile(h.window, 51, 0, "photo.png", "image/png", "data");
   h.window.__zephDropFeed({ op: "commit", drop: 51, files: 1 });
-  const t0 = Date.now();
-  while (!h.mediaInput.batches.length && Date.now() - t0 < 2500) await sleep(10);
+  await until(() => h.mediaInput.batches.length);
   assert(!h.menu.clicks.includes("profile photo"), "the profile photo button is left alone");
   assert(h.mediaInput.batches.length === 1, "the photo still attaches once the menu renders");
 }

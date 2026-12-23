@@ -19,6 +19,7 @@ const PAGE: &str = "https://web.whatsapp.com/";
 /// The commands the WhatsApp page's bridge.js needs.
 const PAGE_COMMANDS: &[&str] = &[
     "notify",
+    "set_chat_list_width",
     "notification_icon",
     "set_unread",
     "dlog",
@@ -30,7 +31,12 @@ const PAGE_COMMANDS: &[&str] = &[
     "switch_account",
     "zoom_step",
     "paste_clipboard",
+    "translate_ready",
+    "translate_message",
+    "translate_draft",
+    "summarize_chat",
     "whats_new_seen",
+    "quick_replies",
 ];
 /// Commands only the local settings window may use.
 const SETTINGS_COMMANDS: &[&str] = &[
@@ -43,10 +49,20 @@ const SETTINGS_COMMANDS: &[&str] = &[
     "set_account_photo",
     "remove_account_photo",
     "open_contributor",
+    "extensions_overview",
+    "set_extensions_enabled",
+    "add_extension",
+    "remove_extension",
+    "open_extension_options",
     "restart_app",
     "export_backup",
     "import_backup",
     "list_accounts",
+    "get_ai",
+    "set_ai",
+    "test_ai",
+    "ai_models",
+    "open_ai_page",
     "add_account",
     "remove_account",
     "rename_account",
@@ -323,6 +339,8 @@ fn local_windows_keep_exactly_their_own_commands() {
         "open_mode_menu",
         "mode_menu_ready",
         "close_mode_menu",
+        "tray_menu_state",
+        "tray_menu_pick",
     ] {
         assert!(
             !allowed(&app, "wa-default", PAGE, cmd),
@@ -337,6 +355,7 @@ fn local_windows_keep_exactly_their_own_commands() {
         "lock_app",
         "list_accounts",
         "open_account",
+        "reorder_accounts",
         "open_app_panel",
         "close_app_panel",
     ] {
@@ -351,6 +370,9 @@ fn local_windows_keep_exactly_their_own_commands() {
         "disable_app_lock",
         "unlock_password",
         "notify",
+        "add_extension",
+        "set_extensions_enabled",
+        "remove_extension",
     ] {
         assert!(
             !allowed(&app, "shell-main", local, cmd),
@@ -368,6 +390,10 @@ fn local_windows_keep_exactly_their_own_commands() {
         "open_app_panel",
         "mode_menu_ready",
         "close_mode_menu",
+        "tray_menu_state",
+        "tray_menu_pick",
+        "extensions_overview",
+        "open_extension_options",
     ] {
         assert!(
             allowed(&app, "mode-menu", local, cmd),

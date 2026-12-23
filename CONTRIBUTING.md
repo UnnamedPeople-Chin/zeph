@@ -76,9 +76,19 @@ which closes the app in release builds. It now shows the plain number.
 You own every line you send. AI tools are fine, but read the result, run it, and
 be ready to explain it. Never report a check you didn't run as passed.
 
-The checks must pass on Windows, macOS and Linux. A maintainer has to start them
-for your first pull request. Features and fixes are squash-merged, so the pull
+The checks must pass on Windows and Linux. macOS runs too, but can wait a long
+time for a free machine, so it only has to pass before a release: if it fails
+after the merge, fix it in a new pull request. A maintainer has to start the
+checks for your first pull request. Features and fixes are squash-merged, so the pull
 request title becomes the commit subject: write it in the format above.
+
+## Credit
+
+- **Your commits stay yours.** A squash merge keeps you as the author, and the maintainer shows as the one who merged it.
+- **From your first merged pull request**, the changelog and the release notes name you, with a link to your GitHub profile.
+- **After five merged pull requests**, you also join the contributors list in **Settings → System → About Zeph**.
+
+Tell us in the pull request if you would rather not be named.
 
 ## Checks
 
@@ -110,11 +120,13 @@ Easy to miss:
 
 ## Releases (maintainers)
 
+Collect several changes in one release, unless a fix is urgent.
+
 Versions follow [Semantic Versioning](https://semver.org): fixes raise the last number, features the middle one.
 
 1. Branch `release/<version>` from `develop`. For an urgent fix, branch `hotfix/<name>` from `main` instead.
 2. Set the version in `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `src-tauri/tauri.conf.json` and the Flatpak metainfo. Update `CHANGELOG.md` and add `docs/release-notes/v<version>.md`.
-3. Open a pull request to `main` and merge it with a merge commit once the checks pass.
+3. Open a pull request to `main` and merge it with a merge commit once the checks pass, here on macOS too.
 4. Tag that commit `v<version>` and push the tag. The release workflow builds every file and publishes the release.
 5. Merge `main` back into `develop`.
 

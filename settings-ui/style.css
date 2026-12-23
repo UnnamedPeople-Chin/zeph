@@ -47,7 +47,7 @@ button { cursor: pointer; border: 0; border-radius: 10px; min-height: 36px; padd
 button:not(:disabled, .result):active { transform: scale(var(--motion-press)); }
 button:disabled { opacity: .5; cursor: default; }
 button.secondary { background: transparent; color: var(--accent-text); }
-:is(button, input, select, a):focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+:is(button, input, select, textarea, a):focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
 input[type=text], input[type=password], input[type=number], input[type=time], input[type=search], select { border: 1px solid var(--input-border); border-radius: 10px; min-height: 36px; padding: 6px 12px; background: var(--bg); color: inherit; }
 ::placeholder { color: var(--dim); opacity: 1; }
 input[type=number] { width: 80px; }
@@ -207,7 +207,30 @@ button.result:focus-visible { outline-offset: -3px; }
 .account-actions .account-colours-row button::after { content: ""; position: absolute; inset: 8px; border-radius: 50%; background: currentColor; }
 .account-actions .account-colours-row button[aria-checked="true"] { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--tint-fg); }
 .account-actions .account-colours-row button:focus-visible { background: var(--tint-bg); outline-offset: 5px; }
+.ai-form { display: grid; grid-template-columns: minmax(110px, max-content) minmax(0, 1fr); align-items: center; gap: 10px 16px; margin-top: 2px; padding: 16px; border-radius: 14px; background: var(--card); }
+.ai-form[hidden], .ai-form [hidden] { display: none; }
+.ai-form label { font-size: 13px; color: var(--dim); }
+.ai-form :is(input, select) { width: 100%; min-width: 0; }
+.ai-form .group-note { grid-column: 1 / -1; margin: 0; overflow-wrap: anywhere; }
+.ai-guide { grid-column: 1 / -1; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; }
+.ai-guide summary { cursor: pointer; font-weight: 600; border-radius: 6px; }
+.ai-guide ol { margin: 10px 0 6px; padding-inline-start: 22px; line-height: 1.6; }
+.ai-guide code { padding: 1px 6px; border-radius: 6px; background: var(--bg); font-family: Consolas, ui-monospace, monospace; user-select: all; }
+.ai-guide .secondary { padding-inline: 10px; margin-inline-start: 12px; }
+.ai-guide .group-note { margin-top: 6px; }
+.ai-end { grid-column: 1 / -1; display: flex; justify-content: flex-end; }
+@media (max-width: 480px) { .ai-form { grid-template-columns: minmax(0, 1fr); gap: 6px; } }
 .add-row { display: flex; gap: 10px; margin-top: 16px; }
+.reply-form { display: grid; gap: 6px; margin: 2px 0 16px; padding: 16px; border-radius: 14px; background: var(--card); }
+.reply-form[hidden] { display: none; }
+.reply-form label { font-size: 13px; color: var(--dim); }
+.reply-form textarea { min-height: 96px; margin-bottom: 6px; padding: 8px 12px; border: 1px solid var(--input-border); border-radius: 10px; background: var(--bg); color: inherit; font: inherit; resize: vertical; overscroll-behavior: contain; }
+.reply-form input { margin-bottom: 6px; }
+.reply-end { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+#replies-list { margin-top: 16px; }
+.reply-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 60px; padding: 12px 16px; background: var(--card); }
+.reply-row .row-text { flex: 1 1 180px; }
+.reply-row .row-subtitle { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; white-space: pre-line; }
 .add-row input { min-width: 0; flex: 1; background: var(--card); }
 
 /* Look: accent and navigation bar pickers */
@@ -305,6 +328,7 @@ button.result:focus-visible { outline-offset: -3px; }
    What's new dialog keeps them in a box of their own. */
 .notes { font-size: 13px; line-height: 1.55; padding: 4px 0; overflow-wrap: anywhere; }
 .notes h4 { margin: 14px 0 4px; font-size: 14px; }
+.notes a { color: var(--accent-text); }
 .notes p { margin: 6px 0; }
 .notes ul { margin: 6px 0; padding-inline-start: 20px; }
 .notes code, .notes pre { font: 12px ui-monospace, Menlo, Consolas, monospace; background: var(--hover); border-radius: 4px; }

@@ -97,7 +97,8 @@ pub fn should_hide(label: &str) -> bool {
             || label == "preview"
             || label == "main"
             || label.starts_with("detached-")
-            || label.starts_with("callpopup-"))
+            || label.starts_with("callpopup-")
+            || label == crate::extensions::OPTIONS_LABEL)
 }
 
 /// Pure predicate behind the lock-window IPC guard.
@@ -390,6 +391,11 @@ fn show_lock_window_inner(app: &AppHandle) {
     if let Some(state) = app.try_state::<LockState>() {
         state.lock_focused.store(false, Ordering::SeqCst);
     }
+    #[cfg(windows)]
+    let Ok(management) = app.path().app_data_dir().map(|d| d.join("management")) else {
+        crate::dlog::log("lock: no data folder for the lock screen");
+        return;
+    };
     let builder = WebviewWindowBuilder::new(app, "lock", WebviewUrl::App("lock.html".into()))
         .initialization_script(crate::i18n::init_script())
         .initialization_script(crate::theme::init_script())
@@ -408,6 +414,9 @@ fn show_lock_window_inner(app: &AppHandle) {
         .initialization_script(
             "try{document.documentElement.classList.add('vibrant')}catch(_){}window.addEventListener('DOMContentLoaded',()=>document.documentElement.classList.add('vibrant'));",
         )
+        // Zeph's own profile, not the main account's: the password is typed here
+        // and that account may run browser extensions.
+        .data_directory(management)
         .transparent(true)
         .effects(
             tauri::window::EffectsBuilder::new()
@@ -528,6 +537,7 @@ mod tests {
         assert!(should_hide("wa-acct-3"));
         assert!(should_hide("settings"));
         assert!(should_hide("preview"));
+        assert!(should_hide(crate::extensions::OPTIONS_LABEL));
         assert!(should_hide("callpopup-wa-default-1"));
     }
 

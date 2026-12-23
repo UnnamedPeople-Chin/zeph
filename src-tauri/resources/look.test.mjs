@@ -35,6 +35,13 @@ function page({ first, surface = '#161717', origin = 'https://web.whatsapp.com',
 }
 const zeph = { accent: 'iris', page_colors: 'zeph', wordmark: 'whatsapp' };
 
+test('the chat list width reaches chat-list.js with every change', () => {
+  const p = page({ first: zeph }), got = [];
+  p.window.__zephList = (width) => got.push(width);
+  p.window.__zephLook({ ...zeph, chat_list: 320 });
+  assert.deepEqual(got, [320]);
+});
+
 test('a dark page gets the night-blue surfaces and the accent', () => {
   const css = page({ first: zeph }).css();
   assert.match(css, /--WDS-surface-default:rgb\(11,18,32\)!important/);
@@ -84,6 +91,17 @@ test('the default chat theme is coloured too, a chosen one is not', () => {
     { cssRules: [rule('.page', '#144d37', '#21c063', '#161717')] }, rule('.other', '#144D37', '#21C063', '#0A1014'),
   ] }).css();
   assert.ok(css.startsWith(':root,.default,.page{'), css.slice(0, 80));
+});
+
+test("a status opens on the theme's dark, also from a light page", () => {
+  for (const [backdrop, rgb] of [['zeph', '11,18,32'], ['graphite', '0,0,0']]) {
+    for (const surface of ['#161717', '#FFFFFF']) {
+      const css = page({ first: { ...zeph, backdrop }, surface }).css();
+      const rule = css.match(/\[data-animate-status-viewer\][^{]*\{([^}]*)\}/);
+      assert.equal(rule?.[1], `--WDS-surface-elevated-emphasized:rgb(${rgb})!important;`, `${backdrop} ${surface}`);
+    }
+  }
+  assert.doesNotMatch(page({ first: { ...zeph, page_colors: 'whatsapp' } }).css(), /status-viewer/);
 });
 
 test('an own name cannot break out of the style, an empty one shows WhatsApp', () => {

@@ -1,6 +1,35 @@
 use crate::i18n::trf;
 use serde::{Deserialize, Serialize};
 
+/// A text the person saved to put in a message by typing "/" (quick-replies.js).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct QuickReply {
+    pub title: String,
+    pub text: String,
+}
+
+/// The settings page keeps to the same limits (main.js), so nothing it saves is cut.
+const QUICK_REPLIES_MAX: usize = 100;
+const QUICK_REPLY_TITLE_MAX: usize = 60;
+const QUICK_REPLY_TEXT_MAX: usize = 4000;
+
+/// Drop empty texts and name a reply without a title after its first line.
+fn sanitize_quick_replies(list: Vec<QuickReply>) -> Vec<QuickReply> {
+    let cut = |s: &str, max: usize| s.trim().chars().take(max).collect::<String>();
+    list.into_iter()
+        .filter_map(|r| {
+            let text = cut(&r.text.replace("\r\n", "\n"), QUICK_REPLY_TEXT_MAX);
+            let named = [r.title.as_str(), text.as_str()]
+                .into_iter()
+                .find(|s| !s.trim().is_empty())?;
+            let title = cut(named.trim().lines().next()?, QUICK_REPLY_TITLE_MAX);
+            (!text.is_empty()).then_some(QuickReply { title, text })
+        })
+        .take(QUICK_REPLIES_MAX)
+        .collect()
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -105,6 +134,9 @@ pub struct Settings {
     pub wordmark: String,
     /// The name shown for `custom`; empty shows WhatsApp's own.
     pub wordmark_text: String,
+    /// Width of WhatsApp's chat list in CSS pixels, set by dragging its edge.
+    /// 0 leaves it to WhatsApp.
+    pub chat_list_width: u32,
     /// Linux: `auto` uses the GPU, except on GPUs too old for WebKit's GPU
     /// compositor; `software` always renders in software (issue #87). Read at
     /// startup, so a change applies after a restart. See `gpu`.
@@ -139,6 +171,7 @@ pub struct Settings {
     pub quiet_hours: bool,
     pub quiet_start: String,
     pub quiet_end: String,
+    pub quick_replies: Vec<QuickReply>,
 }
 
 impl Default for Settings {
@@ -182,6 +215,7 @@ impl Default for Settings {
             page_colors: PAGE_COLORS[0].to_string(),
             wordmark: WORDMARKS[0].to_string(),
             wordmark_text: String::new(),
+            chat_list_width: 0,
             rendering: RENDERING_AUTO.to_string(),
             hide_app_banner: true,
             page_overlays: true,
@@ -194,6 +228,7 @@ impl Default for Settings {
             quiet_hours: false,
             quiet_start: "22:00".to_string(),
             quiet_end: "08:00".to_string(),
+            quick_replies: Vec::new(),
         }
     }
 }
@@ -417,10 +452,14 @@ impl Settings {
         self.page_colors = sanitize_choice(&self.page_colors, &PAGE_COLORS);
         self.wordmark = sanitize_choice(&self.wordmark, &WORDMARKS);
         self.wordmark_text = sanitize_wordmark_text(&self.wordmark_text);
+        if self.chat_list_width != 0 {
+            self.chat_list_width = self.chat_list_width.clamp(265, 4000);
+        }
         self.rendering = sanitize_rendering(&self.rendering);
         self.nav_style = sanitize_nav_style(&self.nav_style, self.page_overlays);
         self.page_overlays = self.nav_style == NAV_STYLE_MINIMAL;
         self.sleep_idle_hours = self.sleep_idle_hours.min(24 * 7);
+        self.quick_replies = sanitize_quick_replies(self.quick_replies);
         if parse_hhmm(&self.quiet_start).is_none() {
             self.quiet_start = "22:00".into();
         }
@@ -684,6 +723,32 @@ mod tests {
 
     #[cfg(target_os = "linux")]
     use super::{flatpak_autostart_entry, is_valid_flatpak_id};
+
+    #[test]
+    fn quick_replies_are_trimmed_named_and_limited() {
+        let s: Settings = serde_json::from_str(
+            r#"{"quick_replies":[{"title":" Hi ","text":" Hello\r\nthere "},{"title":"x","text":"  "},{"text":"First line\nsecond"}]}"#,
+        )
+        .unwrap();
+        let mut list = s.sanitized().quick_replies;
+        let pairs: Vec<_> = list
+            .iter()
+            .map(|r| (r.title.as_str(), r.text.as_str()))
+            .collect();
+        assert_eq!(
+            pairs,
+            [("Hi", "Hello\nthere"), ("First line", "First line\nsecond")]
+        );
+        list = vec![list[0].clone(); 150];
+        list[0].text = "é".repeat(5000);
+        let s = Settings {
+            quick_replies: list,
+            ..Settings::default()
+        }
+        .sanitized();
+        assert_eq!(s.quick_replies.len(), 100);
+        assert_eq!(s.quick_replies[0].text.chars().count(), 4000);
+    }
 
     #[test]
     fn old_settings_keep_default_download_folder_and_icon() {
@@ -987,6 +1052,14 @@ mod blur_shortcut_tests {
     fn page_look_defaults_and_rejects_unknown_values() {
         let s = Settings::default();
         assert_eq!((&*s.page_colors, &*s.wordmark), ("zeph", "whatsapp"));
+        let list = |chat_list_width| {
+            let s = Settings {
+                chat_list_width,
+                ..Settings::default()
+            };
+            s.sanitized().chat_list_width
+        };
+        assert_eq!((list(0), list(12), list(420)), (0, 265, 420));
         use crate::settings::*;
         assert_eq!(sanitize_choice("whatsapp", &PAGE_COLORS), "whatsapp");
         assert_eq!(sanitize_choice("custom", &WORDMARKS), "custom");

@@ -46,7 +46,7 @@
   // are role=row now, no longer listitem, and the test ids are back on many of
   // them; a new hook skips what an older one already blurs, or it blurs twice.
   var GROUPS = [
-    { id: "chat", amt: true, sel: ["#main [data-id]", "#main [data-testid='msg-container']:not([data-id] *)", "div._amk4 > ._amk6", "div._amk4 ._am2s"] },
+    { id: "chat", amt: true, sel: ["#main [data-id]", "#main [data-testid='msg-container']:not([data-id] *)", "div._amk4 > ._amk6", "div._amk4 ._am2s", "[data-zeph='summary']"] },
     { id: "preview", amt: true, sel: ["#pane-side [data-testid='cell-frame-secondary']", "#pane-side ._ak8k:not([data-testid='cell-frame-secondary'] *)", "#pane-side :is([data-testid='last-msg-status'], [data-testid='cell-frame-sub-title']):not(:is([data-testid='cell-frame-secondary'], ._ak8k, [data-testid='last-msg-status'], [data-testid='cell-frame-sub-title']) *)", "#pane-side [role='listitem'] div[role='gridcell']:nth-child(2) > div:nth-child(2)", "div._ak8k"] },
     { id: "media", amt: true, sel: ["#main [data-id] img", "#main [data-id] video", "#main [data-id] canvas", "#main [data-id] [style*='background-image']", "div._ahy5 > div", "div._ak4o", "div._aju3 ._agtn > div", "div.xz9dduz > div:first-child", "div._ajwt > div:first-child > div:nth-child(2) > div", "div._ak3i"] },
     { id: "gallery", amt: true, sel: ["[data-animate-media-viewer] img", "[data-animate-media-viewer] video", "[role='dialog'] img", "[role='dialog'] video", "div._ajuf._ajuh._ajug > div", "div.x1conndi", "div.x4t2iug", "div._ak15 > ._ahwq"] },
@@ -101,7 +101,7 @@
     if (cfg.unblurHover && all.length)
       out.push(all.map(function (s) { return "html:hover:not([data-wr-idle='on']) " + s.slice(R.length + 1); }).join(",") + "{filter:none!important}");
     if (cfg.idle.on)
-      out.push("html[data-wr-idle='on'] #app{filter:blur(" + num(cfg.idle.amt, 1, 40) + "px)!important}");
+      out.push("html[data-wr-idle='on'] :is(#app, [data-zeph='summary']){filter:blur(" + num(cfg.idle.amt, 1, 40) + "px)!important}");
     return out.join("\n");
   }
   function apply() {

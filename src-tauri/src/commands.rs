@@ -13,7 +13,7 @@ use tauri::Manager;
 /// does not. Tauri injects the calling `window`; the remote page cannot forge its
 /// label. WhatsApp pages keep `notify`/`set_unread` (they need them) but are denied
 /// every account-management command.
-fn is_remote(window: &tauri::Webview) -> bool {
+pub(crate) fn is_remote(window: &tauri::Webview) -> bool {
     is_remote_label(window.label()) || !crate::integration::trusted_local(window)
 }
 
@@ -265,9 +265,28 @@ pub fn set_settings(
     }
     // The icon is only switched through choose_app_icon / reset_app_icon.
     settings.custom_icon = stored.custom_icon;
+    // Set by dragging on WhatsApp's page; an open Settings page may hold an old one.
+    settings.chat_list_width = stored.chat_list_width;
     crate::proxy::validate(&mut settings)?;
     crate::settings::save(&app, &settings).map_err(|e| e.to_string())?;
     Ok(crate::settings::apply(&app, &settings))
+}
+
+/// The chat list's edge was dragged on WhatsApp's page. Every account follows.
+#[tauri::command(async)]
+pub fn set_chat_list_width(
+    window: tauri::Webview,
+    app: tauri::AppHandle,
+    width: u32,
+) -> Result<(), String> {
+    crate::integration::remote(&window)?;
+    lock::require_unlocked(&app)?;
+    let mut settings = crate::settings::load(&app);
+    settings.chat_list_width = width;
+    let settings = settings.sanitized();
+    crate::settings::save(&app, &settings).map_err(|e| e.to_string())?;
+    crate::look::apply(&app, &settings);
+    Ok(())
 }
 
 /// A Zeph settings backup: preferences and the account list (names and
@@ -347,6 +366,10 @@ fn merge_backup(
     settings.custom_icon = stored.custom_icon;
     settings.download_dir = stored.download_dir.clone();
     settings.notification_sound_file = stored.notification_sound_file.clone();
+    // A backup from before quick replies, or without any, must not erase them.
+    if settings.quick_replies.is_empty() {
+        settings.quick_replies = stored.quick_replies.clone();
+    }
     let mut list = backup.accounts;
     list.sort_by_key(|a| a.order);
     let mut order: Vec<String> = Vec::new();
@@ -440,11 +463,36 @@ pub fn restart_app(window: tauri::Webview, app: tauri::AppHandle) -> Result<(), 
         return Err("forbidden".into());
     }
     lock::require_unlocked(&app)?;
-    // Use request_restart() instead of restart(): synchronous commands run on
-    // the main thread, where restart() skips RunEvent::ExitRequested / Exit and
-    // spawns the new process while single-instance's Windows mutex is still held.
-    app.request_restart();
+    relaunch(&app);
     Ok(())
+}
+
+/// Set for the process a relaunch starts. It gets this one's arguments again, and
+/// they are not for it: `--autostart` would keep its window hidden, and a chat link
+/// would open a second time. "locked" when Zeph was: it stays locked, also where it
+/// does not lock at launch.
+pub const RELAUNCHED: &str = "ZEPH_RELAUNCHED";
+
+pub fn relaunch(app: &tauri::AppHandle) {
+    // Restore panel geometry before window state is saved.
+    #[cfg(target_os = "macos")]
+    crate::menubar::restore_all(app);
+    let locked = !lock::is_unlocked(app);
+    std::env::set_var(RELAUNCHED, if locked { "locked" } else { "open" });
+    // Use request_restart() instead of restart(): on the main thread restart()
+    // skips RunEvent::ExitRequested / Exit and spawns the new process while
+    // single-instance's Windows mutex is still held.
+    app.request_restart();
+}
+
+/// This process's arguments, or only `--show` after a relaunch, and whether Zeph was
+/// locked then.
+pub fn launch_args() -> (Vec<String>, bool) {
+    let Ok(state) = std::env::var(RELAUNCHED) else {
+        return (std::env::args().collect(), false);
+    };
+    std::env::remove_var(RELAUNCHED);
+    (vec![String::new(), "--show".into()], state == "locked")
 }
 
 /// Everything Settings → Updates shows. Local settings window only, and not while locked.
@@ -559,6 +607,18 @@ pub fn open_privacy_blur(window: tauri::Webview, app: tauri::AppHandle) -> Resul
 pub fn whats_new_seen(app: tauri::AppHandle) -> Result<(), String> {
     crate::whatsnew::seen(&app);
     Ok(())
+}
+
+/// The saved texts, for the "/" list on WhatsApp's page. It may read them and
+/// nothing else: they are written in Settings only.
+#[tauri::command]
+pub fn quick_replies(
+    window: tauri::Webview,
+    app: tauri::AppHandle,
+) -> Result<Vec<crate::settings::QuickReply>, String> {
+    crate::integration::remote(&window)?;
+    lock::require_unlocked(&app)?;
+    Ok(crate::settings::load(&app).quick_replies)
 }
 
 /// Show the log file in the system's file manager.
@@ -787,7 +847,7 @@ pub struct AccountView {
     pub work: bool,
 }
 
-fn account_views(app: &tauri::AppHandle) -> Vec<AccountView> {
+pub fn account_views(app: &tauri::AppHandle) -> Vec<AccountView> {
     let f = accounts::load(app);
     let map = app.state::<UnreadMap>();
     let map = crate::lock::guard(&map);
@@ -1016,6 +1076,7 @@ pub async fn remove_account(
         let mut map = crate::lock::guard(&state);
         map.remove(&removed.id);
     }
+    crate::extensions::close_options(&app);
     accounts::delete_profile(&app, &removed.id);
     crate::accountphoto::clear(&app, &removed.id);
 
@@ -1451,9 +1512,20 @@ pub async fn unlock_password(
         }
     }
     if ok {
-        lock::unlock(&app);
+        open_after_its_animation(app);
     }
     Ok(ok)
+}
+
+/// The password was right. The lock screen shows that before it goes (lock.js).
+fn open_after_its_animation(app: tauri::AppHandle) {
+    if crate::look::motion(&crate::settings::load(&app)) == "off" {
+        return lock::unlock(&app);
+    }
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(320));
+        lock::unlock(&app);
+    });
 }
 
 /// Unlock with biometric. Lock-window only; works while locked.
@@ -1466,7 +1538,7 @@ pub fn unlock_biometric(window: tauri::Webview, app: tauri::AppHandle) -> Result
         return Err(tr("O desbloqueio por biometria não está ativado.").into());
     }
     if crate::biometric::authenticate(&app, tr("Desbloquear o Zeph").as_ref())? {
-        lock::unlock(&app);
+        open_after_its_animation(app);
         Ok(true)
     } else {
         Ok(false)
@@ -1525,6 +1597,10 @@ mod tests {
         let mut f = accounts::AccountsFile::default();
         let stored = Settings {
             download_dir: Some("D:/here".into()),
+            quick_replies: vec![crate::settings::QuickReply {
+                title: "Hi".into(),
+                text: "Hello".into(),
+            }],
             ..Settings::default()
         };
         let backup = Backup {
@@ -1558,6 +1634,7 @@ mod tests {
         assert_eq!(added, 1);
         assert_eq!(s.zoom, 0.9);
         assert_eq!(s.download_dir.as_deref(), Some("D:/here"));
+        assert_eq!(s.quick_replies, stored.quick_replies);
         let mut list = f.accounts.clone();
         list.sort_by_key(|a| a.order);
         let names: Vec<_> = list.iter().map(|a| a.name.as_str()).collect();

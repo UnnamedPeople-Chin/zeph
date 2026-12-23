@@ -11,7 +11,7 @@ var CSS =
   "svg{width:28px;height:28px;flex:none;fill:none;stroke:var(--zeph-fill,#22d3ee);stroke-width:3;stroke-linecap:round}path{stroke-dasharray:1}" +
   "h2{margin:4px 0 8px;font-size:18px;font-weight:600;text-wrap:balance}" +
   ".notes{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;font-size:13px;line-height:1.55;overflow-wrap:anywhere;scrollbar-width:thin}" +
-  ".notes h4{margin:14px 0 4px;font-size:14px;font-weight:600}.notes p{margin:6px 0}.notes ul{margin:6px 0;padding-inline-start:20px}.notes strong{font-weight:600}" +
+  ".notes h4{margin:14px 0 4px;font-size:14px;font-weight:600}.notes p{margin:6px 0}.notes ul{margin:6px 0;padding-inline-start:20px}.notes strong{font-weight:600}.notes a{color:var(--zeph-ink,#22d3ee)}" +
   ".notes code{padding:1px 4px;border-radius:4px;background:var(--zeph-hover,#1b2940);font:12px ui-monospace,Consolas,monospace}" +
   ".end{display:flex;justify-content:flex-end;margin-top:20px}" +
   "button{min-height:40px;padding:0 20px;border:0;border-radius:var(--zeph-pill,20px);background:var(--zeph-fill,#22d3ee);color:#0b1220;font:600 14px/1 system-ui,-apple-system,\"Segoe UI\",Roboto,sans-serif;cursor:pointer}" +
