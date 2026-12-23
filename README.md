@@ -169,7 +169,7 @@ Zeph sets no limit. Each account counts as one linked device on its phone, and W
 No. WhatsApp only signs linked devices out when the phone has not been used for 14 days.
 
 #### How much memory does Zeph use?
-About 840 MB with two accounts open, in one measurement on a Windows 11 PC. Most of it was WhatsApp Web. Zeph's own process took 26 MB, and its bar and menus 88 MB. That PC was short on free memory, which can make the number look lower than it is, and yours depends on your chats, accounts and computer. To use less, turn on **Sleep unused accounts** in Settings. A sleeping account does not notify you until you open it again.
+Expect several hundred MB. On one Windows 11 PC with two accounts open, Task Manager's number was mostly between 500 and 850 MB. In the highest measurement most of it was WhatsApp Web: Zeph's own process took 26 MB, and its bar and menus 88 MB. The number can drop to about 170 MB when the PC runs short of memory, because Windows then moves part of it to disk. That is not what Zeph needs while you use it. Yours depends on your chats, accounts and computer. To use less, turn on **Sleep unused accounts** in Settings. A sleeping account does not notify you until you open it again.
 
 <details>
 <summary><b>FAQ dalam Bahasa Indonesia</b></summary>
@@ -184,7 +184,7 @@ About 840 MB with two accounts open, in one measurement on a Windows 11 PC. Most
 - **Bisa kena ban?** Zeph membuka halaman WhatsApp Web asli dan tidak pernah mengirim pesan sendiri. Tapi Zeph tetap aplikasi tidak resmi, dan keputusan soal akun ada di WhatsApp, jadi tidak ada yang bisa menjamin.
 - **Bisa berapa akun?** Zeph tidak membatasi. Tiap akun dihitung sebagai satu perangkat tertaut, dan WhatsApp mengizinkan empat per nomor.
 - **Apakah HP harus tetap menyala?** Tidak. WhatsApp hanya mengeluarkan perangkat tertaut kalau HP tidak dipakai selama 14 hari.
-- **Makan RAM berapa?** Sekitar 840 MB dengan dua akun terbuka, dari satu kali pengukuran di PC Windows 11. Sebagian besar dipakai WhatsApp Web. Proses Zeph sendiri 26 MB, ditambah 88 MB untuk bar dan menunya. RAM kosong di PC itu sedang sedikit, jadi angka sebenarnya bisa lebih tinggi, dan hasil di komputer Anda tergantung chat dan jumlah akun. Supaya lebih hemat, nyalakan **Sleep unused accounts** di Settings. Akun yang tidur tidak memberi notifikasi sampai dibuka lagi.
+- **Makan RAM berapa?** Beberapa ratus MB. Di satu PC Windows 11 dengan dua akun terbuka, angka di Task Manager kebanyakan antara 500 dan 850 MB. Di pengukuran tertinggi, sebagian besar dipakai WhatsApp Web: proses Zeph sendiri 26 MB, ditambah 88 MB untuk bar dan menunya. Angkanya bisa turun sampai sekitar 170 MB kalau RAM PC sedang sesak, karena Windows memindahkan sebagian ke disk. Itu bukan kebutuhan Zeph saat dipakai. Hasil di komputer Anda tergantung chat dan jumlah akun. Supaya lebih hemat, nyalakan **Sleep unused accounts** di Settings. Akun yang tidur tidak memberi notifikasi sampai dibuka lagi.
 
 </details>
 
