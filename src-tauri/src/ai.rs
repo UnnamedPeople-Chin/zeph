@@ -219,16 +219,36 @@ fn apply(old: &Config, change: Change) -> Result<Config, String> {
 
 /// One question to the service. `Err` is a sentence for the person.
 fn ask(c: &Config, proxy: Option<&str>, system: &str, text: &str) -> Result<String, String> {
-    let body = serde_json::json!({
+    let mut body = serde_json::json!({
         "model": c.model,
         "messages": [
             { "role": "system", "content": system },
             { "role": "user", "content": text },
         ],
     });
+    // Many models think for seconds before they answer, which a chat message does not
+    // need. Google's "lite" ones hardly think unless asked to.
+    let this = format!("{} {}", c.url, c.model);
+    let refused = || THINKS_AS_IT_LIKES.lock().unwrap_or_else(|e| e.into_inner());
+    if !c.model.contains("-lite") && *refused() != this {
+        body["reasoning_effort"] = "low".into();
+        let (status, answer) = call(c, proxy, "chat/completions", Some(body.clone()))?;
+        if !matches!(status, 400 | 422) {
+            return read_answer(status, &answer);
+        }
+        // Perhaps it does not know that field.
+        body.as_object_mut().map(|b| b.remove("reasoning_effort"));
+        let (status, answer) = call(c, proxy, "chat/completions", Some(body))?;
+        let answer = read_answer(status, &answer)?;
+        *refused() = this;
+        return Ok(answer);
+    }
     let (status, answer) = call(c, proxy, "chat/completions", Some(body))?;
     read_answer(status, &answer)
 }
+
+/// The last service and model that would not be told how long to think.
+static THINKS_AS_IT_LIKES: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
 
 /// The names of the service's models, newest first where it says how old they are.
 fn models(c: &Config, proxy: Option<&str>) -> Result<Vec<String>, String> {
@@ -439,17 +459,18 @@ async fn run(app: AppHandle, job: Job, text: String) -> Result<String, String> {
     let turn = Turn;
     let settings = crate::settings::load(&app);
     let proxy = proxy_of(&settings)?;
+    let start = std::time::Instant::now();
     let result = tauri::async_runtime::spawn_blocking(move || {
         let _turn = turn;
         job(&c, proxy.as_deref(), &settings.language, &text)
     })
     .await
     .map_err(|e| e.to_string())?;
-    crate::dlog::log(if result.is_ok() {
-        "ai: answered"
-    } else {
-        "ai: failed"
-    });
+    crate::dlog::log(&format!(
+        "ai: {} after {} ms",
+        if result.is_ok() { "answered" } else { "failed" },
+        start.elapsed().as_millis()
+    ));
     result
 }
 
@@ -656,6 +677,59 @@ mod tests {
             ..Config::default()
         };
         assert!(models(&c, None).unwrap_err().contains("bad key"));
+    }
+
+    #[test]
+    fn a_model_is_asked_to_think_little_and_not_asked_again_if_it_refuses() {
+        let ok = r#"{"choices":[{"message":{"content":"Hi"}}]}"#;
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/v1", listener.local_addr().unwrap());
+        let seen = std::thread::spawn(move || {
+            let mut asked = vec![];
+            for _ in 0..4 {
+                let (mut stream, _) = listener.accept().unwrap();
+                let mut reader = BufReader::new(stream.try_clone().unwrap());
+                let mut length = 0;
+                loop {
+                    let mut line = String::new();
+                    reader.read_line(&mut line).unwrap();
+                    if let Some(n) = line.to_lowercase().strip_prefix("content-length:") {
+                        length = n.trim().parse().unwrap();
+                    }
+                    if line == "\r\n" {
+                        break;
+                    }
+                }
+                let mut sent = vec![0; length];
+                reader.read_exact(&mut sent).unwrap();
+                let effort = String::from_utf8(sent)
+                    .unwrap()
+                    .contains(r#""reasoning_effort":"low""#);
+                asked.push(effort);
+                let (status, body) = if effort {
+                    ("400 Bad Request", "{}")
+                } else {
+                    ("200 OK", ok)
+                };
+                write!(
+                    stream,
+                    "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                )
+                .unwrap();
+            }
+            asked
+        });
+        let mut c = Config {
+            url,
+            model: "m".into(),
+            ..Config::default()
+        };
+        assert_eq!(ask(&c, None, "s", "x").unwrap(), "Hi");
+        assert_eq!(ask(&c, None, "s", "x").unwrap(), "Hi");
+        c.model = "gemini-flash-lite-latest".into();
+        assert_eq!(ask(&c, None, "s", "x").unwrap(), "Hi");
+        assert_eq!(seen.join().unwrap(), [true, false, false, false]);
     }
 
     #[test]
