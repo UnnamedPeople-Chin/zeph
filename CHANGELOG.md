@@ -8,6 +8,9 @@ Zeph shows them in **Settings → System → About Zeph** when an update is read
 
 ### Fixed
 
+- **Resetting from the lock screen** now signs out every account, as its message
+  says. On Windows and macOS the main account stayed signed in, and Zeph could
+  fail to open right after the reset.
 - The logo in **About Zeph** shows again. It had been blank since 1.2.1.
 
 ## 1.2.3 — 2026-12-22
