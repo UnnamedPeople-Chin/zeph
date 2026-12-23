@@ -156,8 +156,22 @@ html.vibrant body {
   outline-offset: 2px;
 }
 
+.lock-wind {
+  position: absolute;
+  inset: 26px 0 auto;
+  width: 100%;
+  height: 150px;
+  fill: none;
+  stroke: var(--green-text);
+  stroke-width: 1.5;
+  opacity: 0.13;
+  pointer-events: none;
+  mask-image: linear-gradient(to right, transparent, #000 30%, #000 70%, transparent);
+}
+
 /* Only the card moves; the window behind it is opaque from the first frame. */
 .lock-card {
+  position: relative;
   animation: motion-fade var(--motion-move) ease-out, motion-rise var(--motion-move) var(--motion-ease);
   flex: 1;
   display: flex;
@@ -214,50 +228,137 @@ h1 {
   position: relative;
   display: flex;
   align-items: center;
-  border-radius: var(--radius);
+  justify-content: center;
+  height: 52px;
+}
+
+.boxes {
+  display: flex;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
+  padding-inline: 34px;
+}
+
+.boxes.more {
+  mask-image: linear-gradient(to right, transparent 34px, #000 90px);
+}
+
+.boxes span {
+  flex: 1 1 0;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  max-width: 38px;
+  height: 46px;
   border: 1px solid var(--input-border);
+  border-radius: var(--radius);
   background: var(--input-bg);
+  font-size: 17px;
+  font-weight: 600;
   transition: border-color var(--motion-quick), box-shadow var(--motion-quick), background-color var(--motion-quick);
 }
 
-.pw-field:focus-within {
+.boxes span:nth-child(9) ~ span,
+.boxes:has(:nth-child(9)) span {
+  border-radius: 7px;
+}
+
+.boxes:has(:nth-child(9)) {
+  gap: 4px;
+}
+
+.boxes .on {
+  border-color: var(--accent-ring);
+}
+
+.boxes .on:empty::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--green-text);
+  animation: box-dot var(--motion-quick) var(--motion-ease);
+}
+
+.boxes .sel {
+  background: var(--accent-soft);
+}
+
+.pw-field:focus-within .here {
   border-color: var(--focus);
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
-.pw-field.invalid {
+.pw-field.invalid .boxes span {
   border-color: var(--danger);
   background: var(--danger-soft);
 }
 
-.pw-field.invalid:focus-within {
+.pw-field.invalid:focus-within .here {
   box-shadow: 0 0 0 3px var(--danger-soft);
 }
 
-.pw-field input {
-  width: 100%;
-  height: 40px;
-  padding-block: 0;
-  padding-inline-start: 14px;
-  padding-inline-end: 42px;
-  border: 0;
-  border-radius: var(--radius);
-  background: transparent;
-  color: var(--fg);
-  font: inherit;
-  font-size: 14px;
-  outline: none;
-  user-select: text;
+.pw-field.wrong .on:empty::before {
+  background: var(--danger);
 }
 
-.pw-field input::placeholder {
-  color: var(--dim);
-  opacity: 0.9;
+.pw-field input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  border: 0;
+  padding: 0 34px;
+  opacity: 0;
+  font: inherit;
+  cursor: text;
+  user-select: text;
 }
 
 .pw-field input::-ms-reveal,
 .pw-field input::-ms-clear {
   display: none;
+}
+
+/* Right password: the boxes fill up one after the other and the lock opens. */
+.open .boxes span {
+  border-color: var(--green);
+  background: var(--green);
+  box-shadow: none;
+  color: var(--on-green);
+  transition-delay: calc(var(--i) * var(--motion-quick) / 6);
+}
+
+.open .boxes .on:empty::before {
+  background: var(--on-green);
+}
+
+.lock-glyph,
+.shackle {
+  transition: background-color var(--motion-quick), color var(--motion-quick), transform var(--motion-move) var(--motion-ease);
+}
+
+.shackle {
+  transform-box: view-box;
+  transform-origin: 8px 10.5px;
+}
+
+.open .lock-glyph {
+  background: var(--green);
+  color: var(--on-green);
+}
+
+.open .shackle {
+  transform: rotate(-24deg);
+}
+
+@keyframes box-dot {
+  from { transform: scale(calc(1 - (1 - var(--motion-zoom)) * 30)); opacity: 0; }
+}
+
+@media (forced-colors: active) {
+  .boxes .on:empty::before { background: CanvasText; forced-color-adjust: none; }
+  .pw-field:focus-within .here { outline: 2px solid Highlight; }
 }
 
 .pw-toggle {

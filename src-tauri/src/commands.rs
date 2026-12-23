@@ -1487,9 +1487,20 @@ pub async fn unlock_password(
         }
     }
     if ok {
-        lock::unlock(&app);
+        open_after_its_animation(app);
     }
     Ok(ok)
+}
+
+/// The password was right. The lock screen shows that before it goes (lock.js).
+fn open_after_its_animation(app: tauri::AppHandle) {
+    if crate::look::motion(&crate::settings::load(&app)) == "off" {
+        return lock::unlock(&app);
+    }
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(320));
+        lock::unlock(&app);
+    });
 }
 
 /// Unlock with biometric. Lock-window only; works while locked.
@@ -1502,7 +1513,7 @@ pub fn unlock_biometric(window: tauri::Webview, app: tauri::AppHandle) -> Result
         return Err(tr("O desbloqueio por biometria não está ativado.").into());
     }
     if crate::biometric::authenticate(&app, tr("Desbloquear o Zeph").as_ref())? {
-        lock::unlock(&app);
+        open_after_its_animation(app);
         Ok(true)
     } else {
         Ok(false)
