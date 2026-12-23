@@ -256,7 +256,12 @@ fn date(v: f64, s: &Section, locale: &Locale, from_1904: bool) -> Option<String>
     if !(0.0..2_958_466.0).contains(&v) {
         return None;
     }
-    let seconds = (v * 86_400.0).round() as i64;
+    // Rounded once, to the last decimal shown, so 1.7 s is not 2 s and 7 tenths.
+    let places = s.toks.iter().filter(|t| matches!(t, Tok::Digit(_)));
+    let places = places.count().min(6) as u32;
+    let scale = 10i64.pow(places);
+    let ticks = (v * 86_400.0 * scale as f64).round() as i64;
+    let (seconds, fraction) = (ticks.div_euclid(scale), ticks.rem_euclid(scale));
     let (serial, time) = (seconds.div_euclid(86_400), seconds.rem_euclid(86_400));
     // Excel believes 1900 was a leap year, so its first two months are one off.
     let days = serial - 25_569 + i64::from(serial < 60);
@@ -287,10 +292,10 @@ fn date(v: f64, s: &Section, locale: &Locale, from_1904: bool) -> Option<String>
             Tok::Comma => out.push(','),
             Tok::Digit(_) => {
                 after_dot += 1;
-                let scaled = v * 86_400.0 * 10f64.powi(after_dot);
-                out.push(char::from(
-                    b'0' + (scaled.round() as i64).rem_euclid(10) as u8,
-                ));
+                let digit = places
+                    .checked_sub(after_dot)
+                    .map_or(0, |right| fraction / 10i64.pow(right) % 10);
+                out.push_str(&digit.to_string());
             }
             Tok::AmPm => out.push_str(if hour < 12 { "AM" } else { "PM" }),
             Tok::Elapsed(c, n) => {
@@ -595,6 +600,11 @@ mod tests {
             (0.1875, "hh:mm", "04:30"),
             (1.5, "[h]:mm", "36:00"),
             (0.5, "mm:ss", "00:00"),
+            (83.2 / 86_400.0, "mm:ss.0", "01:23,2"),
+            (83.7 / 86_400.0, "mm:ss.0", "01:23,7"),
+            (83.75 / 86_400.0, "mm:ss.00", "01:23,75"),
+            (59.96 / 86_400.0, "mm:ss.0", "01:00,0"),
+            (83.7 / 86_400.0, "mm:ss", "01:24"),
             (1.0, "dd/mm/yyyy", "01/01/1900"),
             (61.0, "dd/mm/yyyy", "01/03/1900"),
         ];
