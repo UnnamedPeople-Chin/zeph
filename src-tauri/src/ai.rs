@@ -339,7 +339,7 @@ fn call(
         // A redirect would carry the message somewhere nobody chose.
         .max_redirects(0);
     if let (Some(p), false) = (proxy, is_local(&url)) {
-        b = b.proxy(Some(ureq::Proxy::new(p).map_err(|e| silent(e))?));
+        b = b.proxy(Some(ureq::Proxy::new(p).map_err(&silent)?));
     } else {
         b = b.proxy(None);
     }
@@ -372,7 +372,7 @@ fn call(
             request.call()
         }
     }
-    .map_err(|e| silent(e))?;
+    .map_err(silent)?;
     let status = response.status().as_u16();
     let answer = response
         .body_mut()
@@ -380,7 +380,7 @@ fn call(
         // OpenRouter describes hundreds of models.
         .limit(8 * 1024 * 1024)
         .read_to_string()
-        .map_err(|e| silent(e))?;
+        .map_err(silent)?;
     Ok((status, answer))
 }
 
