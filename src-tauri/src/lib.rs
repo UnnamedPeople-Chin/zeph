@@ -186,6 +186,9 @@ pub fn run() {
                             & !tauri_plugin_window_state::StateFlags::VISIBLE
                             & !tauri_plugin_window_state::StateFlags::DECORATIONS,
                     )
+                    // Always in the middle: a remembered place could be a screen
+                    // edge, or a monitor that is gone.
+                    .with_denylist(&["lock"])
                     .build(),
             )
             .plugin(

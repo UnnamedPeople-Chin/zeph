@@ -6,6 +6,11 @@ Zeph shows them in **Settings → System → About Zeph** when an update is read
 
 ## Unreleased
 
+### Fixed
+
+- **Lock screen position:** it opens in the middle of the screen again, wherever
+  it was dragged to before.
+
 ## 1.2.4 — 2026-12-23
 
 ### Fixed
