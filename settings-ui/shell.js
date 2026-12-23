@@ -151,7 +151,24 @@ function showActiveTab() {
 }
 if (typeof ResizeObserver === "function") new ResizeObserver(showActiveTab).observe(topTabs);
 
+function focusedAccountId(container) {
+  const active = document.activeElement;
+  if (!active || !container.contains(active)) return null;
+  const hit = active.closest("[data-id]");
+  return hit ? hit.dataset.id : null;
+}
+
+function restoreFocusedAccount(container, selector, id) {
+  if (!id) return;
+  const items = Array.from(container.querySelectorAll(selector)).filter((b) => !b.hidden);
+  const target = items.find((b) => b.dataset.id === id);
+  if (!target) return;
+  for (const b of items) b.tabIndex = b === target ? 0 : -1;
+  target.focus({ preventScroll: true });
+}
+
 function drawTopTabs(list, current) {
+  const focusedId = focusedAccountId(topTabs);
   const from = topTabs.querySelector(".tab-ink")?.getBoundingClientRect();
   topTabs.replaceChildren();
   let activeBtn = null;
@@ -178,11 +195,13 @@ function drawTopTabs(list, current) {
     topTabs.appendChild(b);
   }
   syncRoving(topTabs, ".tab-btn");
+  restoreFocusedAccount(topTabs, ".tab-btn", focusedId);
   showActiveTab();
   slideInk(topTabs.querySelector(".tab-ink"), from);
 }
 
 function drawRail(list, current) {
+  const focusedId = focusedAccountId(railAccounts);
   const from = railAccounts.querySelector(".rail-ink")?.getBoundingClientRect();
   railAccounts.replaceChildren();
   for (const a of list) {
@@ -205,6 +224,7 @@ function drawRail(list, current) {
     railAccounts.appendChild(b);
   }
   syncRoving(railAccounts, ".rail-item");
+  restoreFocusedAccount(railAccounts, ".rail-item", focusedId);
   slideInk(railAccounts.querySelector(".rail-ink"), from);
 }
 
@@ -264,9 +284,13 @@ function wireDrag(container, selector, vertical) {
       container.insertBefore(item, next);
       item.scrollIntoView({ block: "nearest", inline: "nearest" });
     }
-    // It follows the pointer, but not out of the strip.
-    const free = Math.max(0, Math.min((vertical ? container.scrollHeight : container.scrollWidth) - size(item), at - drag.grab));
-    const by = (flip < 0 ? at - drag.grab : free) - start(item);
+    // It follows the pointer, but not out of the strip (in LTR or RTL).
+    const all = items();
+    const starts = all.map(start);
+    const lo = Math.min(0, ...starts);
+    const hi = Math.max((vertical ? container.scrollHeight : container.scrollWidth) - size(item), ...starts);
+    const clamped = Math.max(lo, Math.min(hi, at - drag.grab));
+    const by = clamped - start(item);
     item.style.translate = vertical ? `0 ${by}px` : `${by}px 0`;
   });
   window.addEventListener("pointerup", () => end(true));
