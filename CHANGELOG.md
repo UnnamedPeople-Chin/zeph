@@ -6,6 +6,12 @@ Zeph shows them in **Settings → System → About Zeph** when an update is read
 
 ## Unreleased
 
+### Changed
+
+- **About Zeph** lists the maintainer and people with five merged pull requests.
+  Everyone who contributes is credited here, with a link to their GitHub profile
+  that opens from Zeph too.
+
 ## 1.2.4 — 2026-12-23
 
 ### Fixed
@@ -35,7 +41,8 @@ Zeph shows them in **Settings → System → About Zeph** when an update is read
 ### Fixed
 
 - Previewing a spreadsheet with an unusual number format, such as `E+0`, no
-  longer closes Zeph. Thanks to yassersutojoyo.
+  longer closes Zeph. Thanks to
+  [yassersutojoyo](https://github.com/yassersutojoyo).
 - WhatsApp links from your browser open in Zeph again when uninstalling another
   app removed them on Windows. Zeph now restores them when it starts, unless
   another app handles them.

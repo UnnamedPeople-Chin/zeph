@@ -82,6 +82,14 @@ after the merge, fix it in a new pull request. A maintainer has to start the
 checks for your first pull request. Features and fixes are squash-merged, so the pull
 request title becomes the commit subject: write it in the format above.
 
+## Credit
+
+- **Your commits stay yours.** A squash merge keeps you as the author, and the maintainer shows as the one who merged it.
+- **From your first merged pull request**, the changelog and the release notes name you, with a link to your GitHub profile.
+- **After five merged pull requests**, you also join the contributors list in **Settings → System → About Zeph**.
+
+Tell us in the pull request if you would rather not be named.
+
 ## Checks
 
 With Node.js 22 or later and the stable Rust toolchain, from the repository root:
