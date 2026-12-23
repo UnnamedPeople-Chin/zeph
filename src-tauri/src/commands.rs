@@ -13,7 +13,7 @@ use tauri::Manager;
 /// does not. Tauri injects the calling `window`; the remote page cannot forge its
 /// label. WhatsApp pages keep `notify`/`set_unread` (they need them) but are denied
 /// every account-management command.
-fn is_remote(window: &tauri::Webview) -> bool {
+pub(crate) fn is_remote(window: &tauri::Webview) -> bool {
     is_remote_label(window.label()) || !crate::integration::trusted_local(window)
 }
 

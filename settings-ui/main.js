@@ -60,7 +60,7 @@ function getAccentUI() {
 
 // Controls that a change does not save through set_settings: they have their own
 // command, or (proxy) wait for Apply so a half-typed address is never stored.
-const OWN_SAVE = new Set(["new_account_name", "activity-recording", "startup_account", "lock_pw1", "lock_pw2", "biometric_enabled", "lock_on_launch", "lock_on_hide", "auto_unlock", "idle_min", "proxy_mode", "proxy_host", "proxy_port", "logo_accent", "logo_original", "logo_custom"]);
+const OWN_SAVE = new Set(["new_account_name", "activity-recording", "startup_account", "lock_pw1", "lock_pw2", "biometric_enabled", "ai_enabled", "ai_service", "ai_url", "ai_model", "ai_key", "ai_language", "lock_on_launch", "lock_on_hide", "auto_unlock", "idle_min", "proxy_mode", "proxy_host", "proxy_port", "logo_accent", "logo_original", "logo_custom"]);
 const ZOOM_DEFAULT = 1;
 const SINGLE_WINDOW_SUBTITLE = "Uma janela com um seletor de contas; as contas ocultas continuam conectadas. Requer reiniciar o Zeph.";
 
@@ -647,6 +647,85 @@ async function loadAccounts() {
   }
 }
 
+// --- Translation (ai.rs): its own file and commands, so the key is in no backup ---
+const AI_LANGUAGES = ["en", "id", "es", "pt-BR", "ar", "zh-CN", "ja", "ko", "ru", "fr", "de", "tr", "vi", "th", "hi"];
+const aiField = (name) => document.getElementById("ai_" + name);
+let aiSaved = { enabled: false, url: "", has_key: false };
+
+function aiUrl() { return aiField("service").value || aiField("url").value.trim(); }
+
+function syncAi() {
+  const own = !aiField("service").value;
+  const local = /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])([:/]|$)/i.test(aiUrl());
+  aiField("form").hidden = !aiField("enabled").checked;
+  document.querySelectorAll(".ai-url").forEach((e) => { e.hidden = !own; });
+  document.querySelectorAll(".ai-key").forEach((e) => { e.hidden = local; });
+  aiField("key").placeholder = aiSaved.has_key && aiSaved.url === aiUrl() ? t("Chave salva") : "";
+  aiField("where").textContent = local
+    ? "As mensagens ficam neste computador. O serviço precisa estar aberto e o modelo já baixado."
+    : "A mensagem escolhida é enviada a esse serviço, pela sua conta e com os preços e as regras dele.";
+}
+
+async function loadAi() {
+  fillAiLanguages();
+  aiSaved = await invoke("get_ai");
+  aiField("enabled").checked = aiSaved.enabled;
+  aiField("service").value = aiSaved.url;
+  // Not one of the services in the list: its own address.
+  const own = aiField("service").value !== aiSaved.url;
+  if (own) aiField("service").value = "";
+  aiField("url").value = own ? aiSaved.url : "";
+  aiField("model").value = aiSaved.model;
+  aiField("key").value = "";
+  aiField("language").value = aiSaved.language;
+  syncAi();
+}
+
+function fillAiLanguages() {
+  const names = new Intl.DisplayNames([I18n.lang()], { type: "language" });
+  const chosen = aiField("language").value;
+  aiField("language").replaceChildren(...["", ...AI_LANGUAGES].map((code) => {
+    const option = document.createElement("option");
+    option.value = code;
+    option.textContent = code ? names.of(code) : "Idioma do Zeph";
+    return option;
+  }));
+  aiField("language").value = chosen;
+}
+
+function storeAi(enabled) {
+  return invoke("set_ai", { change: {
+    enabled, url: aiUrl() || aiSaved.url, model: aiField("model").value, language: aiField("language").value,
+    key: aiField("key").value.trim() || null,
+  } });
+}
+
+async function saveAi(e) {
+  e.preventDefault();
+  aiField("save").disabled = true;
+  aiField("note").textContent = "Testando…";
+  try {
+    await storeAi(true);
+    await loadAi();
+    aiField("note").textContent = t("Funcionou: {0}", [await invoke("test_ai")]);
+  } catch (error) {
+    aiField("note").textContent = String(error);
+  }
+  aiField("save").disabled = false;
+}
+
+// On only shows the form: nothing is in use until it is saved. Off is at once.
+async function toggleAi() {
+  aiField("note").textContent = "";
+  syncAi();
+  if (aiField("enabled").checked) { aiField("model").focus(); return; }
+  if (!aiSaved.enabled) return;
+  try {
+    await invoke("set_ai", { change: { enabled: false, url: aiSaved.url, model: aiSaved.model, language: aiSaved.language, key: null } });
+    await loadAi();
+  } catch (error) { flash(String(error), 6000, "error"); }
+}
+
 // People who wrote code for Zeph itself; whatRust's are credited in the note below the list. Links open in the browser
 // through the backend, which builds the github.com address itself.
 const CONTRIBUTORS = ["UnnamedPeople-Chin", "yassersutojoyo"];
@@ -707,6 +786,11 @@ window.addEventListener("DOMContentLoaded", () => {
     }
   });
   document.getElementById("add_account").addEventListener("click", addAccount);
+  loadAi().catch((e) => { aiField("note").textContent = String(e); });
+  aiField("enabled").addEventListener("change", toggleAi);
+  aiField("service").addEventListener("change", () => { aiField("key").value = ""; aiField("note").textContent = ""; syncAi(); });
+  aiField("url").addEventListener("input", syncAi);
+  aiField("form").addEventListener("submit", saveAi);
   renderContributors();
   document.getElementById('startup_account').addEventListener('change', event => {
     const id = event.target.value;
@@ -752,6 +836,7 @@ window.addEventListener("DOMContentLoaded", () => {
   });
   document.getElementById("language").addEventListener("change", () => {
     I18n.setLang(document.getElementById("language").value);
+    fillAiLanguages();
   });
 });
 

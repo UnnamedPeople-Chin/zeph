@@ -460,6 +460,36 @@
             <input type="checkbox" class="switch" id="extract_batch_zips" />
           </label>
         </div>
+        <h3>Tradução</h3>
+        <div class="boxed-list">
+          <label class="row" data-icon="traduzir">
+            <span class="row-text"><span class="row-title">Traduzir mensagens recebidas</span>
+              <span class="row-subtitle">Mostra “Traduzir” ao passar o mouse sobre uma mensagem. Usa um serviço de IA seu e só envia a mensagem que você escolher.</span></span>
+            <input type="checkbox" class="switch" id="ai_enabled" aria-controls="ai_form" />
+          </label>
+        </div>
+        <form id="ai_form" class="ai-form" autocomplete="off" hidden>
+          <label for="ai_service">Serviço de IA</label>
+          <select id="ai_service">
+            <option value="http://localhost:11434/v1">Ollama</option>
+            <option value="https://generativelanguage.googleapis.com/v1beta/openai">Google Gemini</option>
+            <option value="https://api.openai.com/v1">OpenAI</option>
+            <option value="https://api.groq.com/openai/v1">Groq</option>
+            <option value="https://openrouter.ai/api/v1">OpenRouter</option>
+            <option value="">Outro</option>
+          </select>
+          <label for="ai_url" class="ai-url">Endereço</label>
+          <input type="text" id="ai_url" class="ai-url" dir="ltr" spellcheck="false" />
+          <label for="ai_model">Modelo</label>
+          <input type="text" id="ai_model" dir="ltr" spellcheck="false" aria-describedby="ai_where" />
+          <label for="ai_key" class="ai-key">Chave de API</label>
+          <input type="password" id="ai_key" class="ai-key" dir="ltr" autocomplete="off" />
+          <label for="ai_language">Traduzir para</label>
+          <select id="ai_language"></select>
+          <p id="ai_where" class="group-note"></p>
+          <div class="ai-end"><button type="submit" id="ai_save">Salvar e testar</button></div>
+          <p id="ai_note" class="group-note" role="status" aria-live="polite"></p>
+        </form>
         <h3>Memória e backup</h3>
         <div class="boxed-list">
           <label class="row" data-icon="dormir">

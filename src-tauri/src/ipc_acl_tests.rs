@@ -30,6 +30,8 @@ const PAGE_COMMANDS: &[&str] = &[
     "switch_account",
     "zoom_step",
     "paste_clipboard",
+    "translate_ready",
+    "translate_message",
     "whats_new_seen",
 ];
 /// Commands only the local settings window may use.
@@ -47,6 +49,9 @@ const SETTINGS_COMMANDS: &[&str] = &[
     "export_backup",
     "import_backup",
     "list_accounts",
+    "get_ai",
+    "set_ai",
+    "test_ai",
     "add_account",
     "remove_account",
     "rename_account",

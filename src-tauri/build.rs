@@ -39,6 +39,8 @@ fn main() {
             "switch_account",
             "zoom_step",
             "paste_clipboard",
+            "translate_ready",
+            "translate_message",
             // preview window
             "get_preview_data",
             "save_preview_as",
@@ -62,6 +64,9 @@ fn main() {
             "remove_account_photo",
             "open_contributor",
             "list_accounts",
+            "get_ai",
+            "set_ai",
+            "test_ai",
             "add_account",
             "remove_account",
             "rename_account",
