@@ -1,7 +1,9 @@
 // "Translate" on a message somebody sent: the translation appears under its text.
 // "Summarize from here": that message and the ones after it, in a panel.
+// "Translate into": the text being written, in the message box, before it is sent.
+// Sending stays with the person.
 // Offered only once an AI service is set up in Settings (ai.rs), and nothing
-// leaves the page until one of the two is pressed.
+// leaves the page until one of the three is pressed.
 (function () {
   "use strict";
   if (location.origin !== "https://web.whatsapp.com" || window.__zephTranslate) return;
@@ -17,12 +19,20 @@
     copy: ["Copiar", "Copy", "Copiar", "نسخ", "Salin"],
     copied: ["Copiado", "Copied", "Copiado", "تم النسخ", "Tersalin"],
     close: ["Fechar", "Close", "Cerrar", "إغلاق", "Tutup"],
+    into: ["Traduzir para", "Translate into", "Traducir a", "ترجمة إلى", "Terjemahkan ke"],
+    lang: ["Idioma da tradução", "Translation language", "Idioma de la traducción", "لغة الترجمة", "Bahasa terjemahan"],
     wait: ["Traduzindo…", "Translating…", "Traduciendo…", "جارٍ الترجمة…", "Menerjemahkan…"]
   };
   var CSS =
     ":host{position:fixed;z-index:2147483000}:host([hidden]){display:none}div{display:flex;gap:4px}" +
     "button{min-height:28px;padding:0 12px;border:1px solid var(--zeph-line,#71829b);border-radius:var(--zeph-pill,14px);background:#fff;background:var(--zeph-card,#fff);color:#0b6580;color:var(--zeph-ink,#0b6580);white-space:nowrap;font:600 12px/1 system-ui,-apple-system,\"Segoe UI\",Roboto,sans-serif;cursor:pointer;box-shadow:0 2px 8px #0003}" +
     "button:focus-visible{outline:2px solid var(--zeph-ink,#0891b2);outline-offset:2px}@media(hover:hover){button:hover{background:#e2eaf5;background:var(--zeph-hover,#e2eaf5)}}";
+  var DRAFT_CSS = CSS +
+    "div{align-items:center;padding:4px;border:1px solid var(--zeph-line,#d3deec);border-radius:var(--zeph-pill,18px);background:#fff;background:var(--zeph-card,#fff);box-shadow:0 2px 8px #0003}" +
+    "button{border:0;box-shadow:none}button:disabled{opacity:.6;cursor:default}" +
+    "select{min-height:28px;max-width:180px;padding:0 6px;border:0;border-radius:var(--zeph-pill,14px);background:#e2eaf5;background:var(--zeph-hover,#e2eaf5);color:#101b2d;color:var(--zeph-fg,#101b2d);font:600 12px/1 system-ui,-apple-system,\"Segoe UI\",Roboto,sans-serif;cursor:pointer}" +
+    "select:focus-visible{outline:2px solid var(--zeph-ink,#0891b2);outline-offset:2px}option{background:#fff;background:var(--zeph-card,#fff)}" +
+    "p{margin:0;padding:0 8px;max-width:360px;font:400 12px/1.4 system-ui,-apple-system,\"Segoe UI\",Roboto,sans-serif;color:#101b2d;color:var(--zeph-fg,#101b2d)}p:empty{display:none}";
   // The host is the box itself, so the privacy blur can cover it like a chat.
   var PANEL_CSS =
     ":host{position:fixed;z-index:2147483000;top:72px;inset-inline-end:16px;width:380px;max-width:calc(100vw - 32px)}:host([hidden]){display:none}" +
@@ -35,7 +45,8 @@
     "button:focus-visible{outline:2px solid var(--zeph-ink,#0891b2);outline-offset:2px}";
   // ai.rs has the same limits.
   var MESSAGES = 150, CHARS = 10000;
-  var ready = false, asked = -1e9, pointed = null, over = null, host = null, bar = null, button = null, panel = null, turn = 0, escaped = false;
+  var INTO = ["en", "id", "es", "pt-BR", "ar", "zh-CN", "ja", "ko", "ru", "fr", "de", "tr", "vi", "th", "hi"];
+  var ready = false, asked = -1e9, pointed = null, over = null, host = null, bar = null, button = null, panel = null, turn = 0, escaped = false, typed = null, again = 0;
   var done = new Map(); // text -> translation, for messages WhatsApp takes out of the page and puts back
 
   function L(word) { return WORDS[word][Math.max(0, LANGS.indexOf(window.__WR_LANG || "pt-BR"))]; }
@@ -49,6 +60,7 @@
     asked = performance.now();
     invoke("translate_ready").then(function (r) {
       ready = r === true;
+      placeDraft();
       if (!ready) hide();
       else if (!over && pointed && pointed.isConnected) show(pointed); // the pointer was there first
     }).catch(function () {});
@@ -212,6 +224,104 @@
     label();
   }
 
+  // The message being written.
+  function draftBox() { return document.querySelector("#main footer [contenteditable='true']"); }
+  function draftOf(box) {
+    var lines = box.querySelectorAll("p");
+    var text = lines.length ? Array.prototype.map.call(lines, function (p) {
+      return p.childNodes.length === 1 && p.firstChild.nodeName === "BR" ? "" : read(p);
+    }).join("\n") : read(box);
+    return text.replace(/[\u200b\ufeff]/g, "").trim();
+  }
+  function into() {
+    var saved = null;
+    try { saved = localStorage.getItem("zeph-translate-into"); } catch (e) {}
+    return INTO.indexOf(saved) >= 0 ? saved : window.__WR_LANG === "en" ? "es" : "en";
+  }
+  function buildDraft() {
+    var h = document.createElement("div"), root = h.attachShadow({ mode: "open" });
+    h.setAttribute("data-zeph", "typed");
+    h.dir = window.__WR_LANG === "ar" ? "rtl" : "ltr";
+    root.innerHTML = "<style></style><div><button type=button></button><select></select><p role=status></p></div>";
+    root.querySelector("style").textContent = DRAFT_CSS;
+    typed = { host: h, go: root.querySelector("button"), to: root.querySelector("select"), note: root.querySelector("p"), busy: false };
+    typed.go.textContent = L("into");
+    typed.go.title = "Alt+Shift+T";
+    typed.to.setAttribute("aria-label", L("lang"));
+    var names = new Intl.DisplayNames([window.__WR_LANG || "pt-BR"], { type: "language" });
+    INTO.forEach(function (code) {
+      var option = document.createElement("option");
+      option.value = code;
+      option.textContent = names.of(code);
+      typed.to.append(option);
+    });
+    typed.to.value = into();
+    typed.to.addEventListener("change", function () {
+      try { localStorage.setItem("zeph-translate-into", typed.to.value); } catch (e) {}
+      var box = draftBox();
+      if (box) box.focus();
+    });
+    // Keeps the cursor in the message being written.
+    typed.go.addEventListener("mousedown", function (e) { e.preventDefault(); });
+    typed.go.addEventListener("click", translateDraft);
+    document.documentElement.append(h);
+  }
+  // Above the message box, while there is text in it and the cursor is there.
+  function placeDraft() {
+    clearTimeout(again);
+    var box = ready && draftBox(), at = document.activeElement;
+    var on = !!box && (box.contains(at) || !!typed && (at === typed.host || typed.busy)) && !!draftOf(box);
+    if (!on) { if (typed) typed.host.hidden = true; return; }
+    if (!typed) buildDraft();
+    typed.host.hidden = false;
+    // Sending or deleting the text, or another chat, is not always an "input" event.
+    again = setTimeout(placeDraft, 300);
+    var r = box.getBoundingClientRect(), foot = box.closest("footer").getBoundingClientRect(), wide = typed.host.offsetWidth;
+    var x = getComputedStyle(box).direction === "rtl" ? r.right - wide : r.left;
+    typed.host.style.left = Math.max(8, Math.min(x, window.innerWidth - wide - 8)) + "px";
+    typed.host.style.top = Math.max(8, foot.top - typed.host.offsetHeight - 6) + "px";
+  }
+  // WhatsApp's editor keeps its own copy of the text: it takes a paste, while text
+  // written straight into the page is thrown away. Ctrl+Z brings the old text back.
+  function replaceDraft(box, before, text) {
+    box.focus();
+    window.getSelection().selectAllChildren(box);
+    // The editor hears about the selection a moment later.
+    setTimeout(function () {
+      if (!box.isConnected || draftOf(box) !== before) return;
+      var data = new DataTransfer();
+      data.setData("text/plain", text);
+      var paste = new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true });
+      if (box.dispatchEvent(paste)) document.execCommand("insertText", false, text);
+    }, 50);
+  }
+  function translateDraft() {
+    var box = draftBox(), before = box && draftOf(box);
+    if (!before || !typed || typed.busy) return;
+    var end = function (note) {
+      typed.busy = typed.go.disabled = false;
+      typed.note.textContent = note;
+      placeDraft();
+    };
+    typed.busy = typed.go.disabled = true;
+    typed.note.textContent = L("wait");
+    placeDraft();
+    invoke("translate_draft", { text: before, to: typed.to.value }).then(function (answer) {
+      // Another chat, or a text that has moved on, keeps what it has.
+      if (box.isConnected && draftBox() === box && draftOf(box) === before) replaceDraft(box, before, answer);
+      end("");
+    }, function (why) { end(String(why)); });
+  }
+  document.addEventListener("input", function (e) {
+    if (!e.target || !e.target.isContentEditable) return;
+    if (typed && !typed.busy) typed.note.textContent = "";
+    check();
+    placeDraft();
+  }, true);
+  ["focusin", "focusout"].forEach(function (type) {
+    document.addEventListener(type, function () { check(); setTimeout(placeDraft); });
+  });
+
   document.addEventListener("mouseover", function (e) {
     if (e.target === host) return;
     var bubble = pointed = bubbleOf(e.target);
@@ -221,13 +331,14 @@
   function away() { pointed = null; hide(); }
   document.addEventListener("scroll", away, true);
   document.documentElement && document.documentElement.addEventListener("mouseleave", away);
-  window.addEventListener("resize", away);
+  window.addEventListener("resize", function () { away(); placeDraft(); });
   // WhatsApp must not type or act on keys meant for the panel; on `window`, this
   // comes before its own listeners.
   ["keydown", "keypress", "keyup"].forEach(function (type) {
     window.addEventListener(type, function (e) {
       // Esc has moved the focus back to WhatsApp by the time it is let go.
       var rest = escaped && type === "keyup" && e.key === "Escape";
+      if (typed && e.target === typed.host) return e.stopImmediatePropagation();
       if (!rest && (!panel || e.target !== panel.host)) return;
       e.stopImmediatePropagation();
       if (rest) escaped = false;
@@ -237,6 +348,12 @@
   // The message in focus or under the pointer, else: Alt+T takes the last one
   // received, Alt+S everything on the page.
   window.addEventListener("keydown", function (e) {
+    if (e.code === "KeyT" && e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.repeat && !e.isComposing &&
+      !/Mac/.test(navigator.platform) && typed && !typed.host.hidden) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      return translateDraft();
+    }
     if ((e.code !== "KeyT" && e.code !== "KeyS") || !e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.repeat || e.isComposing) return;
     // On a Mac Option+T and Option+S type a character.
     if (/Mac/.test(navigator.platform) && e.target && e.target.isContentEditable) return;
@@ -251,5 +368,5 @@
     if (sum) summarize(bubble); else translate(bubble);
   }, true);
 
-  window.__zephTranslate = { textOf: textOf, linesFrom: linesFrom };
+  window.__zephTranslate = { textOf: textOf, linesFrom: linesFrom, draftOf: draftOf };
 })();

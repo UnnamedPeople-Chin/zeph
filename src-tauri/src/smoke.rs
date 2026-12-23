@@ -212,9 +212,30 @@ fn translation(app: &AppHandle, page: &str) -> Result<Value, String> {
     let summary = wait_until(|| {
         is(page, &format!("(t=>!!t&&!t.hidden&&t.textContent==='Halo dunia')({panel}?.shadowRoot.querySelector('.text'))"))
     });
-    eval(app, page, &format!("{panel}.shadowRoot.querySelector('.close').click();document.getElementById('main').remove();true"))?;
+    // The text being written gives way to its translation, and stays in the box.
+    eval(app, page, &format!("{panel}.shadowRoot.querySelector('.close').click();document.getElementById('main').insertAdjacentHTML('beforeend','<footer><div id=smoke-draft contenteditable=true>Good night</div></footer>');document.getElementById('smoke-draft').focus();true"))?;
+    let typed = "document.querySelector('[data-zeph=typed]')";
+    let draft_offered = wait_until(|| is(page, &format!("!!{typed}&&!{typed}.hidden")));
+    if draft_offered {
+        eval(
+            app,
+            page,
+            &format!("{typed}.shadowRoot.querySelector('button').click();true"),
+        )?;
+    }
+    let draft = wait_until(|| {
+        is(
+            page,
+            "document.getElementById('smoke-draft').textContent==='Halo dunia'",
+        )
+    }) && sent
+        .lock()
+        .unwrap()
+        .last()
+        .is_some_and(|r| r.contains("Good night"));
+    eval(app, page, "document.getElementById('main').remove();true")?;
     Ok(
-        json!({"test":"a_message_is_translated_once_a_service_is_set_up","pass":off&&ready&&set_up&&back&&offered&&only_the_test&&shown&&right_text&&summary,"off":off,"ready":ready,"set_up":set_up,"back":back,"offered":offered,"only_the_test":only_the_test,"shown":shown,"right_text":right_text,"summary":summary}),
+        json!({"test":"a_message_is_translated_once_a_service_is_set_up","pass":off&&ready&&set_up&&back&&offered&&only_the_test&&shown&&right_text&&summary&&draft,"draft_offered":draft_offered,"draft":draft,"off":off,"ready":ready,"set_up":set_up,"back":back,"offered":offered,"only_the_test":only_the_test,"shown":shown,"right_text":right_text,"summary":summary}),
     )
 }
 

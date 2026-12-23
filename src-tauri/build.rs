@@ -41,6 +41,7 @@ fn main() {
             "paste_clipboard",
             "translate_ready",
             "translate_message",
+            "translate_draft",
             "summarize_chat",
             // preview window
             "get_preview_data",

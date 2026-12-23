@@ -32,6 +32,7 @@ const PAGE_COMMANDS: &[&str] = &[
     "paste_clipboard",
     "translate_ready",
     "translate_message",
+    "translate_draft",
     "summarize_chat",
     "whats_new_seen",
 ];
