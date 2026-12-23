@@ -618,14 +618,16 @@
     if (!payload) return;
     const done = () => e.preventDefault();
     if (ctrl && key === "f") {
-      if (canSearch()) {
+      if (!$("pv-find-open").hidden) {
         done();
         openFind();
       }
     } else if (e.key === "F3" || (ctrl && key === "g")) {
-      done();
-      if ($("pv-find").hidden) openFind();
-      else stepMatch(e.shiftKey ? -1 : 1);
+      if (!$("pv-find-open").hidden) {
+        done();
+        if ($("pv-find").hidden) openFind();
+        else stepMatch(e.shiftKey ? -1 : 1);
+      }
     } else if (ctrl && key === "s") {
       done();
       $("pv-save").click();
@@ -670,12 +672,14 @@
       stage.querySelector(".pv-code-wrap").classList.toggle("is-wrapped", wrapLines);
       $("pv-wrap").setAttribute("aria-pressed", String(wrapLines));
     });
+    let copyTimer = 0;
     on("pv-copy", async () => {
       const button = $("pv-copy");
       try {
         await navigator.clipboard.writeText(payload.raw !== undefined ? payload.raw : payload.text || "");
+        clearTimeout(copyTimer);
         label(button, trText("Copiado ✓"));
-        setTimeout(() => label(button, trText("Copiar texto")), 2000);
+        copyTimer = setTimeout(() => label(button, trText("Copiar texto")), 2000);
       } catch (e) { fail(e); }
     });
     on("pv-zoom-out", () => stepZoom(-1));
@@ -719,8 +723,11 @@
     on("pv-open", () => invoke("open_preview_external").catch(fail));
     on("pv-reveal", () => invoke("reveal_preview_file").catch(fail));
     $("pv-tabs").addEventListener("keydown", (e) => {
+      if (!payload || !payload.sheets || !payload.sheets.length) return;
+      if (e.key === "Home") { e.preventDefault(); pickSheet(0); return; }
+      if (e.key === "End") { e.preventDefault(); pickSheet(payload.sheets.length - 1); return; }
       const by = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
-      if (!by || !payload.sheets) return;
+      if (!by) return;
       e.preventDefault();
       const step = document.documentElement.dir === "rtl" ? -by : by;
       pickSheet((sheetIndex + step + payload.sheets.length) % payload.sheets.length);
