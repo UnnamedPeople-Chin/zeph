@@ -44,7 +44,11 @@ function setBackdropUI(backdrop) {
 }
 
 function setGlassUI(strength) {
-  document.getElementById("glass").value = strength;
+  const input = document.getElementById("glass");
+  const out = document.getElementById("glass_value");
+  input.value = strength;
+  input.setAttribute("aria-valuetext", strength + "%");
+  if (out) out.textContent = strength + "%";
   document.documentElement.style.setProperty("--glass", strength / 100);
 }
 

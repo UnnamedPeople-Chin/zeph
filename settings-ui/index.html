@@ -201,7 +201,10 @@
           <label class="row" id="glass_row" data-icon="camadas" hidden>
             <span class="row-text"><span class="row-title">Intensidade do vidro</span>
               <span class="row-subtitle">Quanta luz passa pelas superfícies.</span></span>
-            <input type="range" id="glass" min="20" max="100" step="10" />
+            <span class="range-control">
+              <input type="range" id="glass" min="20" max="100" step="10" />
+              <output id="glass_value" for="glass" class="range-value"></output>
+            </span>
           </label>
           <label class="row" data-icon="conversa">
             <span class="row-text"><span class="row-title">Cores do WhatsApp</span>

@@ -262,7 +262,9 @@ button.result:focus-visible { outline-offset: -3px; }
 .backdrop-card[data-backdrop-swatch="graphite"] { --s0: #000000; --s1: #141416; --s3: #2a2a2e; }
 .backdrop-card[data-backdrop-swatch="glass"] { --s0: #0d1119; --s1: #ffffff2e; --s3: #ffffff40; }
 .backdrop-card[data-backdrop-swatch="glass"] .backdrop-swatch { background: linear-gradient(90deg, var(--s1) 0 30%, transparent 30%), radial-gradient(90% 120% at 0% 0%, var(--accent), transparent), var(--s0); }
-#glass { width: 180px; accent-color: var(--accent); }
+.range-control { display: inline-flex; align-items: center; gap: 10px; flex: none; }
+.range-value { min-width: 3.2em; text-align: end; font-size: 13px; color: var(--dim); font-variant-numeric: tabular-nums; }
+#glass { width: 160px; accent-color: var(--accent); }
 .backdrop-card[data-backdrop-swatch="pixel"] { --s0: #120b26; --s1: #221744; --s3: #4a3585; }
 .backdrop-card[data-backdrop-swatch="pixel"] .backdrop-swatch { border-radius: 0; background-image: radial-gradient(color-mix(in srgb, var(--accent) 35%, transparent) 1px, transparent 1.5px), linear-gradient(90deg, var(--s1) 0 30%, var(--s0) 30%); background-size: 8px 8px, auto; }
 .backdrop-card[data-backdrop-swatch="pixel"] :is(.backdrop-swatch svg) { stroke-linecap: square; }
