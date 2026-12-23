@@ -443,7 +443,7 @@ fn translate_typed(
          the way people chat in {language}, with the same meaning and tone. Keep line breaks, \
          emoji, links and names. Reply with the translation only."
     );
-    ask(c, proxy, &system, text)
+    ask(c, proxy, &system, text, patience(c, 10))
 }
 
 fn language<'a>(c: &'a Config, interface: &'a str) -> &'static str {
