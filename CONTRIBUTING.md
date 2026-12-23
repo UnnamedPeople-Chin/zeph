@@ -78,8 +78,8 @@ be ready to explain it. Never report a check you didn't run as passed.
 
 The checks must pass on Windows and Linux. macOS runs too, but can wait a long
 time for a free machine, so it only has to pass before a release: if it fails
-after the merge, fix it in a new pull request. A maintainer has to start them
-for your first pull request. Features and fixes are squash-merged, so the pull
+after the merge, fix it in a new pull request. A maintainer has to start the
+checks for your first pull request. Features and fixes are squash-merged, so the pull
 request title becomes the commit subject: write it in the format above.
 
 ## Checks
