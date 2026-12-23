@@ -20,6 +20,16 @@ pub fn visible(count: u32) -> u32 {
     }
 }
 
+/// The value of an ASCII, Arabic-Indic or Extended Arabic-Indic (Persian, Urdu) digit.
+fn digit_value(c: char) -> Option<u32> {
+    match c {
+        '0'..='9' => Some(c as u32 - '0' as u32),
+        '\u{0660}'..='\u{0669}' => Some(c as u32 - 0x0660),
+        '\u{06f0}'..='\u{06f9}' => Some(c as u32 - 0x06f0),
+        _ => None,
+    }
+}
+
 /// Parse the unread count from a WhatsApp Web document title like "(3) WhatsApp".
 /// Returns 0 when there is no leading "(n)" group.
 pub fn parse_unread(title: &str) -> u32 {
@@ -31,15 +41,15 @@ pub fn parse_unread(title: &str) -> u32 {
     let Some(rest) = t.strip_prefix('(') else {
         return 0;
     };
-    // "1,234" or "1.234" style grouping: skip separators between digits.
+    // "1,234", "1.234" or Arabic "1\u{066c}234" style grouping: skip separators between digits.
     let mut digits = String::new();
     let mut chars = rest.chars().peekable();
     while let Some(c) = chars.next() {
-        if c.is_ascii_digit() {
-            digits.push(c);
-        } else if matches!(c, ',' | '.' | '\u{202f}' | '\u{a0}')
+        if let Some(d) = digit_value(c) {
+            digits.push_str(&d.to_string());
+        } else if matches!(c, ',' | '.' | '\u{202f}' | '\u{a0}' | '\u{066c}')
             && !digits.is_empty()
-            && chars.peek().is_some_and(|n| n.is_ascii_digit())
+            && chars.peek().is_some_and(|n| digit_value(*n).is_some())
         {
             continue;
         } else {
@@ -99,6 +109,27 @@ mod tests {
         assert_eq!(parse_unread("(1,234) WhatsApp"), 1234);
         assert_eq!(parse_unread("(1.234) WhatsApp"), 1234);
         assert_eq!(parse_unread("(5, x) WhatsApp"), 5);
+    }
+
+    #[test]
+    fn arabic_indic_digits_are_read() {
+        // Escapes, because right-to-left text reorders the line in an editor.
+        assert_eq!(parse_unread("(\u{0663}) WhatsApp"), 3);
+        assert_eq!(parse_unread("(\u{0669}\u{0669}+) WhatsApp"), 99);
+        // The first and last digit of each range: Arabic, then Persian and Urdu.
+        assert_eq!(parse_unread("(\u{0661}\u{0660}\u{0669}) WhatsApp"), 109);
+        assert_eq!(parse_unread("(\u{06f1}\u{06f0}\u{06f9}) WhatsApp"), 109);
+        // Grouped thousands with the Arabic separator.
+        assert_eq!(
+            parse_unread("(\u{0661}\u{066c}\u{0662}\u{0663}\u{0664}) WhatsApp"),
+            1234
+        );
+        assert_eq!(parse_unread("(\u{0665}\u{066c} x) WhatsApp"), 5);
+        // Direction marks before the count.
+        assert_eq!(
+            parse_unread("\u{200f}\u{202b}(\u{0661}\u{0662}) WhatsApp"),
+            12
+        );
     }
 
     #[test]
