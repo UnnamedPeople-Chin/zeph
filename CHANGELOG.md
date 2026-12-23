@@ -13,6 +13,12 @@ Zeph shows them in **Settings → System → About Zeph** when an update is read
   menus, Settings, the lock screen and Zeph's panels, with a slider for its
   strength. Your chats stay solid so they are easy to read. Dark theme only.
 
+### Fixed
+
+- **Times with decimal seconds in the spreadsheet preview.** 1:23.7 could show
+  as 01:24.7; it now shows the right second. Thanks to
+  [laylatechie](https://github.com/laylatechie).
+
 ## 1.3.0 — 2026-12-23
 
 ### Added
