@@ -60,7 +60,7 @@ function getAccentUI() {
 
 // Controls that a change does not save through set_settings: they have their own
 // command, or (proxy) wait for Apply so a half-typed address is never stored.
-const OWN_SAVE = new Set(["extensions_enabled", "new_account_name", "activity-recording", "startup_account", "lock_pw1", "lock_pw2", "biometric_enabled", "lock_on_launch", "lock_on_hide", "auto_unlock", "idle_min", "proxy_mode", "proxy_host", "proxy_port", "logo_accent", "logo_original", "logo_custom"]);
+const OWN_SAVE = new Set(["extensions_enabled", "new_account_name", "reply_title", "reply_text", "activity-recording", "startup_account", "lock_pw1", "lock_pw2", "biometric_enabled", "lock_on_launch", "lock_on_hide", "auto_unlock", "idle_min", "proxy_mode", "proxy_host", "proxy_port", "logo_accent", "logo_original", "logo_custom"]);
 const ZOOM_DEFAULT = 1;
 const SINGLE_WINDOW_SUBTITLE = "Uma janela com um seletor de contas; as contas ocultas continuam conectadas. Requer reiniciar o Zeph.";
 
@@ -247,6 +247,7 @@ async function importBackup() {
 // `keepProxy` leaves proxy fields that are still being edited alone.
 async function load({ keepProxy = false } = {}) {
   const s = await invoke("get_settings");
+  renderReplies(s.quick_replies || []);
   setMacRows(s.platform === "macos");
   // Title bar (Linux): auto hides it on tiling window managers like Hyprland.
   document.getElementById("theme").value = ["light", "dark"].includes(s.theme) ? s.theme : "system";
@@ -465,6 +466,104 @@ function readPage(s, proxy) {
     // Anything but plain digits becomes 0, which the backend rejects.
     s.proxy_port = /^[0-9]{1,5}$/.test(port) ? parseInt(port, 10) : 0;
   }
+}
+
+// --- Quick replies ---
+const REPLIES_MAX = 100; // settings.rs keeps no more
+let replyEdited = null; // the reply in the form; null for a new one
+
+function replyNote(text) { document.getElementById("replies-note").textContent = text; }
+
+function openReplyForm(reply) {
+  replyEdited = reply;
+  replyNote("");
+  document.getElementById("reply_title").value = reply ? reply.title : "";
+  document.getElementById("reply_text").value = reply ? reply.text : "";
+  document.getElementById("reply_form").hidden = false;
+  document.getElementById("reply_new").setAttribute("aria-expanded", "true");
+  document.getElementById("reply_title").focus();
+}
+
+function closeReplyForm() {
+  replyNote("");
+  document.getElementById("reply_form").hidden = true;
+  document.getElementById("reply_new").setAttribute("aria-expanded", "false");
+  document.getElementById("reply_new").focus();
+}
+
+// In the same queue as every other save, so none undoes another. `change` gets
+// the stored list and returns the new one.
+function storeReplies(change) {
+  savesPending += 1;
+  saveQueue = saveQueue.then(async () => {
+    try {
+      const s = await invoke("get_settings");
+      s.quick_replies = change(s.quick_replies || []);
+      await invoke("set_settings", { settings: s });
+      renderReplies((await invoke("get_settings")).quick_replies);
+      replyNote("");
+      return true;
+    } catch (e) {
+      replyNote(String(e));
+      return false;
+    } finally {
+      savesPending -= 1;
+    }
+  });
+  return saveQueue;
+}
+
+const sameReply = (a) => (b) => a.title === b.title && a.text === b.text;
+
+async function saveReply(e) {
+  e.preventDefault();
+  const reply = { title: document.getElementById("reply_title").value, text: document.getElementById("reply_text").value };
+  if (!reply.text.trim()) {
+    replyNote("Escreva o texto da resposta.");
+    document.getElementById("reply_text").focus();
+    return;
+  }
+  const old = replyEdited;
+  const saved = await storeReplies((list) => {
+    const at = old ? list.findIndex(sameReply(old)) : -1;
+    if (at >= 0) return list.with(at, reply);
+    if (list.length >= REPLIES_MAX) throw t("Limite de {0} respostas atingido.", [REPLIES_MAX]);
+    return [...list, reply];
+  });
+  if (saved) closeReplyForm();
+}
+
+async function removeReply(reply) {
+  if (!await Dlg.confirm(reply.title, { title: "Remover esta resposta?", okLabel: "Remover", danger: true })) return;
+  await storeReplies((list) => list.toSpliced(list.findIndex(sameReply(reply)), 1));
+  document.getElementById("reply_new").focus();
+}
+
+function renderReplies(list) {
+  document.getElementById("replies-list").replaceChildren(...list.map((reply) => {
+    const row = document.createElement("div"), text = document.createElement("span");
+    row.className = "reply-row";
+    text.className = "row-text";
+    text.translate = false;
+    for (const [part, value] of [["row-title", reply.title], ["row-subtitle", reply.text]]) {
+      const line = document.createElement("span");
+      line.className = part;
+      line.dir = "auto";
+      line.textContent = value;
+      text.append(line);
+    }
+    row.append(text);
+    for (const [label, name, action] of [["Editar", "Editar {0}", openReplyForm], ["Remover", "Remover {0}", removeReply]]) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "secondary";
+      b.textContent = label;
+      b.setAttribute("aria-label", t(name, [reply.title]));
+      b.addEventListener("click", () => action(reply));
+      row.append(b);
+    }
+    return row;
+  }));
 }
 
 // --- Accounts ---
@@ -707,6 +806,9 @@ window.addEventListener("DOMContentLoaded", () => {
     }
   });
   document.getElementById("add_account").addEventListener("click", addAccount);
+  document.getElementById("reply_new").addEventListener("click", () => openReplyForm(null));
+  document.getElementById("reply_cancel").addEventListener("click", closeReplyForm);
+  document.getElementById("reply_form").addEventListener("submit", saveReply);
   renderContributors();
   document.getElementById('startup_account').addEventListener('change', event => {
     const id = event.target.value;

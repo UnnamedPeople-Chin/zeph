@@ -26,7 +26,8 @@
     "allow-report-message-signal",
     "allow-set-chat-list-width",
     "allow-open-app-panel",
-    "allow-whats-new-seen"
+    "allow-whats-new-seen",
+    "allow-quick-replies"
   ],
   "webviews": [
     "wa-*"

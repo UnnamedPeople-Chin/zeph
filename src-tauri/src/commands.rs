@@ -366,6 +366,10 @@ fn merge_backup(
     settings.custom_icon = stored.custom_icon;
     settings.download_dir = stored.download_dir.clone();
     settings.notification_sound_file = stored.notification_sound_file.clone();
+    // A backup from before quick replies, or without any, must not erase them.
+    if settings.quick_replies.is_empty() {
+        settings.quick_replies = stored.quick_replies.clone();
+    }
     let mut list = backup.accounts;
     list.sort_by_key(|a| a.order);
     let mut order: Vec<String> = Vec::new();
@@ -578,6 +582,18 @@ pub fn open_privacy_blur(window: tauri::Webview, app: tauri::AppHandle) -> Resul
 pub fn whats_new_seen(app: tauri::AppHandle) -> Result<(), String> {
     crate::whatsnew::seen(&app);
     Ok(())
+}
+
+/// The saved texts, for the "/" list on WhatsApp's page. It may read them and
+/// nothing else: they are written in Settings only.
+#[tauri::command]
+pub fn quick_replies(
+    window: tauri::Webview,
+    app: tauri::AppHandle,
+) -> Result<Vec<crate::settings::QuickReply>, String> {
+    crate::integration::remote(&window)?;
+    lock::require_unlocked(&app)?;
+    Ok(crate::settings::load(&app).quick_replies)
 }
 
 /// Show the log file in the system's file manager.
@@ -1545,6 +1561,10 @@ mod tests {
         let mut f = accounts::AccountsFile::default();
         let stored = Settings {
             download_dir: Some("D:/here".into()),
+            quick_replies: vec![crate::settings::QuickReply {
+                title: "Hi".into(),
+                text: "Hello".into(),
+            }],
             ..Settings::default()
         };
         let backup = Backup {
@@ -1578,6 +1598,7 @@ mod tests {
         assert_eq!(added, 1);
         assert_eq!(s.zoom, 0.9);
         assert_eq!(s.download_dir.as_deref(), Some("D:/here"));
+        assert_eq!(s.quick_replies, stored.quick_replies);
         let mut list = f.accounts.clone();
         list.sort_by_key(|a| a.order);
         let names: Vec<_> = list.iter().map(|a| a.name.as_str()).collect();

@@ -32,6 +32,7 @@ const PAGE_COMMANDS: &[&str] = &[
     "zoom_step",
     "paste_clipboard",
     "whats_new_seen",
+    "quick_replies",
 ];
 /// Commands only the local settings window may use.
 const SETTINGS_COMMANDS: &[&str] = &[
