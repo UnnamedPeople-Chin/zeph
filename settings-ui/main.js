@@ -986,6 +986,9 @@ window.addEventListener("DOMContentLoaded", () => {
   document.getElementById("reply_new").addEventListener("click", () => openReplyForm(null));
   document.getElementById("reply_cancel").addEventListener("click", closeReplyForm);
   document.getElementById("reply_form").addEventListener("submit", saveReply);
+  document.getElementById("reply_form").addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeReplyForm(); }
+  });
   loadAi().catch((e) => { aiField("note").textContent = String(e); });
   aiField("enabled").addEventListener("change", toggleAi);
   aiField("service").addEventListener("change", changeAiService);

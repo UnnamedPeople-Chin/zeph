@@ -611,10 +611,10 @@
             <input type="checkbox" class="switch" id="hotkey_enabled" />
           </label>
           <div class="row sub">
-            <span class="row-text"><span class="row-title">Teclas para mostrar ou ocultar</span></span>
+            <span class="row-text"><span class="row-title" id="hotkey_label">Teclas para mostrar ou ocultar</span></span>
             <div class="hotkey-row">
               <input type="text" id="hotkey" placeholder="Cmd/Ctrl+Shift+W" aria-label="Teclas para mostrar ou ocultar" />
-              <button type="button" id="record_hotkey" class="secondary">Gravar</button>
+              <button type="button" id="record_hotkey" class="secondary" aria-describedby="hotkey_label">Gravar</button>
             </div>
           </div>
           <label class="row" data-icon="olho">
@@ -623,14 +623,14 @@
             <input type="checkbox" class="switch" id="blur_hotkey_enabled" />
           </label>
           <div class="row sub">
-            <span class="row-text"><span class="row-title">Teclas para desfocar</span></span>
+            <span class="row-text"><span class="row-title" id="blur_hotkey_label">Teclas para desfocar</span></span>
             <div class="hotkey-row">
               <input type="text" id="blur_hotkey" placeholder="Cmd/Ctrl+Shift+B" aria-label="Teclas para desfocar" />
-              <button type="button" id="record_blur_hotkey" class="secondary">Gravar</button>
+              <button type="button" id="record_blur_hotkey" class="secondary" aria-describedby="blur_hotkey_label">Gravar</button>
             </div>
           </div>
         </div>
-        <p id="hotkey_hint" class="hotkey-hint" hidden></p>
+        <p id="hotkey_hint" class="hotkey-hint" role="status" aria-live="polite" hidden></p>
         <h3>Atalhos do aplicativo</h3>
         <div class="boxed-list">
           <div class="row" data-icon="contas"><span class="row-text"><span class="row-title">Abrir a conta 1 a 9</span>
