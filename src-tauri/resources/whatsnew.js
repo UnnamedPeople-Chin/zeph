@@ -5,7 +5,7 @@
 if (location.origin !== "https://web.whatsapp.com" || window.__zephWhatsNew) return;
 var WAVES = ["M7 11c6-4 11 3 19-1", "M6 18c6-4 13 3 21-1", "M9 25c6-4 9 2 15-1"];
 var CSS =
-  "dialog{color-scheme:var(--zeph-scheme,light dark);box-sizing:border-box;width:520px;max-width:calc(100vw - 32px);max-height:calc(100vh - 32px);padding:24px;border:1px solid var(--zeph-line,#24344e);border-radius:var(--zeph-radius,14px);background:var(--zeph-card,#131e31);color:var(--zeph-fg,#e8eef8);font:400 14px/1.5 system-ui,-apple-system,\"Segoe UI\",Roboto,sans-serif;text-align:start;box-shadow:0 16px 48px #0008}" +
+  "dialog{color-scheme:var(--zeph-scheme,light dark);box-sizing:border-box;width:520px;max-width:calc(100vw - 32px);max-height:calc(100vh - 32px);padding:24px;border:1px solid var(--zeph-line,#24344e);border-radius:var(--zeph-radius,14px);background:var(--zeph-panel,var(--zeph-card,#131e31));backdrop-filter:var(--zeph-blur,none);color:var(--zeph-fg,#e8eef8);font:400 14px/1.5 system-ui,-apple-system,\"Segoe UI\",Roboto,sans-serif;text-align:start;box-shadow:0 16px 48px #0008}" +
   "dialog[open]{display:flex;flex-direction:column}dialog::backdrop{background:#0009}" +
   ".head{display:flex;align-items:center;gap:10px;margin:0 0 6px;color:var(--zeph-ink,#22d3ee);font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}" +
   "svg{width:28px;height:28px;flex:none;fill:none;stroke:var(--zeph-fill,#22d3ee);stroke-width:3;stroke-linecap:round}path{stroke-dasharray:1}" +

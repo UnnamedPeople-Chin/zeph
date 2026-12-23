@@ -12,7 +12,7 @@
   };
   var CSS =
     ":host{color-scheme:var(--zeph-scheme,light dark)}" +
-    ".panel{position:fixed;z-index:2147483646;box-sizing:border-box;display:flex;flex-direction:column;padding:8px;border:1px solid var(--zeph-line,light-dark(#c9d5e6,#24344e));border-radius:var(--zeph-radius,14px);background:#fff;background:var(--zeph-card,light-dark(#fff,#131e31));color:#0f1b2d;color:var(--zeph-fg,light-dark(#0f1b2d,#e8eef8));font:400 14px/1.4 system-ui,-apple-system,\"Segoe UI\",Roboto,sans-serif;text-align:start;box-shadow:0 8px 28px #0005}" +
+    ".panel{position:fixed;z-index:2147483646;box-sizing:border-box;display:flex;flex-direction:column;padding:8px;border:1px solid var(--zeph-line,light-dark(#c9d5e6,#24344e));border-radius:var(--zeph-radius,14px);background:#fff;background:var(--zeph-panel,var(--zeph-card,light-dark(#fff,#131e31)));backdrop-filter:var(--zeph-blur,none);color:#0f1b2d;color:var(--zeph-fg,light-dark(#0f1b2d,#e8eef8));font:400 14px/1.4 system-ui,-apple-system,\"Segoe UI\",Roboto,sans-serif;text-align:start;box-shadow:0 8px 28px #0005}" +
     "input{box-sizing:border-box;width:100%;min-height:36px;padding:6px 12px;border:1px solid var(--zeph-dim,#71829b);border-radius:calc(var(--zeph-radius,14px) - 8px);background:transparent;color:inherit;font:inherit}" +
     "input:focus-visible{outline:2px solid var(--zeph-ink,#0891b2);outline-offset:1px}" +
     "ul{flex:1;min-height:0;margin:6px 0 0;padding:0;overflow-y:auto;overscroll-behavior:contain;list-style:none;scrollbar-width:thin}" +

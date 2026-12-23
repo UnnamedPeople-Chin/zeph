@@ -7,6 +7,7 @@
     <title>Zeph — Configurações</title>
     <script src="i18n.js"></script>
     <link rel="stylesheet" href="accent.css" />
+    <link rel="stylesheet" href="glass.css" />
     <link rel="stylesheet" href="motion.css" />
     <link rel="stylesheet" href="style.css" />
     <link rel="stylesheet" href="dialog.css" />
@@ -168,7 +169,7 @@
           <div class="row accent-row" data-icon="camadas">
             <div class="row-text"><span class="row-title">Fundo</span>
               <span class="row-subtitle">As cores valem no tema escuro, e no WhatsApp quando as cores dele estão "Iguais às do Zeph". Pixel também deixa os cantos retos.</span></div>
-            <fieldset class="accent-grid">
+            <fieldset class="accent-grid backdrop-grid">
               <legend class="sr-only">Fundo</legend>
               <label class="accent-card backdrop-card" data-backdrop-swatch="zeph">
                 <input type="radio" name="backdrop" id="backdrop_zeph" value="zeph" class="sr-only" />
@@ -190,8 +191,18 @@
                 <span class="backdrop-swatch" aria-hidden="true"><svg viewBox="0 0 120 34"><path d="M8 21c30-22 60 16 104-6"/></svg></span>
                 <span class="accent-name">Pixel</span>
               </label>
+              <label class="accent-card backdrop-card" data-backdrop-swatch="glass">
+                <input type="radio" name="backdrop" id="backdrop_glass" value="glass" class="sr-only" />
+                <span class="backdrop-swatch" aria-hidden="true"><svg viewBox="0 0 120 34"><path d="M8 21c30-22 60 16 104-6"/></svg></span>
+                <span class="accent-name">Glass</span>
+              </label>
             </fieldset>
           </div>
+          <label class="row" id="glass_row" data-icon="camadas" hidden>
+            <span class="row-text"><span class="row-title">Intensidade do vidro</span>
+              <span class="row-subtitle">Quanta luz passa pelas superfícies.</span></span>
+            <input type="range" id="glass" min="20" max="100" step="10" />
+          </label>
           <label class="row" data-icon="conversa">
             <span class="row-text"><span class="row-title">Cores do WhatsApp</span>
               <span class="row-subtitle">Com as originais, a barra de contas usa os tons do WhatsApp.</span></span>

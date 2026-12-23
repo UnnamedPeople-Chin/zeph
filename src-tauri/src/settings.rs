@@ -115,10 +115,12 @@ pub struct Settings {
     /// `moss`. Applies immediately.
     pub accent: String,
     /// Settings → Look: the dark theme's background, one of `BACKDROPS`: `zeph`
-    /// (default, midnight blue), `abyss`, `graphite` or `pixel` (which also
-    /// squares every corner). Applies immediately, to WhatsApp's page too when
+    /// (default, midnight blue), `abyss`, `graphite`, `pixel` (which also squares
+    /// every corner) or `glass` (`settings-ui/glass.css`). Applies immediately, to WhatsApp's page too when
     /// its colours are Zeph's. See `settings-ui/accent.css`.
     pub backdrop: String,
+    /// How see-through the `glass` background is, 20 to 100. Applies immediately.
+    pub glass: u8,
     /// Settings → Look: `accent` draws Zeph's logo in the accent colour,
     /// `original` keeps the teal one. `custom_icon` wins over both.
     pub logo: String,
@@ -210,6 +212,7 @@ impl Default for Settings {
             theme: crate::theme::SYSTEM.to_string(),
             accent: ACCENTS[0].to_string(),
             backdrop: BACKDROPS[0].to_string(),
+            glass: 60,
             logo: crate::look::LOGO_ACCENT.to_string(),
             motion: MOTIONS[0].to_string(),
             page_colors: PAGE_COLORS[0].to_string(),
@@ -250,7 +253,7 @@ pub fn sanitize_rendering(value: &str) -> String {
 /// the one WhatsApp pages use and `icons/accents` the logos.
 pub const ACCENTS: [&str; 4] = ["breeze", "ember", "iris", "moss"];
 /// Backgrounds of the dark theme, the default first (see `Settings::backdrop`).
-pub const BACKDROPS: [&str; 4] = ["zeph", "abyss", "graphite", "pixel"];
+pub const BACKDROPS: [&str; 5] = ["zeph", "abyss", "graphite", "pixel", "glass"];
 
 /// Unknown accents fall back to the default.
 pub fn sanitize_accent(value: &str) -> String {
@@ -447,6 +450,7 @@ impl Settings {
         self.theme = crate::theme::sanitize(&self.theme);
         self.accent = sanitize_accent(&self.accent);
         self.backdrop = sanitize_choice(&self.backdrop, &BACKDROPS);
+        self.glass = self.glass.clamp(20, 100);
         self.logo = crate::look::sanitize_logo(&self.logo);
         self.motion = sanitize_motion(&self.motion);
         self.page_colors = sanitize_choice(&self.page_colors, &PAGE_COLORS);
@@ -1052,6 +1056,14 @@ mod blur_shortcut_tests {
     fn page_look_defaults_and_rejects_unknown_values() {
         let s = Settings::default();
         assert_eq!((&*s.page_colors, &*s.wordmark), ("zeph", "whatsapp"));
+        let glass = |glass| {
+            let s = Settings {
+                glass,
+                ..Settings::default()
+            };
+            s.sanitized().glass
+        };
+        assert_eq!((glass(0), glass(60), glass(255)), (20, 60, 100));
         let list = |chat_list_width| {
             let s = Settings {
                 chat_list_width,
