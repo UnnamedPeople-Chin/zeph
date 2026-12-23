@@ -44,7 +44,11 @@ function setBackdropUI(backdrop) {
 }
 
 function setGlassUI(strength) {
-  document.getElementById("glass").value = strength;
+  const input = document.getElementById("glass");
+  const out = document.getElementById("glass_value");
+  input.value = strength;
+  input.setAttribute("aria-valuetext", strength + "%");
+  if (out) out.textContent = strength + "%";
   document.documentElement.style.setProperty("--glass", strength / 100);
 }
 
@@ -982,6 +986,9 @@ window.addEventListener("DOMContentLoaded", () => {
   document.getElementById("reply_new").addEventListener("click", () => openReplyForm(null));
   document.getElementById("reply_cancel").addEventListener("click", closeReplyForm);
   document.getElementById("reply_form").addEventListener("submit", saveReply);
+  document.getElementById("reply_form").addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeReplyForm(); }
+  });
   loadAi().catch((e) => { aiField("note").textContent = String(e); });
   aiField("enabled").addEventListener("change", toggleAi);
   aiField("service").addEventListener("change", changeAiService);

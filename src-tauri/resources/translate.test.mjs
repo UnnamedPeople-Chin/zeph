@@ -73,3 +73,11 @@ test('nothing is sent by pointing at a message, and Alt+T is left alone while it
   assert.deepEqual(p.calls, ['translate_ready']);
   assert.equal(stopped, false);
 });
+
+test('draft bar does not crash on missing textBox and leaves Alt+Shift+T unblocked', () => {
+  assert.ok(source.includes('tb && tb.closest("[data-pre-plain-text]")'), 'null-guards textBox(over)');
+  assert.ok(source.includes('option{background:#fff;background:var(--zeph-card,#fff)}'), 'solid option background in Glass');
+  assert.ok(source.includes('e.code === "KeyT" && e.altKey && e.shiftKey'), 'allows Alt+Shift+T from draft bar');
+  assert.ok(source.includes('panel.copy.textContent = L("copy")'), 'resets Copy label after copying');
+  assert.ok(source.includes('escaped = true; box.focus()'), 'keeps the release of Esc from WhatsApp too');
+});

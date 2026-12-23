@@ -212,11 +212,12 @@ impl Level {
             return Self::default();
         };
         let auto = |b: &Node| {
-            let start = b.attr("startAt").and_then(|v| v.parse().ok());
-            Bullet::Auto(
-                b.attr("type").unwrap_or_default().into(),
-                start.unwrap_or(1),
-            )
+            let start = b
+                .attr("startAt")
+                .and_then(|v| v.parse::<u32>().ok())
+                .unwrap_or(1)
+                .max(1);
+            Bullet::Auto(b.attr("type").unwrap_or_default().into(), start)
         };
         let sign = |b: &Node| {
             let font = n.kid("buFont").and_then(|f| f.attr("typeface"));
@@ -576,11 +577,12 @@ impl Slide<'_, '_> {
             counters.retain(|l, _| *l <= level);
             let label = match look.bullet.as_ref().filter(|_| !empty) {
                 Some(Bullet::Auto(kind, start)) => {
-                    let entry = counters.entry(level).or_insert((kind.clone(), start - 1));
+                    let base = start.saturating_sub(1);
+                    let entry = counters.entry(level).or_insert((kind.clone(), base));
                     if entry.0 != *kind {
-                        *entry = (kind.clone(), start - 1);
+                        *entry = (kind.clone(), base);
                     }
-                    entry.1 += 1;
+                    entry.1 = entry.1.saturating_add(1);
                     Some(auto_number(kind, entry.1))
                 }
                 Some(Bullet::Char(sign, font)) => {
@@ -909,7 +911,10 @@ impl Slide<'_, '_> {
                 }
             }
             let bodies = || chain.iter().filter_map(|n| n.kid("txBody"));
-            for b in bodies().take(chain.len() - 1) {
+            for b in chain[..chain.len().saturating_sub(1)]
+                .iter()
+                .filter_map(|n| n.kid("txBody"))
+            {
                 style = over(&style, &levels(b.kid("lstStyle"), &self.theme));
             }
             let boxes: Vec<&Node> = bodies().filter_map(|b| b.kid("bodyPr")).collect();
@@ -1228,5 +1233,27 @@ mod tests {
         assert_eq!((w, h), (100.0, 50.0));
         assert!(d.starts_with("M0 0 L100 0 A10 10 0 0 1 90 "), "{d}");
         assert!(d.ends_with('Z'));
+    }
+
+    #[test]
+    fn zero_start_auto_number_does_not_underflow() {
+        let slide = r#"<p:sld><p:cSld><p:spTree><p:sp><p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="12700" cy="12700"/></a:xfrm></p:spPr><p:txBody><a:p><a:pPr><a:buAutoNum type="arabicPeriod" startAt="0"/></a:pPr><a:r><a:t>First</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>"#;
+        let d = deck(&[("ppt/slides/slide1.xml", slide.to_string())]);
+        let label = d.slides[0].shapes[0].text.as_ref().unwrap().paras[0]
+            .label
+            .as_ref()
+            .unwrap();
+        assert_eq!(label.text, "1.");
+    }
+
+    #[test]
+    fn huge_start_auto_number_does_not_wrap() {
+        let item = r#"<a:p><a:pPr><a:buAutoNum type="arabicPeriod" startAt="4294967295"/></a:pPr><a:r><a:t>Item</a:t></a:r></a:p>"#;
+        let slide = format!(
+            r#"<p:sld><p:cSld><p:spTree><p:sp><p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="12700" cy="12700"/></a:xfrm></p:spPr><p:txBody>{item}{item}</p:txBody></p:sp></p:spTree></p:cSld></p:sld>"#
+        );
+        let d = deck(&[("ppt/slides/slide1.xml", slide)]);
+        let paras = &d.slides[0].shapes[0].text.as_ref().unwrap().paras;
+        assert_eq!(paras[1].label.as_ref().unwrap().text, "4294967295.");
     }
 }

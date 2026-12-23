@@ -17,21 +17,38 @@
     return false;
   }
 
+  function headingOf(row, group) {
+    let heading = "";
+    for (const h of group.querySelectorAll("h3")) {
+      if (h.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING) heading = h.textContent.trim();
+    }
+    return heading;
+  }
+
   // Where a setting lives, as the user gets there: "System › Network".
-  function place(row, group) {
+  function place(row, group, heading) {
     const page = window.ZephNav.pageOf(group.id);
     const label = (nav, id) => {
       const link = document.querySelector(nav + ' a[href="#' + id + '"]');
       return link ? link.textContent.trim() : "";
     };
-    let part = label(".sub-nav", group.id);
-    if (!part) {
-      // A page with one section: name the heading above the row.
-      for (const h of group.querySelectorAll("h3")) {
-        if (h.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING) part = h.textContent.trim();
+    const part = label(".sub-nav", group.id) || heading;
+    return [label(".settings-nav", page), part].filter(Boolean).join(" \u203a ");
+  }
+
+  // Additional searchable labels that live inside a row (choice cards, AI services).
+  function extraOf(row, heading) {
+    const parts = [];
+    if (heading) parts.push(heading);
+    for (const el of row.querySelectorAll(".accent-name, .nav-card-title, .nav-card-sub")) {
+      parts.push(el.textContent.trim());
+    }
+    if (row.querySelector("#ai_enabled")) {
+      for (const opt of document.querySelectorAll("#ai_service option")) {
+        parts.push(opt.textContent.trim());
       }
     }
-    return [label(".settings-nav", page), part].filter(Boolean).join(" \u203a ");
+    return parts.filter(Boolean).join(" ");
   }
 
   // A row that belongs to the one above it (class "sub") shows that row's icon.
@@ -49,7 +66,16 @@
         // The diagnostics lists hold log lines, not settings.
         if (!title || hiddenInside(row, group) || row.closest("#route-status, #notification-history")) continue;
         const sub = row.querySelector(".row-subtitle");
-        out.push({ row, group: group.id, title: title.textContent.trim(), page: place(row, group), icon: iconOf(row), sub: sub ? sub.textContent : "" });
+        const heading = headingOf(row, group);
+        out.push({
+          row,
+          group: group.id,
+          title: title.textContent.trim(),
+          page: place(row, group, heading),
+          icon: iconOf(row),
+          sub: sub ? sub.textContent : "",
+          extra: extraOf(row, heading),
+        });
       }
     }
     return out;
@@ -72,7 +98,7 @@
     window.ZephNav.search(words.length > 0);
     if (!words.length) { status.textContent = ""; return; }
     found = settings().filter((s) => {
-      const text = fold(s.title + " " + s.sub + " " + s.page);
+      const text = fold(s.title + " " + s.sub + " " + s.page + " " + s.extra);
       return words.every((w) => text.includes(w));
     });
     // Titles that start with the search come first, then titles that contain it.
@@ -106,8 +132,19 @@
   input.addEventListener("input", render);
   input.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && found.length) { e.preventDefault(); open(found[0]); }
+    if (e.key === "ArrowDown" && list.firstElementChild) { e.preventDefault(); list.firstElementChild.focus(); }
     // Escape first leaves the search; a second one goes back to the chats.
     if (e.key === "Escape" && input.value) { e.preventDefault(); input.value = ""; render(); }
+  });
+  list.addEventListener("keydown", (e) => {
+    const btn = e.target && e.target.closest ? e.target.closest("button.result") : null;
+    if (!btn) return;
+    if (e.key === "ArrowDown" && btn.nextElementSibling) { e.preventDefault(); btn.nextElementSibling.focus(); }
+    else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      if (btn.previousElementSibling) btn.previousElementSibling.focus();
+      else input.focus();
+    }
   });
   document.addEventListener("keydown", (e) => {
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "f") {
@@ -117,7 +154,7 @@
     }
   });
   window.addEventListener("zeph:section", () => {
-    if (input.value) { input.value = ""; list.replaceChildren(); found = []; }
+    if (input.value) { input.value = ""; status.textContent = ""; list.replaceChildren(); found = []; }
   });
   window.addEventListener("i18n", () => { if (input.value) render(); });
 })();

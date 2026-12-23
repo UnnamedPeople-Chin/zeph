@@ -15,12 +15,28 @@ Zeph shows them in **Settings → System → About Zeph** when an update is read
 
 ### Fixed
 
+- **Previews of damaged or unusual files.** One unreadable picture no longer
+  hides all pictures in a Word document, PowerPoint lists with an unusual first
+  number are numbered correctly, and a copy that can't be saved now says why.
+- **Menus follow a dark system theme.** With the theme set to follow the system,
+  or with WhatsApp's own colors, Zeph's menus could be hard to read.
+- **Smaller fixes.** Closing Settings brings back the account picker you started
+  with, a tab keeps the keyboard focus when the account bar updates, dragging
+  tabs works in right-to-left languages, and Esc in the quick replies form
+  closes only the form.
 - **Unread badges when WhatsApp is in Arabic.** Counts written with Arabic or
   Persian digits were read as none; they now show on the account. Thanks to
   [laylatechie](https://github.com/laylatechie).
 - **Times with decimal seconds in the spreadsheet preview.** 1:23.7 could show
   as 01:24.7; it now shows the right second. Thanks to
   [laylatechie](https://github.com/laylatechie).
+
+### Changed
+
+- **Search in Settings finds more:** section headings, color and background
+  choices, and AI services. The arrow keys move through the results.
+- **More downloads offer a preview,** such as contacts (`.vcf`), calendar
+  invites (`.ics`), subtitles (`.srt`, `.vtt`) and macro-enabled Office files.
 
 ## 1.3.0 — 2026-12-23
 

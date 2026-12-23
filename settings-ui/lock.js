@@ -136,12 +136,14 @@ function triggerShake() {
 
 function markInvalid(message) {
   pwField.classList.add("invalid");
+  pwd.setAttribute("aria-invalid", "true");
   triggerShake();
   if (message !== undefined) errEl.textContent = message;
 }
 
 function clearInvalid() {
   pwField.classList.remove("invalid", "shake");
+  pwd.removeAttribute("aria-invalid");
   if (!isThrottled()) errEl.textContent = "";
 }
 
