@@ -285,7 +285,7 @@ button.result:focus-visible { outline-offset: -3px; }
 .upd-badge .wave-track { opacity: .22; }
 .upd-panel[data-tone="ok"] .upd-badge { background: var(--hover); }
 .upd-panel[data-tone="error"] .upd-badge { background: var(--danger-bg); }
-.upd-panel[data-tone="error"] .wave-mark { stroke: var(--danger); }
+.upd-panel[data-tone="error"] .wave-mark { stroke: #fff; }
 .upd-badge::after { content: ""; position: absolute; right: -5px; bottom: -5px; display: none; place-items: center; width: 20px; height: 20px; border: 3px solid var(--card); border-radius: 50%; box-sizing: border-box; font: 700 10px/1 system-ui, sans-serif; }
 .upd-panel[data-tone="ok"] .upd-badge::after { content: "\2713"; display: grid; background: var(--green); color: var(--on-green); }
 .upd-panel[data-tone="new"] .upd-badge::after { display: block; width: 16px; height: 16px; background: var(--accent); animation: upd-ping calc(var(--motion-loop) * 1.5) ease-out infinite; }

@@ -6,6 +6,20 @@
   const $ = (id) => document.getElementById(id);
   let st = null;
 
+  // The logo's three waves (style.css draws and moves them).
+  function waveMark(className) {
+    const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 34 34");
+    svg.setAttribute("class", "wave-mark " + className);
+    for (const d of ["M7 11c6-4 11 3 19-1", "M6 18c6-4 13 3 21-1", "M9 25c6-4 9 2 15-1"]) {
+      const p = document.createElementNS(ns, "path");
+      p.setAttribute("d", d);
+      p.setAttribute("pathLength", "1");
+      svg.append(p);
+    }
+    return svg;
+  }
+
   function mb(n) {
     return (n / 1048576).toFixed(1);
   }
@@ -116,7 +130,7 @@
     // other fills with the download, flows while the end is unknown and draws
     // in again when something new arrives (style.css moves them).
     const badge = $("upd_badge");
-    if (!badge.firstChild && window.ZephWave) badge.append(ZephWave("wave-track"), ZephWave("wave-fill"));
+    if (!badge.firstChild) badge.append(waveMark("wave-track"), waveMark("wave-fill"));
     const fill = badge.querySelector(".wave-fill");
     if (fill) {
       const known = progress !== null && progress >= 0;
