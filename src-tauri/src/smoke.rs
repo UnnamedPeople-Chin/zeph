@@ -85,7 +85,7 @@ fn on_the_page(app: &AppHandle, a: &str, b: &str) -> Result<Vec<Value>, String> 
     let whats_new = json!({"test":"whats_new_opens_over_whatsapp_once","pass":open&&closed&&stays&&!look.contains("Times"),"open":open,"open_ms":open_ms,"closed":closed,"stays":stays,"look":look});
 
     // The chat list's edge, moved with the keyboard: saved, and the other account follows.
-    let list = "(()=>{const e=document.createElement('div');e.id='smoke-list';e.style='position:fixed;inset:0;display:flex';e.innerHTML='<div style=\"flex:0 0 30%\"><div id=side>x</div></div><div style=\"flex:1\"></div>';document.body.append(e);return true})()";
+    let list = "(()=>{const e=document.createElement('div');e.id='smoke-list';e.style='position:fixed;inset:0;display:flex';e.innerHTML='<div style=\"flex:0 0 30%;display:flex;flex-direction:column;padding-right:2px\"><header style=\"height:80px\">x</header><div style=\"flex:1\"><div id=side style=\"height:100%\">x</div></div></div><div style=\"flex:1\"></div>';document.body.append(e);return true})()";
     let grip = "document.querySelector('#smoke-list [data-zeph-grip]')";
     eval(app, &lead, list)?;
     eval(app, other, list)?;
@@ -95,7 +95,7 @@ fn on_the_page(app: &AppHandle, a: &str, b: &str) -> Result<Vec<Value>, String> 
         &lead,
         &format!("{grip}?.dispatchEvent(new KeyboardEvent('keydown',{{key:'Home'}}));true"),
     )?;
-    let narrow = "Math.round(document.querySelector('[data-zeph-list]').getBoundingClientRect().width)===265";
+    let narrow = "Math.round(document.querySelector('[data-zeph-list]').getBoundingClientRect().width)===265&&document.querySelector('[data-zeph-list]>header')!==null&&document.getElementById('side').offsetHeight>innerHeight/2";
     let saved = wait_until(|| crate::settings::load(app).chat_list_width == 265);
     let both = wait_until(|| is(&lead, narrow) && is(other, narrow));
     for label in [&*lead, other] {
