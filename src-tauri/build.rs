@@ -17,6 +17,8 @@ fn main() {
             "open_mode_menu",
             "mode_menu_ready",
             "close_mode_menu",
+            "tray_menu_state",
+            "tray_menu_pick",
             "open_app_panel",
             "close_app_panel",
             "detach_account",

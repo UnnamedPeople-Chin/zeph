@@ -259,6 +259,12 @@ fn extensions(app: &AppHandle, accounts: [&str; 2]) -> Result<Vec<Value>, String
         json!({"test":"extension_only_on_accounts","pass":on_accounts&&on_ours==[false,false]}),
         json!({"test":"extension_list_matches_what_runs","pass":listed&&view["restart"]==false,"view":view}),
     ];
+    let shown = "!document.getElementById('top-extensions').hidden";
+    let shown = eval(app, "shell-main", shown)? == "true";
+    checks.push(json!({"test":"extensions_button_only_when_on","pass":shown==dir.is_some()}));
+    if probe {
+        checks.push(extensions_menu(app)?);
+    }
     if let (true, Some(slot)) = (probe, extension_slot(app)?) {
         let label = crate::extensions::OPTIONS_LABEL;
         // Twice: the second one takes the place of the first.
@@ -275,6 +281,98 @@ fn extensions(app: &AppHandle, accounts: [&str; 2]) -> Result<Vec<Value>, String
         crate::extensions::close_options(app);
     }
     Ok(checks)
+}
+
+/// The menu of the bar's extensions button, also straight from the mode's menu.
+fn extensions_menu(app: &AppHandle) -> Result<Value, String> {
+    use crate::{extensions::OPTIONS_LABEL, mode_menu::LABEL};
+    let press = |id: &str| {
+        let click = format!("document.getElementById('{id}').click();true");
+        eval(app, "shell-main", &click)
+    };
+    let shows = |what: &str| wait_until(|| eval(app, LABEL, what).is_ok_and(|v| v == "true"));
+    press("top-mode")?;
+    let mode = shows("document.querySelectorAll('[role=menuitemradio]').length===4");
+    press("top-extensions")?;
+    let listed = shows("(()=>{const b=document.querySelector('#extensions button');return !!b&&b.innerText.includes('Zeph smoke probe')&&!b.ariaDisabled&&document.querySelectorAll('button').length===2})()");
+    let visible = wait_until(|| {
+        let menu = app.get_window(LABEL);
+        menu.is_some_and(|w| w.is_visible().unwrap_or(false))
+    });
+    if listed {
+        eval(
+            app,
+            LABEL,
+            "document.querySelector('#extensions button').click();true",
+        )?;
+    }
+    let title = "document.title==='Zeph smoke probe'&&location.protocol==='chrome-extension:'";
+    let opened = wait_until(|| eval(app, OPTIONS_LABEL, title).is_ok_and(|v| v == "true"));
+    let gone = wait_until(|| app.get_window(LABEL).is_none());
+    crate::extensions::close_options(app);
+    Ok(
+        json!({"test":"extensions_menu_opens_its_page","pass":mode&&listed&&visible&&opened&&gone,"mode":mode,"listed":listed,"visible":visible,"opened":opened,"gone":gone}),
+    )
+}
+
+/// The tray's menu, from the click's point on. The click itself is the system's.
+fn tray_menu(app: &AppHandle) -> Result<Value, String> {
+    use crate::mode_menu::LABEL;
+    let gone = || wait_until(|| app.get_window(LABEL).is_none());
+    let screen = app
+        .primary_monitor()
+        .map_err(|e| e.to_string())?
+        .ok_or("no screen")?;
+    let area = *screen.work_area();
+    let corner = (
+        area.position.x + area.size.width as i32 - 40,
+        area.position.y + area.size.height as i32 + 10,
+    );
+    let open = || -> Result<u128, String> {
+        let start = std::time::Instant::now();
+        crate::mode_menu::open_tray(app, corner);
+        let shown = wait_until(|| {
+            app.get_window(LABEL)
+                .is_some_and(|w| w.is_visible().unwrap_or(false))
+        });
+        shown
+            .then(|| start.elapsed().as_millis())
+            .ok_or("the tray menu did not open".into())
+    };
+    let press = |id: &str| {
+        eval(
+            app,
+            LABEL,
+            &format!("document.querySelector({id:?}).click();true"),
+        )
+    };
+    let first = open()?;
+    let menu = app.get_window(LABEL).ok_or("missing menu")?;
+    let (at, size) = (
+        menu.inner_position().map_err(|e| e.to_string())?,
+        menu.inner_size().map_err(|e| e.to_string())?,
+    );
+    let on_screen = at.x >= area.position.x
+        && at.y >= area.position.y
+        && at.x + size.width as i32 <= area.position.x + area.size.width as i32
+        && at.y + size.height as i32 <= area.position.y + area.size.height as i32;
+    let page = eval(app, LABEL, "[document.querySelectorAll('#accounts button').length,document.querySelectorAll('#modes button').length,document.querySelectorAll('[aria-checked=true]').length,document.documentElement.scrollHeight<=innerHeight+1&&innerHeight-document.getElementById('menu').offsetHeight<3].join()")?;
+    press("#modes button:nth-child(2)")?;
+    let chosen =
+        gone() && wait_until(|| crate::accounts::load(app).mode == crate::accounts::Mode::Focus);
+    crate::window::apply_mode(app, crate::accounts::Mode::Normal)?;
+    // A second click while it is open moves it, as with the system's menu.
+    open()?;
+    crate::mode_menu::open_tray(app, corner);
+    std::thread::sleep(Duration::from_millis(900));
+    let again = app
+        .get_window(LABEL)
+        .is_some_and(|w| w.is_visible().unwrap_or(false));
+    eval(app, LABEL, "document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));true")?;
+    let escaped = gone();
+    Ok(
+        json!({"test":"tray_menu_opens_acts_and_closes","pass":on_screen&&page=="\"2,4,1,true\""&&chosen&&again&&escaped,"on_screen":on_screen,"at":[at.x,at.y,size.width,size.height],"area":[area.position.x,area.position.y,area.size.width,area.size.height],"page":page,"chosen":chosen,"again":again,"escaped":escaped,"ms":first as u64}),
+    )
 }
 fn fills_client(app: &AppHandle, label: &str) -> bool {
     let handle = app.clone();
@@ -603,6 +701,7 @@ pub fn start(app: &AppHandle) {
                 crate::sessions::close_panel(&app);
                 crate::sessions::activate(&app, &label);
                 result.push(mode_menu(&app)?);
+                result.push(tray_menu(&app)?);
             }
             for step in 0..12 {
                 eval(&app,&label,"window.__closeStress=new Notification('Teste de encerramento',{body:'Evento sintético para verificar a interface.'});window.__closeStress.close();window.__TAURI__.core.invoke('set_unread',{title:'WhatsApp',settled:true});true")?;
@@ -681,6 +780,14 @@ pub fn start(app: &AppHandle) {
             crate::sessions::activate(&app, &target);
             crate::sessions::open_panel(&app, Some("main")).map_err(|e| e.to_string())?;
             eval(&app, &label, "true")?;
+            crate::mode_menu::open_tray(&app, (600, 600));
+            let locked = "document.querySelectorAll('button').length+' '+document.body.innerText.includes('Conta')";
+            let hidden = wait_until(|| {
+                eval(&app, crate::mode_menu::LABEL, locked).ok().as_deref() == Some("\"3 false\"")
+            });
+            result.push(json!({"test":"tray_menu_names_nobody_while_locked","pass":hidden,"seen":eval(&app, crate::mode_menu::LABEL, locked)}));
+            crate::mode_menu::close(&app, false);
+            wait_until(|| app.get_window(crate::mode_menu::LABEL).is_none());
             crate::dlog::log("smoke: locked_activation_and_panel_do_not_reveal_accounts");
             result.push(json!({"test":"locked_activation_and_panel_do_not_reveal_accounts","pass":!app.get_window("main").unwrap().is_visible().unwrap_or(true)&&!app.get_window(&format!("detached-{}",b.id)).unwrap().is_visible().unwrap_or(true)}));
             if !wait_until(|| {

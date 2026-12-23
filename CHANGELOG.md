@@ -8,21 +8,37 @@ Zeph shows them in **Settings → System → About Zeph** when an update is read
 
 ### Added
 
+- **An extensions button in the account bar on Windows**, once extensions are
+  on. It lists what is added, opens an extension's own page, and says so when it
+  has none.
 - **Chrome extensions, experimental and only on Windows**: turn them on in
   **Settings → System → Extensions** and add the folder of an extension that
   works on WhatsApp Web. Off by default, because an extension can read every
   chat. Extensions run on WhatsApp's pages only, never in Settings or on the
   lock screen.
+- **Relaunch** in the tray menu, on every system. If Zeph was locked, it opens
+  locked again.
 
 ### Changed
 
 - On Windows, the lock screen has its own browser profile instead of sharing the
   one of the main account.
+- **The tray menu on Windows** now has Zeph's own look: account pictures, unread
+  badges, and the four modes in one row, in your theme and accent. While Zeph is
+  locked it shows no account names or counts.
 
 ### Fixed
 
 - On Windows, a file preview or call window that was open while Zeph locked no
   longer comes back blank after unlocking.
+
+## 1.2.4 — 2026-12-23
+
+### Fixed
+
+- **Resetting from the lock screen** now signs out every account, as its message
+  says. On Windows and macOS the main account stayed signed in, and Zeph could
+  fail to open right after the reset.
 - The logo in **About Zeph** shows again. It had been blank since 1.2.1.
 
 ## 1.2.3 — 2026-12-22

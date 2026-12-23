@@ -24,6 +24,7 @@ pub const OPTIONS_LABEL: &str = "extension-options";
 const MAX_BYTES: u64 = 100 << 20;
 const MAX_FILES: usize = 10_000;
 const MAX_JSON: u64 = 2 << 20;
+const MAX_ICON: u64 = 256 << 10;
 /// Reaches programs outside the browser, other pages of it, or its connection
 /// (Zeph's own proxy setting must hold).
 const REFUSED: [&str; 3] = ["nativeMessaging", "debugger", "proxy"];
@@ -606,8 +607,10 @@ pub struct Row {
     version: String,
     /// "on", "restart" (starts with the next launch), "failed" or "off".
     state: &'static str,
-    /// It has a settings page that can be opened now.
+    /// It has a page of its own that can be opened now.
     options: bool,
+    /// A `data:` URL.
+    icon: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -637,11 +640,40 @@ fn options_page(root: &Path, item: &Item) -> Option<tauri::Url> {
     let manifest = read_json(&root.join(&item.slot).join("manifest.json"))?;
     let page = manifest["options_ui"]["page"]
         .as_str()
-        .or_else(|| manifest["options_page"].as_str())?;
+        .or_else(|| manifest["options_page"].as_str())
+        // Last, because it often asks which tab is active, and here that is itself.
+        .or_else(|| manifest["action"]["default_popup"].as_str())?;
     let id = item.id.as_ref()?;
     let base: tauri::Url = format!("chrome-extension://{id}/").parse().ok()?;
     let url = base.join(page).ok()?;
     own_page(&url, id).then_some(url)
+}
+
+/// The extension's own picture, the largest up to 128 pixels.
+fn icon(root: &Path, item: &Item) -> Option<String> {
+    let dir = root.join(&item.slot);
+    let manifest = read_json(&dir.join("manifest.json"))?;
+    let sizes = manifest["icons"].as_object()?.iter();
+    let (_, path) = sizes
+        .filter_map(|(size, path)| Some((size.parse::<u32>().ok()?, path.as_str()?)))
+        .filter(|(size, _)| *size <= 128)
+        .max_by_key(|(size, _)| *size)?;
+    // A file of the extension, never one outside its folder.
+    let path = Path::new(path.trim_start_matches('/'));
+    if !path
+        .components()
+        .all(|c| matches!(c, std::path::Component::Normal(_)))
+    {
+        return None;
+    }
+    let file = dir.join(path);
+    if std::fs::metadata(&file).ok()?.len() > MAX_ICON {
+        return None;
+    }
+    let bytes = std::fs::read(file).ok()?;
+    crate::appicon::png_size(&bytes)?;
+    let data = crate::accountphoto::base64(&bytes);
+    Some(format!("data:image/png;base64,{data}"))
 }
 
 fn own_page(url: &tauri::Url, id: &str) -> bool {
@@ -660,6 +692,7 @@ fn overview(app: &AppHandle) -> Result<Overview, String> {
             version: i.version.clone(),
             state,
             options: state == "on" && options_page(&root, i).is_some(),
+            icon: icon(&root, i),
         }
     });
     Ok(Overview {
@@ -668,6 +701,11 @@ fn overview(app: &AppHandle) -> Result<Overview, String> {
         restart: now.effective() != start.effective(),
         items: items.collect(),
     })
+}
+
+/// The account bar has a button for them.
+pub fn in_bar(app: &AppHandle) -> bool {
+    cfg!(windows) && load(app).enabled
 }
 
 #[tauri::command]
@@ -688,6 +726,7 @@ pub fn set_extensions_enabled(
     }
     update(&app, |s| s.enabled = enabled)?;
     crate::dlog::log(&format!("extensions: switched on={enabled}"));
+    crate::integration::broadcast(&app);
     overview(&app)
 }
 
@@ -779,8 +818,8 @@ pub async fn open_extension_options(
             .filter(|i| row_state(&store, &start, i, false) == "on")
             .ok_or("unknown extension")?;
         let url = options_page(&root(&app)?, item).ok_or("no options page")?;
-        // The account in the window that shows Settings.
-        let label = crate::sessions::selected(&app, window.window().label());
+        // The account in the window that shows Settings, or the menu's button.
+        let label = crate::sessions::selected(&app, &crate::mode_menu::opener(&app, &window));
         let closed = || tr("Conta não está aberta").into_owned();
         let label = label.ok_or_else(closed)?;
         let view = app.get_webview(&label).ok_or_else(closed)?;

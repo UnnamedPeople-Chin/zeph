@@ -227,8 +227,10 @@ function syncMode(appMode) {
   }
 }
 
-function syncQuickActions(lockEnabled) {
+function syncQuickActions(lockEnabled, extensions) {
   const showLock = !!lockEnabled;
+  document.getElementById("top-extensions").hidden = !extensions;
+  document.getElementById("rail-extensions").hidden = !extensions;
   document.getElementById("top-lock").hidden = !showLock;
   document.getElementById("rail-lock").hidden = !showLock;
   syncRoving(document.querySelector(".top-actions"), "button");
@@ -264,7 +266,7 @@ window.refresh = async (currentId) => {
     drawTopTabs(list, activeId);
     drawRail(list, activeId);
     syncMode(state ? state.app_mode : "normal");
-    syncQuickActions(state ? state.lock_enabled : false);
+    syncQuickActions(state ? state.lock_enabled : false, state ? state.extensions : false);
   } catch {
   } finally {
     busy = false;
@@ -276,10 +278,10 @@ document.getElementById("top-settings").onclick = () => invoke("open_app_panel")
 document.getElementById("rail-settings").onclick = () => invoke("open_app_panel");
 document.getElementById("top-add").onclick = () => invoke("open_app_panel", { section: "contas" });
 document.getElementById("rail-add").onclick = () => invoke("open_app_panel", { section: "contas" });
-for (const id of ["mode", "top-mode", "rail-mode"]) {
+for (const id of ["mode", "top-mode", "rail-mode", "top-extensions", "rail-extensions"]) {
   document.getElementById(id).onclick = async (e) => {
     const b = e.currentTarget, { x, y, width, height } = b.getBoundingClientRect();
-    const anchor = { x, y, width, height, beside: id === "rail-mode", keyboard: e.detail === 0 };
+    const anchor = { x, y, width, height, beside: id.startsWith("rail-"), keyboard: e.detail === 0, extensions: id.endsWith("extensions") };
     // True: Zeph's own menu is open (Windows). mode_menu.rs says when it closes.
     if (await invoke("open_mode_menu", { anchor }).catch(() => false)) b.setAttribute("aria-expanded", "true");
   };

@@ -328,6 +328,8 @@ fn local_windows_keep_exactly_their_own_commands() {
         "open_mode_menu",
         "mode_menu_ready",
         "close_mode_menu",
+        "tray_menu_state",
+        "tray_menu_pick",
     ] {
         assert!(
             !allowed(&app, "wa-default", PAGE, cmd),
@@ -356,6 +358,9 @@ fn local_windows_keep_exactly_their_own_commands() {
         "disable_app_lock",
         "unlock_password",
         "notify",
+        "add_extension",
+        "set_extensions_enabled",
+        "remove_extension",
     ] {
         assert!(
             !allowed(&app, "shell-main", local, cmd),
@@ -373,6 +378,10 @@ fn local_windows_keep_exactly_their_own_commands() {
         "open_app_panel",
         "mode_menu_ready",
         "close_mode_menu",
+        "tray_menu_state",
+        "tray_menu_pick",
+        "extensions_overview",
+        "open_extension_options",
     ] {
         assert!(
             allowed(&app, "mode-menu", local, cmd),

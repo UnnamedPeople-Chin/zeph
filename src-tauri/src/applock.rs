@@ -137,18 +137,32 @@ pub fn verify_password(password: &str, phc: &str) -> bool {
     }
 }
 
-/// Paths a factory reset removes, given Zeph's two app dirs. Pure so it can be
-/// unit-tested. `app_data_dir` is Zeph-exclusive (`<base>/com.jizdanyr.zeph`) and
-/// holds BOTH the default account's webview store (directly under it, on Linux/Windows)
-/// and the per-account `profiles/` dirs — removing it logs every account out.
-fn reset_targets(config_dir: &Path, data_dir: &Path) -> Vec<PathBuf> {
+/// Files a factory reset removes besides the folders in `session_stores`.
+fn reset_files(config_dir: &Path) -> Vec<PathBuf> {
     let accounts = config_dir.join("accounts.json");
     let lock = config_dir.join("app-lock.json");
     // The backups must go too, or a later read could bring the old lock back.
     let mut v = crate::jsonfile::sidecar_paths(&accounts);
     v.extend(crate::jsonfile::sidecar_paths(&lock));
-    v.extend([accounts, lock, data_dir.to_path_buf()]);
+    v.extend([accounts, lock]);
     v
+}
+
+/// Every folder that keeps an account signed in. `app_data_dir` has `profiles/`,
+/// and on Linux the main account too. Elsewhere the main account has no folder of
+/// its own, so the browser keeps it in its default place, outside `app_data_dir`.
+fn session_stores(app: &AppHandle) -> tauri::Result<Vec<PathBuf>> {
+    let path = app.path();
+    Ok(vec![
+        path.app_data_dir()?,
+        #[cfg(windows)]
+        path.app_local_data_dir()?.join("EBWebView"),
+        // The other accounts are in here as well, by their store id.
+        #[cfg(target_os = "macos")]
+        path.home_dir()?
+            .join("Library/WebKit")
+            .join(&app.config().identifier),
+    ])
 }
 
 /// Request cleanup on the next launch, before any profile is opened.
@@ -168,34 +182,52 @@ pub fn request_reset(app: &AppHandle) -> Result<(), String> {
     std::fs::write(marker, b"reset-sessions-v1").map_err(|e| e.to_string())
 }
 
-fn complete_reset_paths(config: &Path, data: &Path) -> std::io::Result<bool> {
+fn complete_reset_paths(config: &Path, stores: &[PathBuf]) -> std::io::Result<bool> {
     let marker = reset_marker(config);
     if !marker.exists() {
         return Ok(false);
     }
+    let gone = |result: std::io::Result<()>| match result {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+        _ => Ok(()),
+    };
     // Remove profiles first. Keep the marker and refuse startup on any failure.
     // Never treat a partially removed (or locked) WebView store as logged out.
-    if data.exists() {
-        std::fs::remove_dir_all(data)?;
+    for store in stores {
+        gone(std::fs::remove_dir_all(store))?;
     }
-    for p in reset_targets(config, data)
-        .into_iter()
-        .filter(|p| p.as_path() != data)
-    {
-        match std::fs::remove_file(p) {
-            Ok(()) => {}
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-            Err(e) => return Err(e),
-        }
+    for file in reset_files(config) {
+        gone(std::fs::remove_file(file))?;
     }
     std::fs::remove_file(marker)?;
     Ok(true)
 }
 
+/// The browser of the Zeph that asked for the reset lives a little longer than
+/// Zeph itself and keeps its files in use: wait for it instead of giving up.
+const RESET_WAIT: std::time::Duration = std::time::Duration::from_secs(20);
+
 pub fn complete_pending_reset(app: &AppHandle) -> Result<(), String> {
     let config = app.path().app_config_dir().map_err(|e| e.to_string())?;
-    let data = app.path().app_data_dir().map_err(|e| e.to_string())?;
-    complete_reset_paths(&config,&data).map(|_|()).map_err(|_| tr("Não foi possível concluir a redefinição. Feche outras instâncias do Zeph e tente novamente.").into_owned())
+    let stores = session_stores(app).map_err(|e| e.to_string())?;
+    let start = std::time::Instant::now();
+    loop {
+        match complete_reset_paths(&config, &stores) {
+            Ok(done) => {
+                if done {
+                    let ms = start.elapsed().as_millis();
+                    crate::dlog::log(&format!("reset: every account signed out after {ms} ms"));
+                }
+                return Ok(());
+            }
+            Err(e) if start.elapsed() >= RESET_WAIT => {
+                crate::dlog::log(&format!("reset: not finished: {e}"));
+                let text = "Não foi possível concluir a redefinição. Feche outras instâncias do Zeph e tente novamente.";
+                return Err(tr(text).into_owned());
+            }
+            Err(_) => std::thread::sleep(std::time::Duration::from_millis(200)),
+        }
+    }
 }
 
 #[cfg(test)]
@@ -293,33 +325,34 @@ mod tests {
     }
 
     #[test]
-    fn reset_targets_cover_config_files_and_the_data_root() {
-        use std::path::Path;
-        let cfg = Path::new("/x/config");
-        let data = Path::new("/x/data");
-        let t = super::reset_targets(cfg, data);
-        assert!(t.contains(&cfg.join("accounts.json")));
-        assert!(t.contains(&cfg.join("app-lock.json")));
-        assert!(t.contains(&cfg.join("app-lock.json.bak")));
-        assert!(t.contains(&cfg.join("accounts.json.bak")));
-        // The data root must be a target — this is what logs the DEFAULT account out.
-        assert!(t.contains(&data.to_path_buf()));
+    fn reset_files_cover_the_lock_the_accounts_and_their_backups() {
+        let cfg = std::path::Path::new("/x/config");
+        let files = super::reset_files(cfg);
+        for name in ["accounts.json", "app-lock.json"] {
+            assert!(files.contains(&cfg.join(name)));
+            assert!(files.contains(&cfg.join(format!("{name}.bak"))));
+        }
     }
     #[test]
     fn deferred_reset_clears_profiles_before_removing_marker() {
         let dir = std::env::temp_dir().join(format!("zeph-reset-{}", accounts_test_id()));
         let config = dir.join("config");
         let data = dir.join("data");
+        // The main account's store is not inside the data folder.
+        let main = dir.join("local/EBWebView");
+        let stores = [data.clone(), main.clone()];
         std::fs::create_dir_all(&config).unwrap();
         std::fs::create_dir_all(data.join("profiles")).unwrap();
+        std::fs::create_dir_all(main.join("Default")).unwrap();
         std::fs::write(config.join("app-lock.json"), b"hash fixture").unwrap();
         std::fs::write(config.join("accounts.json"), b"accounts fixture").unwrap();
         std::fs::write(reset_marker(&config), b"reset-sessions-v1").unwrap();
-        assert!(complete_reset_paths(&config, &data).unwrap());
-        assert!(!data.exists());
+        assert!(complete_reset_paths(&config, &stores).unwrap());
+        assert!(!data.exists() && !main.exists());
+        assert!(dir.join("local").exists());
         assert!(!config.join("app-lock.json").exists());
         assert!(!reset_marker(&config).exists());
-        assert!(!complete_reset_paths(&config, &data).unwrap());
+        assert!(!complete_reset_paths(&config, &stores).unwrap());
         std::fs::remove_dir_all(dir).unwrap();
     }
     #[test]
@@ -331,7 +364,7 @@ mod tests {
         std::fs::write(&data, b"a file cannot be removed as a directory").unwrap();
         std::fs::write(config.join("app-lock.json"), b"hash fixture").unwrap();
         std::fs::write(reset_marker(&config), b"reset-sessions-v1").unwrap();
-        assert!(complete_reset_paths(&config, &data).is_err());
+        assert!(complete_reset_paths(&config, &[data]).is_err());
         assert!(reset_marker(&config).exists());
         assert!(config.join("app-lock.json").exists());
         std::fs::remove_dir_all(dir).unwrap();
@@ -381,7 +414,7 @@ mod tests {
             Path::new("com.jizdanyr.zeph.reset-pending")
         );
         std::fs::write(&marker, b"reset-sessions-v1").unwrap();
-        assert!(complete_reset_paths(&config, &config).unwrap());
+        assert!(complete_reset_paths(&config, &[config.clone()]).unwrap());
         assert!(!config.exists());
         assert!(!marker.exists());
     }
