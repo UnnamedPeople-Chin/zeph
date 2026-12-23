@@ -582,7 +582,7 @@ impl Slide<'_, '_> {
                     if entry.0 != *kind {
                         *entry = (kind.clone(), base);
                     }
-                    entry.1 += 1;
+                    entry.1 = entry.1.saturating_add(1);
                     Some(auto_number(kind, entry.1))
                 }
                 Some(Bullet::Char(sign, font)) => {
@@ -1244,5 +1244,16 @@ mod tests {
             .as_ref()
             .unwrap();
         assert_eq!(label.text, "1.");
+    }
+
+    #[test]
+    fn huge_start_auto_number_does_not_wrap() {
+        let item = r#"<a:p><a:pPr><a:buAutoNum type="arabicPeriod" startAt="4294967295"/></a:pPr><a:r><a:t>Item</a:t></a:r></a:p>"#;
+        let slide = format!(
+            r#"<p:sld><p:cSld><p:spTree><p:sp><p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="12700" cy="12700"/></a:xfrm></p:spPr><p:txBody>{item}{item}</p:txBody></p:sp></p:spTree></p:cSld></p:sld>"#
+        );
+        let d = deck(&[("ppt/slides/slide1.xml", slide)]);
+        let paras = &d.slides[0].shapes[0].text.as_ref().unwrap().paras;
+        assert_eq!(paras[1].label.as_ref().unwrap().text, "4294967295.");
     }
 }

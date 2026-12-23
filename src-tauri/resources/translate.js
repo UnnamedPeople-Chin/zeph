@@ -362,7 +362,7 @@
         if (type === "keydown" && e.key === "Escape") {
           e.preventDefault();
           var box = draftBox();
-          if (box) box.focus();
+          if (box) { escaped = true; box.focus(); }
         }
         return;
       }

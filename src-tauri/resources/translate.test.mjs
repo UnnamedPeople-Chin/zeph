@@ -79,4 +79,5 @@ test('draft bar does not crash on missing textBox and leaves Alt+Shift+T unblock
   assert.ok(source.includes('option{background:#fff;background:var(--zeph-card,#fff)}'), 'solid option background in Glass');
   assert.ok(source.includes('e.code === "KeyT" && e.altKey && e.shiftKey'), 'allows Alt+Shift+T from draft bar');
   assert.ok(source.includes('panel.copy.textContent = L("copy")'), 'resets Copy label after copying');
+  assert.ok(source.includes('escaped = true; box.focus()'), 'keeps the release of Esc from WhatsApp too');
 });
