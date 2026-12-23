@@ -119,7 +119,7 @@ Zeph tells you when there is an update. To check a download yourself, compare it
 - **Privacy Blur & Do Not Disturb:** Toggle selective chat/contact blur with `Ctrl+Shift+P` (or a global hotkey), silence WhatsApp Web chimes, pick custom Windows toast sounds, and schedule quiet hours across midnight.
 
 ### 🖥️ Deep OS Integration
-- **Translate a Message:** Point at a received message and press **Translate** (or `Alt+T`). Runs on Ollama on your own computer, or on Gemini, OpenAI, Groq, OpenRouter and similar services with your API key. Off until you set it up.
+- **Translate and Summarize:** Point at a received message and press **Translate** (or `Alt+T`), or **Summarize from here** (`Alt+S`) for that message and everything after it. Runs on Ollama on your own computer, or on Gemini, OpenAI, Groq, OpenRouter and similar services with your API key. Off until you set it up.
 - **Full `whatsapp://` Deep Links:** Open click-to-chat (`wa.me`, `whatsapp://send`), group invites (`chat.whatsapp.com`), and **WhatsApp Channels** (`whatsapp://channel/...`, `whatsapp.com/channel/...`) directly inside Zeph.
 - **Reliable Calls & Persistent Storage:** Clean call pop-out window lifecycle (prevents zombie windows and UI hangs on close/reopen) and pre-granted WebView2 `PersistentStorage` so WhatsApp Web IndexedDB sessions stay logged in even under low disk space.
 - **5 Built-in Languages:** English, Indonesian (`id`), Portuguese (`pt-BR`), Spanish (`es`), and Arabic (`ar` with full RTL layout).
@@ -158,7 +158,7 @@ xattr -dr com.apple.quarantine /Applications/Zeph.app
 ```
 
 #### Can Zeph read my messages?
-Zeph has no server of its own. Your chats go straight between your computer and WhatsApp, as in a browser. Apart from WhatsApp, Zeph only contacts GitHub to look for updates. If you set up **Translation** in Settings, the messages you choose to translate go to the AI service you picked; with Ollama they stay on your computer. A problem report is text that you read first and paste into GitHub yourself.
+Zeph has no server of its own. Your chats go straight between your computer and WhatsApp, as in a browser. Apart from WhatsApp, Zeph only contacts GitHub to look for updates. If you set up **Translation and summaries** in Settings, the messages you choose to translate or summarize go to the AI service you picked; with Ollama they stay on your computer. A problem report is text that you read first and paste into GitHub yourself.
 
 #### Could WhatsApp ban my account for using it?
 Zeph opens WhatsApp's own web page and never sends messages by itself. It is still an unofficial app, though, and WhatsApp alone decides about accounts, so nobody can promise you anything.
@@ -178,7 +178,7 @@ No. WhatsApp only signs linked devices out when the phone has not been used for 
 - **Di mana pengaturan Zeph?** Klik ikon roda gigi di sebelah judul daftar chat. Roda gigi di kiri bawah itu milik WhatsApp. Di macOS bisa juga lewat menu **Zeph → Settings…** (`Cmd+,`), atau klik kanan ikon Zeph di kanan atas layar.
 - **Kenapa tampilan di Mac atau Linux berbeda?** Awalnya tiap akun punya jendela sendiri. Nyalakan **Settings → Accounts → Show all accounts in one window**, tutup Zeph, lalu buka lagi. Di Mac, fitur ini dan multi akun butuh macOS 14 ke atas.
 - **macOS tidak mau membuka Zeph?** Pindahkan ke Applications, lalu jalankan perintah `xattr` di atas sekali saja.
-- **Apakah Zeph bisa membaca chat saya?** Zeph tidak punya server sendiri. Chat Anda langsung antara komputer dan WhatsApp, seperti di browser. Selain WhatsApp, Zeph hanya menghubungi GitHub untuk mengecek pembaruan. Kalau Anda menyalakan **Terjemahan** di pengaturan, pesan yang Anda pilih untuk diterjemahkan dikirim ke layanan AI pilihan Anda; dengan Ollama pesannya tetap di komputer Anda.
+- **Apakah Zeph bisa membaca chat saya?** Zeph tidak punya server sendiri. Chat Anda langsung antara komputer dan WhatsApp, seperti di browser. Selain WhatsApp, Zeph hanya menghubungi GitHub untuk mengecek pembaruan. Kalau Anda menyalakan **Terjemahan dan ringkasan** di pengaturan, pesan yang Anda pilih untuk diterjemahkan atau diringkas dikirim ke layanan AI pilihan Anda; dengan Ollama pesannya tetap di komputer Anda.
 - **Bisa kena ban?** Zeph membuka halaman WhatsApp Web asli dan tidak pernah mengirim pesan sendiri. Tapi Zeph tetap aplikasi tidak resmi, dan keputusan soal akun ada di WhatsApp, jadi tidak ada yang bisa menjamin.
 - **Bisa berapa akun?** Zeph tidak membatasi. Tiap akun dihitung sebagai satu perangkat tertaut, dan WhatsApp mengizinkan empat per nomor.
 - **Apakah HP harus tetap menyala?** Tidak. WhatsApp hanya mengeluarkan perangkat tertaut kalau HP tidak dipakai selama 14 hari.

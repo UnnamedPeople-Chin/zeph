@@ -268,6 +268,7 @@ pub fn run() {
             clipboard::paste_clipboard,
             ai::translate_ready,
             ai::translate_message,
+            ai::summarize_chat,
             commands::get_settings,
             commands::set_settings,
             commands::open_settings,

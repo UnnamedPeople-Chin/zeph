@@ -663,7 +663,7 @@ function syncAi() {
   aiField("key").placeholder = aiSaved.has_key && aiSaved.url === aiUrl() ? t("Chave salva") : "";
   aiField("where").textContent = local
     ? "As mensagens ficam neste computador. O serviço precisa estar aberto e o modelo já baixado."
-    : "A mensagem escolhida é enviada a esse serviço, pela sua conta e com os preços e as regras dele.";
+    : "As mensagens escolhidas são enviadas a esse serviço, pela sua conta e com os preços e as regras dele. Um resumo inclui os nomes de quem escreveu.";
 }
 
 async function loadAi() {

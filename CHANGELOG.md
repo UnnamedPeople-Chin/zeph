@@ -11,7 +11,10 @@ Zeph shows them in **Settings → System → About Zeph** when an update is read
 - **Translate a message:** point at a message you received and press
   **Translate**, or Alt+T. It uses an AI service of your own: Ollama, which keeps
   messages on your computer, or Gemini, OpenAI, Groq, OpenRouter and the like with
-  your API key. Off until you set it up in **Settings → System → Translation**.
+  your API key. Off until you set it up in **Settings → System →
+  Translation and summaries**.
+- **Summarize a chat:** next to it, **Summarize from here** (Alt+S) sums up that
+  message and the ones after it.
 
 ### Fixed
 

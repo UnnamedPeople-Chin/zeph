@@ -6,11 +6,11 @@ import { test } from 'node:test';
 
 const source = readFileSync(new URL('./translate.js', import.meta.url), 'utf8');
 
-function page(ready, origin = 'https://web.whatsapp.com') {
+function page(ready, origin = 'https://web.whatsapp.com', messages = []) {
   const on = {}, calls = [];
-  const listen = (type, fn) => { on[type] = fn; };
+  const listen = (type, fn) => { on[type] = fn; }; // the last listener is the shortcuts'
   const window = { addEventListener: listen, __TAURI__: { core: { invoke(name) { calls.push(name); return Promise.resolve(ready); } } } };
-  const document = { addEventListener: listen, activeElement: null, querySelectorAll: () => [] };
+  const document = { addEventListener: listen, activeElement: null, querySelectorAll: () => messages };
   runInNewContext(source, { window, document, location: { origin }, performance: { now: () => 0 }, navigator: { platform: 'Win32' } });
   return { window, on, calls };
 }
@@ -31,6 +31,21 @@ test('the text is the message alone: emoji and line breaks in, the quote and an 
   const { textOf } = page(true).window.__zephTranslate;
   assert.equal(textOf({ querySelectorAll: () => [quote, own] }), 'Hi 😁\nthere');
   assert.equal(textOf({ querySelectorAll: () => [quote] }), '');
+});
+
+test('a summary takes the chosen message and the later ones, with names, and keeps the newest', () => {
+  const message = (name, words) => ({
+    querySelectorAll: () => (words ? [el('SPAN', {}, text(words))] : []),
+    querySelector: () => name && { getAttribute: () => `[10:00, 12/23/2026] ${name}: ` },
+  });
+  const all = [message('Ana', 'before'), message('Ana: work', 'one\ntwo'), message('Ben', ''), message('', 'no name')];
+  let { linesFrom } = page(true, undefined, all).window.__zephTranslate;
+  const got = linesFrom(all[1]);
+  assert.deepEqual([...got.lines], ['Ana: work: one two', 'no name']);
+  assert.equal(got.cut, false);
+  const many = Array.from({ length: 200 }, (_, n) => message('A', `m${n}`));
+  const cut = page(true, undefined, many).window.__zephTranslate.linesFrom(many[0]);
+  assert.deepEqual([cut.lines.length, cut.lines[0], cut.lines.at(-1), cut.cut], [150, 'A: m50', 'A: m199', true]);
 });
 
 test('nothing is sent by pointing at a message, and Alt+T is left alone while it is off', async () => {
