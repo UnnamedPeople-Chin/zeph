@@ -13,7 +13,7 @@
     "اسحب لتغيير العرض. انقر مرتين لإعادة الضبط.",
     "Geser untuk mengubah lebar. Klik dua kali untuk mengembalikannya."
   ];
-  var width = 0, column = null, grip = null, sheet = null, drag = null;
+  var width = 0, column = null, grip = null, sheet = null, drag = null, refused = null;
 
   function word(list) { return list[Math.max(0, ["pt-BR", "en", "es", "ar", "id"].indexOf(window.__WR_LANG))]; }
   function most() { return Math.round(Math.max(MIN, Math.min(innerWidth / 2, innerWidth - CHAT))); }
@@ -32,10 +32,28 @@
     // The left drawers (new chat, profile, settings) lie over the list, so they follow it.
     if (width) {
       var to = "max(" + MIN + "px,min(" + width + "px,50vw,100vw - " + CHAT + "px))!important";
-      text += "[data-zeph-list],:root:has([data-zeph-list]) [data-testid=drawer-left]{flex:0 0 " + to + ";width:" + to + ";max-width:" + to + "}";
+      text += "[data-zeph-list],:root:has([data-zeph-list]) [data-testid=drawer-left]{flex:0 0 " + to + ";width:" + to + ";max-width:" + to + ";box-sizing:border-box}";
     }
     sheet.replaceSync(text);
+    if (width && !fits()) return give_up();
     describe();
+  }
+  // If WhatsApp ever lays its page out another way, its own width is better than a
+  // broken page.
+  function fits() {
+    var box = column.getBoundingClientRect();
+    // A page that is not on screen may have no size at all.
+    return !box.width || Math.abs(box.width - fit(width)) <= 2 && box.height >= innerHeight / 2 && beside(column);
+  }
+  function give_up() {
+    var box = column.getBoundingClientRect(), t = window.__TAURI__;
+    refused = column;
+    column.removeAttribute("data-zeph-list");
+    delete grip.dataset.drag;
+    grip.remove();
+    column = drag = null;
+    sheet.replaceSync("");
+    if (t && t.core) Promise.resolve(t.core.invoke("dlog", { msg: "chat list: width not applied, got " + Math.round(box.width) + "x" + Math.round(box.height) + " for " + width })).catch(function () {});
   }
   function describe() {
     if (!grip) return;
@@ -66,7 +84,7 @@
       e.dataset.drag = "";
     });
     e.addEventListener("pointermove", function (event) {
-      if (!drag || event.clientX === drag.x && width === drag.before) return;
+      if (!drag || !column || event.clientX === drag.x && width === drag.before) return;
       width = fit(drag.from + (event.clientX - drag.x) * (rtl() ? -1 : 1));
       paint();
     });
@@ -86,24 +104,35 @@
       if (event.ctrlKey || event.altKey || event.metaKey || !way && event.key !== "Home" && event.key !== "End") return;
       event.preventDefault();
       event.stopPropagation();
-      save(way ? fit(column.getBoundingClientRect().width + STEP * way * (rtl() ? -1 : 1)) : event.key === "Home" ? MIN : most());
+      if (column) save(way ? fit(column.getBoundingClientRect().width + STEP * way * (rtl() ? -1 : 1)) : event.key === "Home" ? MIN : most());
     });
     return e;
   }
 
-  // The column is the widest box around the list before the one that also holds the chat.
+  // The column holds the list and the header above it, and has the chat beside it. The
+  // boxes inside it only have each other, one above the other.
+  function beside(e) {
+    var own = e.getBoundingClientRect(), left = getComputedStyle(e).direction === "rtl";
+    return Array.prototype.some.call(e.parentElement.children, function (other) {
+      var box = other.getBoundingClientRect();
+      return other !== e && box.width >= 200 && box.height >= innerHeight / 2 &&
+        (left ? box.right <= own.left + 2 : box.left >= own.right - 2);
+    });
+  }
   function find() {
     var e = document.getElementById("side");
-    while (e && e.parentElement && e.parentElement !== document.body &&
-      e.parentElement.getBoundingClientRect().width <= e.getBoundingClientRect().width + 1) e = e.parentElement;
-    return e && e.parentElement && e.parentElement !== document.body ? e : null;
+    while (e && e.parentElement && e !== document.body) {
+      if (beside(e)) return e;
+      e = e.parentElement;
+    }
+    return null;
   }
   function mount() {
     if (column && column.isConnected && grip.parentElement === column) return;
     // If WhatsApp ever switches its own handle on here, there must not be two.
     if (document.querySelector("[data-testid=chatlist-resize-handle]")) return;
     var next = find();
-    if (!next || !next.getBoundingClientRect().width) return;
+    if (!next || next === refused || !next.getBoundingClientRect().width) return;
     if (column) column.removeAttribute("data-zeph-list");
     column = next;
     column.dataset.zephList = "";
