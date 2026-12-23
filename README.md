@@ -104,7 +104,7 @@ Zeph tells you when there is an update. To check a download yourself, compare it
 - **A Color per Account:** Pick one of six colors per account. The avatar, the window border and the window title all show it, so you always know which number is open.
 - **Focus, Work & Personal Modes:** One click in the account bar or the tray. *Focus* silences every account, *Work* lets only accounts marked as work notify and turns on the privacy blur and lock-on-hide, *Personal* keeps work accounts quiet.
 - **Backgrounds & Accents:** Midnight, Abyss, Graphite (true black for OLED) or Pixel, with one of four accent colors, across Zeph and WhatsApp's own page.
-- **3 Instant Navigation Styles:** Switch live without restarting between **Minimal** (header controls), **Top Tabs**, and **Left Avatar Rail** in *Settings → Look*.
+- **3 Instant Navigation Styles:** Switch live without restarting between **Minimal** (header controls), **Top Tabs**, and **Left Avatar Rail** in *Settings → Look*. Drag accounts into the order you want in the tabs and the sidebar.
 - **Idle Account Sleep:** Optionally unload inactive background accounts after 1–24 hours to reclaim RAM, automatically waking them on switch.
 
 ### 🔍 In-App Quick-Peek & File Handling

@@ -208,6 +208,75 @@ function drawRail(list, current) {
   slideInk(railAccounts.querySelector(".rail-ink"), from);
 }
 
+// Drag an account to another place, in the tabs or the rail. With the keyboard, or
+// on a touch screen: "Move up" and "Move down" in Settings → Accounts.
+let dragging = false;
+let missed = false;
+function wireDrag(container, selector, vertical) {
+  let drag = null;
+  // Where the pointer is within the strip, scrolled or not, like offsetLeft.
+  const place = (e) => {
+    const r = container.getBoundingClientRect();
+    return vertical ? e.clientY - r.top + container.scrollTop : e.clientX - r.left + container.scrollLeft;
+  };
+  const start = (b) => (vertical ? b.offsetTop - container.offsetTop : b.offsetLeft - container.offsetLeft);
+  const size = (b) => (vertical ? b.offsetHeight : b.offsetWidth);
+  const middle = (b) => start(b) + size(b) / 2;
+  const items = () => Array.from(container.querySelectorAll(selector));
+
+  function end(keep) {
+    if (!drag) return;
+    const { item, moved, before } = drag;
+    drag = null;
+    if (!moved) return;
+    dragging = false;
+    delete item.dataset.drag;
+    item.style.translate = "";
+    // Letting go over a tab must not open an account.
+    const swallow = (e) => { e.stopPropagation(); e.preventDefault(); };
+    window.addEventListener("click", swallow, { capture: true, once: true });
+    setTimeout(() => window.removeEventListener("click", swallow, { capture: true }));
+    const ids = items().map((b) => b.dataset.id);
+    const redraw = !keep || missed;
+    missed = false;
+    if (keep && ids.join() !== before.join()) invoke("reorder_accounts", { ids }).catch(() => {}).then(() => refresh());
+    else if (redraw) refresh();
+  }
+  container.addEventListener("pointerdown", (e) => {
+    const item = e.target.closest(selector);
+    if (!item || e.button || e.pointerType === "touch" || items().length < 2) return;
+    drag = { item, from: place(e), grab: place(e) - start(item), before: items().map((b) => b.dataset.id) };
+  });
+  window.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    const { item } = drag;
+    const at = place(e);
+    if (!drag.moved) {
+      if (Math.abs(at - drag.from) < 6) return;
+      drag.moved = dragging = true;
+      item.dataset.drag = "";
+      try { container.setPointerCapture(e.pointerId); } catch {}
+    }
+    const flip = !vertical && getComputedStyle(container).direction === "rtl" ? -1 : 1;
+    const centre = at - drag.grab + size(item) / 2;
+    const next = items().find((b) => b !== item && middle(b) * flip > centre * flip) || null;
+    if (next !== item.nextElementSibling) {
+      container.insertBefore(item, next);
+      item.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+    // It follows the pointer, but not out of the strip.
+    const free = Math.max(0, Math.min((vertical ? container.scrollHeight : container.scrollWidth) - size(item), at - drag.grab));
+    const by = (flip < 0 ? at - drag.grab : free) - start(item);
+    item.style.translate = vertical ? `0 ${by}px` : `${by}px 0`;
+  });
+  window.addEventListener("pointerup", () => end(true));
+  window.addEventListener("pointercancel", () => end(false));
+  window.addEventListener("blur", () => end(false));
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && drag?.moved) { e.preventDefault(); end(false); }
+  });
+}
+
 // Mode button (Normal, Focus, Work, Personal): the icon tells which one is on.
 function syncMode(appMode) {
   const mode = ZephModes.icons[appMode] ? appMode : "normal";
@@ -237,7 +306,9 @@ function syncQuickActions(lockEnabled) {
 
 window.refresh = async (currentId) => {
   if (currentId !== undefined) activeId = currentId;
-  if (busy) return;
+  // The strips are rebuilt below, which would drop the account being dragged.
+  if (dragging) missed = true;
+  if (busy || dragging) return;
   busy = true;
   try {
     const [rawList, state] = await Promise.all([
@@ -248,6 +319,7 @@ window.refresh = async (currentId) => {
       if (state.mode) document.documentElement.dataset.mode = state.mode;
       if (currentId === undefined && state.active_id !== undefined) activeId = state.active_id;
     }
+    if (dragging) return void (missed = true);
     const list = Profiles.sorted(rawList);
     const previous = select.value;
     select.replaceChildren();
@@ -321,6 +393,8 @@ select.onchange = () => {
 };
 wireRoving(topTabs, ".tab-btn", false);
 wireRoving(railAccounts, ".rail-item", true);
+wireDrag(topTabs, ".tab-btn", false);
+wireDrag(railAccounts, ".rail-item", true);
 wireRoving(document.querySelector(".top-actions"), "button", false);
 wireRoving(document.querySelector(".rail-actions"), "button", true);
 window.addEventListener("i18n", () => refresh());

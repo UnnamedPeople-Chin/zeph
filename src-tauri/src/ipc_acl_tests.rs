@@ -337,6 +337,7 @@ fn local_windows_keep_exactly_their_own_commands() {
         "lock_app",
         "list_accounts",
         "open_account",
+        "reorder_accounts",
         "open_app_panel",
         "close_app_panel",
     ] {

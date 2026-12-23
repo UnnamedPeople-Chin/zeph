@@ -6,6 +6,11 @@ Zeph shows them in **Settings → System → About Zeph** when an update is read
 
 ## Unreleased
 
+### Added
+
+- **Drag accounts into order** in the tabs and the side rail. `Esc` puts the
+  account back.
+
 ### Fixed
 
 - The logo in **About Zeph** shows again. It had been blank since 1.2.1.
