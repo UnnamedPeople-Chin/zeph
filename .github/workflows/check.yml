@@ -128,3 +128,6 @@ jobs:
 
       - name: Quick-Peek preview tests
         run: node settings-ui/preview.test.mjs
+
+      - name: Settings search tests
+        run: node settings-ui/search.test.mjs
