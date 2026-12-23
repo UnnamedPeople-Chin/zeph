@@ -1,5 +1,6 @@
 // Quick replies: "/" in an empty message opens the texts saved in Settings, and
-// picking one puts it in the message box. Sending stays with the person.
+// picking one puts it in the message box. Sending stays with the person. Letters that
+// match no reply, such as a bot's "/menu", go on in the message as they were typed.
 (function () {
   "use strict";
   if (location.origin !== "https://web.whatsapp.com" || window.__zephReplies) return;
@@ -7,8 +8,7 @@
   var LANGS = ["pt-BR", "en", "es", "ar", "id"];
   var WORDS = {
     title: ["Respostas rápidas", "Quick replies", "Respuestas rápidas", "ردود سريعة", "Balasan cepat"],
-    none: ["Nenhuma resposta encontrada.", "No reply found.", "No se encontró ninguna respuesta.", "لم يُعثر على أي رد.", "Tidak ada balasan yang cocok."],
-    hint: ["Enter preenche a mensagem. Quem envia é você.", "Enter fills in the message. You send it.", "Enter rellena el mensaje. Tú lo envías.", "يملأ Enter الرسالة، والإرسال بيدك.", "Enter mengisi pesan. Anda yang mengirim."]
+    hint: ["Enter preenche a mensagem, Esc deixa só o texto digitado.", "Enter fills in the message, Esc keeps just what you typed.", "Enter rellena el mensaje, Esc deja solo lo que escribiste.", "يملأ Enter الرسالة، ويُبقي Esc ما كتبته فقط.", "Enter mengisi pesan, Esc memakai yang Anda ketik saja."]
   };
   var CSS =
     ":host{color-scheme:var(--zeph-scheme,light dark)}" +
@@ -77,11 +77,11 @@
       li.setAttribute("aria-selected", String(n === i));
       if (n === i && li.scrollIntoView) li.scrollIntoView({ block: "nearest" });
     });
-    if (ui.hits.length) ui.input.setAttribute("aria-activedescendant", "r" + i);
-    else ui.input.removeAttribute("aria-activedescendant");
+    ui.input.setAttribute("aria-activedescendant", "r" + i);
   }
   function render() {
     ui.hits = find(list, ui.input.value);
+    if (!ui.hits.length || /^\s/.test(ui.input.value)) return leave();
     ui.ul.replaceChildren();
     ui.hits.forEach(function (r, i) {
       var li = el("li", { role: "option", id: "r" + i });
@@ -91,7 +91,7 @@
       li.addEventListener("mousemove", function () { if (ui && ui.at !== i) select(i); });
       ui.ul.append(li);
     });
-    ui.hint.textContent = L(ui.hits.length ? "hint" : "none");
+    ui.hint.textContent = L("hint");
     select(0);
   }
   function key(e) {
@@ -99,12 +99,12 @@
     e.stopPropagation();
     if (e.type !== "keydown" || e.isComposing) return;
     var n = ui.hits.length, step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
-    if (step && n) select((ui.at + step + n) % n);
-    else if (e.key === "Enter" && n) pick(ui.hits[ui.at]);
+    if (step) select((ui.at + step + n) % n);
+    else if (e.key === "Enter") pick(ui.hits[ui.at]);
     else if (e.key === "Escape" || e.key === "Backspace" && !ui.input.value) {
       if (e.key === "Escape") leave();
       else { var box = ui.box; close(); box.focus(); }
-    } else if (!step && e.key !== "Enter" && e.key !== "Tab") return;
+    } else if (e.key !== "Tab") return;
     e.preventDefault();
   }
   function open(box) {
@@ -118,7 +118,9 @@
     ["keydown", "keyup", "keypress", "paste", "input", "beforeinput"].forEach(function (type) {
       host.addEventListener(type, type.indexOf("key") === 0 ? function (e) { if (ui) key(e); else e.stopPropagation(); } : function (e) { e.stopPropagation(); });
     });
-    input.addEventListener("input", render);
+    // Not halfway through a character that takes several keys.
+    input.addEventListener("input", function (e) { if (!e.isComposing) render(); });
+    input.addEventListener("compositionend", function () { if (ui) render(); });
     host.addEventListener("focusout", close);
     var at = (box.closest("footer") || box).getBoundingClientRect(), width = Math.min(420, at.width - 24);
     panel.style.width = width + "px";
