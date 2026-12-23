@@ -6,6 +6,8 @@ Zeph shows them in **Settings → System → About Zeph** when an update is read
 
 ## Unreleased
 
+## 1.3.0 — 2026-12-23
+
 ### Added
 
 - **Quick replies:** save texts you send often in **Settings → System → Quick
