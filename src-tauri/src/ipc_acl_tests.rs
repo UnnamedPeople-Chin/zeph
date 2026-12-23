@@ -53,6 +53,8 @@ const SETTINGS_COMMANDS: &[&str] = &[
     "get_ai",
     "set_ai",
     "test_ai",
+    "ai_models",
+    "open_ai_page",
     "add_account",
     "remove_account",
     "rename_account",

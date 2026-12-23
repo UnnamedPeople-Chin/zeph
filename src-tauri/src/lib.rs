@@ -283,6 +283,8 @@ pub fn run() {
             ai::get_ai,
             ai::set_ai,
             ai::test_ai,
+            ai::ai_models,
+            ai::open_ai_page,
             commands::add_account,
             commands::remove_account,
             commands::rename_account,

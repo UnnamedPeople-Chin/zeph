@@ -480,10 +480,17 @@
           </select>
           <label for="ai_url" class="ai-url">Endereço</label>
           <input type="text" id="ai_url" class="ai-url" dir="ltr" spellcheck="false" />
-          <label for="ai_model">Modelo</label>
-          <input type="text" id="ai_model" dir="ltr" spellcheck="false" aria-describedby="ai_where" />
+          <details id="ai_guide" class="ai-guide">
+            <summary id="ai_guide_title"></summary>
+            <ol id="ai_steps"></ol>
+            <button type="button" class="secondary" id="ai_page"></button>
+            <p id="ai_about" class="group-note"></p>
+          </details>
           <label for="ai_key" class="ai-key">Chave de API</label>
           <input type="password" id="ai_key" class="ai-key" dir="ltr" autocomplete="off" />
+          <label for="ai_model">Modelo</label>
+          <input type="text" id="ai_model" dir="ltr" spellcheck="false" autocomplete="off" list="ai_models" aria-describedby="ai_where" />
+          <datalist id="ai_models"></datalist>
           <label for="ai_language">Traduzir para</label>
           <select id="ai_language"></select>
           <p id="ai_where" class="group-note"></p>
