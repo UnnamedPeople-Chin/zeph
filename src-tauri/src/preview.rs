@@ -678,6 +678,16 @@ pub async fn get_preview_data(window: Webview, app: AppHandle) -> Result<Preview
         .map_err(|e| e.to_string())?
 }
 
+fn copy_preview_file(src_path: &Path, dest: &Path, is_temp: bool) -> Result<(), String> {
+    if dest != src_path {
+        std::fs::copy(src_path, dest).map_err(|e| e.to_string())?;
+        if is_temp && crate::downloads::is_staged(src_path) {
+            crate::downloads::discard_staged(src_path);
+        }
+    }
+    Ok(())
+}
+
 /// Prompt Save As for the previewed file, persist it, and record it in `Downloads`.
 #[tauri::command]
 pub async fn save_preview_as(
@@ -697,18 +707,15 @@ pub async fn save_preview_as(
 
     let app_clone = app.clone();
     let parent_win = window.window();
-    let dest = tauri::async_runtime::spawn_blocking(move || {
-        let dest = crate::window::save_as_dialog(&app_clone, &parent_win, &suggested)?;
-        if dest != src_path {
-            std::fs::copy(&src_path, &dest).ok()?;
-            if is_temp && crate::downloads::is_staged(&src_path) {
-                crate::downloads::discard_staged(&src_path);
-            }
-        }
-        Some(dest)
+    let dest = tauri::async_runtime::spawn_blocking(move || -> Result<Option<PathBuf>, String> {
+        let Some(dest) = crate::window::save_as_dialog(&app_clone, &parent_win, &suggested) else {
+            return Ok(None);
+        };
+        copy_preview_file(&src_path, &dest, is_temp)?;
+        Ok(Some(dest))
     })
     .await
-    .map_err(|e| e.to_string())?;
+    .map_err(|e| e.to_string())??;
 
     let Some(dest) = dest else {
         return Ok(None);
@@ -889,6 +896,15 @@ mod tests {
         state.arm("wa-default");
         assert!(state.take_armed("wa-default"));
         assert!(!state.take_armed("wa-default"));
+    }
+
+    #[test]
+    fn copy_preview_file_surfaces_io_errors() {
+        let missing = std::env::temp_dir().join("zeph-missing-preview-src.bin");
+        let dest = std::env::temp_dir().join("zeph-missing-preview-dest.bin");
+        let _ = std::fs::remove_file(&missing);
+        let _ = std::fs::remove_file(&dest);
+        assert!(copy_preview_file(&missing, &dest, false).is_err());
     }
 
     #[test]
