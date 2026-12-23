@@ -910,9 +910,10 @@ async function toggleAi() {
   } catch (error) { flash(String(error), 6000, "error"); }
 }
 
-// People who wrote code for Zeph itself; whatRust's are credited in the note below the list. Links open in the browser
-// through the backend, which builds the github.com address itself.
-const CONTRIBUTORS = ["UnnamedPeople-Chin", "yassersutojoyo"];
+// The maintainer, and people with five merged pull requests (CONTRIBUTING.md). Everyone is credited in the changelog,
+// and whatRust's authors in the note below the list. Links open in the browser through the backend, which builds the
+// github.com address itself.
+const CONTRIBUTORS = ["UnnamedPeople-Chin"];
 function renderContributors() {
   const list = document.getElementById("contributors");
   if (!list) return;

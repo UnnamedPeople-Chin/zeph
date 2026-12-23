@@ -4,18 +4,27 @@
 // Only a small subset is understood: #-headings, "-"/"*" lists, paragraphs,
 // fenced code, **bold**, *italic* and `code`. Everything is built with
 // createElement + textContent, never by parsing HTML, so HTML written in a release body
-// is shown as literal text and cannot run. Links and images are not followed:
-// a link keeps its text, an image (or a badge made of one) is dropped.
+// is shown as literal text and cannot run. Only a link to a person's GitHub
+// profile stays a link, to credit them; any other keeps just its text, and an
+// image (or a badge made of one) is dropped.
 (function (root) {
+  var PROFILE = /^https:\/\/github\.com\/([A-Za-z0-9-]{1,39})$/;
+
   function inline(text) {
     // images first (a badge is a link around an image), then links keep their text
-    text = text.replace(/!\[[^\]]*\]\([^)]*\)/g, "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1");
-    var out = [], re = /(\*\*[^*]+\*\*|`[^`]+`|\*[^*\s][^*]*\*)/g, last = 0, m;
+    text = text.replace(/!\[[^\]]*\]\([^)]*\)/g, "").replace(/\[([^\]]*)\]\(([^)]*)\)/g, function (all, label, url) {
+      return label && PROFILE.test(url) ? all : label;
+    });
+    var out = [], re = /(\*\*[^*]+\*\*|`[^`]+`|\*[^*\s][^*]*\*|\[[^\]]+\]\(https:[^)]+\))/g, last = 0, m;
     while ((m = re.exec(text))) {
       if (m.index > last) out.push({ t: "text", s: text.slice(last, m.index) });
       var tok = m[0];
       if (tok.startsWith("**")) out.push({ t: "b", s: tok.slice(2, -2) });
       else if (tok.startsWith("`")) out.push({ t: "code", s: tok.slice(1, -1) });
+      else if (tok.startsWith("[")) {
+        var cut = tok.lastIndexOf("](");
+        out.push({ t: "a", s: tok.slice(1, cut), login: PROFILE.exec(tok.slice(cut + 2, -1))[1] });
+      }
       else out.push({ t: "i", s: tok.slice(1, -1) });
       last = m.index + tok.length;
     }
@@ -58,26 +67,33 @@
     return blocks.filter(function (b) { return !(b.k === "p" && !b.c.length) && !(b.k === "h" && !b.c.length); });
   }
 
-  function fill(doc, el, toks) {
+  function fill(doc, el, toks, openProfile) {
     toks.forEach(function (x) {
       if (x.t === "text") { el.appendChild(doc.createTextNode(x.s)); return; }
-      var tag = x.t === "b" ? "strong" : x.t === "i" ? "em" : "code";
+      var tag = x.t === "a" ? "a" : x.t === "b" ? "strong" : x.t === "i" ? "em" : "code";
       var n = doc.createElement(tag);
       n.textContent = x.s;
+      if (x.t === "a") {
+        n.href = "https://github.com/" + x.login;
+        n.target = "_blank";
+        n.rel = "noreferrer";
+        if (openProfile) n.addEventListener("click", function (e) { e.preventDefault(); openProfile(x.login); });
+      }
       el.appendChild(n);
     });
   }
 
-  function render(doc, container, md) {
+  // `openProfile(login)` opens a profile where a page cannot follow links itself.
+  function render(doc, container, md, openProfile) {
     while (container.firstChild) container.removeChild(container.firstChild);
     parse(md).forEach(function (b) {
       var el;
-      if (b.k === "h") { el = doc.createElement("h4"); fill(doc, el, b.c); }
-      else if (b.k === "p") { el = doc.createElement("p"); fill(doc, el, b.c); }
+      if (b.k === "h") { el = doc.createElement("h4"); fill(doc, el, b.c, openProfile); }
+      else if (b.k === "p") { el = doc.createElement("p"); fill(doc, el, b.c, openProfile); }
       else if (b.k === "pre") { el = doc.createElement("pre"); el.textContent = b.s; }
       else {
         el = doc.createElement("ul");
-        b.items.forEach(function (it) { var li = doc.createElement("li"); fill(doc, li, it); el.appendChild(li); });
+        b.items.forEach(function (it) { var li = doc.createElement("li"); fill(doc, li, it, openProfile); el.appendChild(li); });
       }
       container.appendChild(el);
     });

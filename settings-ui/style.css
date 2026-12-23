@@ -328,6 +328,7 @@ button.result:focus-visible { outline-offset: -3px; }
    What's new dialog keeps them in a box of their own. */
 .notes { font-size: 13px; line-height: 1.55; padding: 4px 0; overflow-wrap: anywhere; }
 .notes h4 { margin: 14px 0 4px; font-size: 14px; }
+.notes a { color: var(--accent-text); }
 .notes p { margin: 6px 0; }
 .notes ul { margin: 6px 0; padding-inline-start: 20px; }
 .notes code, .notes pre { font: 12px ui-monospace, Menlo, Consolas, monospace; background: var(--hover); border-radius: 4px; }

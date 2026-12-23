@@ -168,7 +168,7 @@
     show("upd_notes_box", !!notes);
     if (notes !== render.notes) {
       render.notes = notes;
-      ReleaseNotes.render(document, $("upd_notes"), notes);
+      ReleaseNotes.render(document, $("upd_notes"), notes, (login) => invoke("open_contributor", { login }).catch(() => {}));
     }
   }
 
