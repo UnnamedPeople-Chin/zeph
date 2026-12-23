@@ -6,6 +6,12 @@ Zeph shows them in **Settings → System → About Zeph** when an update is read
 
 ## Unreleased
 
+### Added
+
+- **Chat list width**: drag the line between the chat list and the open chat, or
+  use the arrow keys on it. Double-click to go back to WhatsApp's width. All
+  accounts share it.
+
 ### Fixed
 
 - The logo in **About Zeph** shows again. It had been blank since 1.2.1.

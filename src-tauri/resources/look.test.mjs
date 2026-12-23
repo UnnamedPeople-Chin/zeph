@@ -35,6 +35,13 @@ function page({ first, surface = '#161717', origin = 'https://web.whatsapp.com',
 }
 const zeph = { accent: 'iris', page_colors: 'zeph', wordmark: 'whatsapp' };
 
+test('the chat list width reaches chat-list.js with every change', () => {
+  const p = page({ first: zeph }), got = [];
+  p.window.__zephList = (width) => got.push(width);
+  p.window.__zephLook({ ...zeph, chat_list: 320 });
+  assert.deepEqual(got, [320]);
+});
+
 test('a dark page gets the night-blue surfaces and the accent', () => {
   const css = page({ first: zeph }).css();
   assert.match(css, /--WDS-surface-default:rgb\(11,18,32\)!important/);
