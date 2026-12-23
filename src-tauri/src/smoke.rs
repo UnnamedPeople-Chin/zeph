@@ -140,6 +140,43 @@ fn on_the_page(app: &AppHandle, a: &str, b: &str) -> Result<Vec<Value>, String> 
     let blur = json!({"test":"blur_panel_opens_from_settings_in_zeph_look","pass":shown&&fits&&settings_gone&&escaped&&!look.contains("Times")&&look.contains("14px"),"shown":shown,"fits":fits,"settings_gone":settings_gone,"escaped":escaped,"look":look});
     Ok(vec![chat_list, whats_new, toggle, blur])
 }
+/// The second account dragged in front of the first, in the tabs of the account bar,
+/// twice.
+#[cfg(windows)]
+fn drag_tab(app: &AppHandle) -> Result<Value, String> {
+    let order = || {
+        let mut list = crate::accounts::load(app).accounts;
+        list.sort_by_key(|a| a.order);
+        list.into_iter().map(|a| a.id).collect::<Vec<_>>()
+    };
+    let shows = |ids: &[String]| {
+        eval(
+            app,
+            "shell-main",
+            "[...document.querySelectorAll('.tab-btn')].map(b=>b.dataset.id).join()",
+        )
+        .ok()
+            == Some(format!("{:?}", ids.join(",")))
+    };
+    let before = order();
+    let ready = wait_until(|| shows(&before));
+    let mut after = before.clone();
+    after.swap(0, 1);
+    let (mut saved, mut drawn) = (true, true);
+    // And back: the test's accounts outlive a run.
+    for want in [&after, &before] {
+        eval(
+            app,
+            "shell-main",
+            "(()=>{const b=document.querySelectorAll('.tab-btn')[1],r=b.getBoundingClientRect(),y=r.y+9,x=r.x+r.width/2,go=(t,x)=>b.dispatchEvent(new PointerEvent(t,{bubbles:true,clientX:x,clientY:y,pointerType:'mouse'}));go('pointerdown',x);go('pointermove',x-20);go('pointermove',x-600);go('pointerup',x-600);return true})()",
+        )?;
+        saved &= wait_until(|| order() == *want);
+        drawn &= wait_until(|| shows(want));
+    }
+    Ok(
+        json!({"test":"dragging_a_tab_saves_the_account_order","pass":ready&&saved&&drawn,"ready":ready,"saved":saved,"drawn":drawn}),
+    )
+}
 /// The mode menu of the account bar: opened from its button, each way to close it.
 #[cfg(windows)]
 fn mode_menu(app: &AppHandle) -> Result<Value, String> {
@@ -578,6 +615,7 @@ pub fn start(app: &AppHandle) {
                 crate::sessions::close_panel(&app);
                 crate::sessions::activate(&app, &label);
                 result.push(mode_menu(&app)?);
+                result.push(drag_tab(&app)?);
             }
             for step in 0..12 {
                 eval(&app,&label,"window.__closeStress=new Notification('Teste de encerramento',{body:'Evento sintético para verificar a interface.'});window.__closeStress.close();window.__TAURI__.core.invoke('set_unread',{title:'WhatsApp',settled:true});true")?;
