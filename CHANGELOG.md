@@ -8,6 +8,10 @@ Zeph shows them in **Settings → System → About Zeph** when an update is read
 
 ### Added
 
+- **Glass background.** A fifth choice in Settings → Look → Background: see-
+  through surfaces over soft light in your accent color, for the account bar,
+  menus, Settings, the lock screen and Zeph's panels, with a slider for its
+  strength. Your chats stay solid so they are easy to read. Dark theme only.
 - **Quick replies:** save texts you send often in **Settings → System → Quick
   replies**, then type `/` in an empty message to pick one. Zeph fills in the
   text and never sends it for you.

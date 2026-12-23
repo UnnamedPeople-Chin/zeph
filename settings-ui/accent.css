@@ -45,6 +45,9 @@
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"])[data-backdrop="pixel"] { --bg: #120b26; --panel: #1a1136; --card: #221744; --hover: #2f2058; --border: #4a3585; --line: #4a3585; --input-border: #7d6bb8; --edge: #7d6bb8; --switch-off: #7d6bb8; --fg: #efe9ff; --dim: #b8a9e0; --bg-glass: rgba(18, 11, 38, 0.88); } }
 :root[data-theme="dark"][data-backdrop="pixel"] { --bg: #120b26; --panel: #1a1136; --card: #221744; --hover: #2f2058; --border: #4a3585; --line: #4a3585; --input-border: #7d6bb8; --edge: #7d6bb8; --switch-off: #7d6bb8; --fg: #efe9ff; --dim: #b8a9e0; --bg-glass: rgba(18, 11, 38, 0.88); }
 
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"])[data-backdrop="glass"] { --bg: #0d1119; --panel: #141927; --card: #1b2231; --hover: #273045; --border: #333d55; --line: #333d55; --input-border: #7482a0; --edge: #7482a0; --switch-off: #7482a0; --fg: #eef2fa; --dim: #c4cde0; --bg-glass: rgba(13, 17, 25, 0.72); } }
+:root[data-theme="dark"][data-backdrop="glass"] { --bg: #0d1119; --panel: #141927; --card: #1b2231; --hover: #273045; --border: #333d55; --line: #333d55; --input-border: #7482a0; --edge: #7482a0; --switch-off: #7482a0; --fg: #eef2fa; --dim: #c4cde0; --bg-glass: rgba(13, 17, 25, 0.72); }
+
 /* Pixel also squares every corner and sets headings in a monospaced face, in
    either theme; the dark theme gets a dot grid behind the page. */
 :root[data-backdrop="pixel"] { --pixel-font: "Cascadia Mono", "JetBrains Mono", ui-monospace, Consolas, "DejaVu Sans Mono", monospace; --pixel-shadow: 4px 4px 0 color-mix(in srgb, var(--accent) 45%, transparent); }

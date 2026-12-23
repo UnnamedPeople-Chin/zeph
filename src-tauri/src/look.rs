@@ -114,14 +114,15 @@ pub fn on_focus(app: &AppHandle) {
 pub fn init_script(app: &AppHandle) -> String {
     let s = crate::settings::load(app);
     let (accent, motion, page, backdrop) = (&s.accent, motion(&s), &s.page_colors, &s.backdrop);
+    let glass = f32::from(s.glass) / 100.0;
     format!(
-        "(function(){{function set(){{var r=document.documentElement;if(r){{r.dataset.accent={accent:?};r.dataset.motion={motion:?};r.dataset.page={page:?};r.dataset.backdrop={backdrop:?}}}}}set();document.addEventListener(\"DOMContentLoaded\",set,{{once:true}})}})();"
+        "(function(){{function set(){{var r=document.documentElement;if(r){{r.dataset.accent={accent:?};r.dataset.motion={motion:?};r.dataset.page={page:?};r.dataset.backdrop={backdrop:?};r.style.setProperty(\"--glass\",{glass})}}}}set();document.addEventListener(\"DOMContentLoaded\",set,{{once:true}})}})();"
     )
 }
 
 /// What `resources/look.js` needs on a WhatsApp page.
 fn page_look(s: &Settings) -> String {
-    serde_json::json!({ "accent": s.accent, "backdrop": s.backdrop, "page_colors": s.page_colors, "wordmark": s.wordmark, "wordmark_text": s.wordmark_text, "chat_list": s.chat_list_width })
+    serde_json::json!({ "accent": s.accent, "backdrop": s.backdrop, "glass": f32::from(s.glass) / 100.0, "page_colors": s.page_colors, "wordmark": s.wordmark, "wordmark_text": s.wordmark_text, "chat_list": s.chat_list_width })
         .to_string()
 }
 
@@ -137,13 +138,14 @@ pub fn page_script(app: &AppHandle) -> String {
 /// Put the look on Zeph's open pages and on WhatsApp's.
 pub fn apply(app: &AppHandle, s: &Settings) {
     let (accent, motion, page, backdrop) = (&s.accent, motion(s), &s.page_colors, &s.backdrop);
+    let glass = f32::from(s.glass) / 100.0;
     for (label, view) in app.webviews() {
         if label.starts_with("wa-") {
             let look = page_look(s);
             let _ = view.eval(format!("window.__zephLook&&window.__zephLook({look})"));
         } else if view.url().is_ok_and(|u| crate::integration::local_url(&u)) {
             let _ = view.eval(format!(
-                "Object.assign(document.documentElement.dataset,{{accent:{accent:?},motion:{motion:?},page:{page:?},backdrop:{backdrop:?}}})"
+                "Object.assign(document.documentElement.dataset,{{accent:{accent:?},motion:{motion:?},page:{page:?},backdrop:{backdrop:?}}});document.documentElement.style.setProperty('--glass',{glass})"
             ));
         }
     }

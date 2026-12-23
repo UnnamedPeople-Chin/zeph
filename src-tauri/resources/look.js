@@ -18,7 +18,8 @@
     zeph: ["#0b1220", "#0f192a", "#131e31", "#1b2940"],
     abyss: ["#03151a", "#061e25", "#0a2830", "#10363f"],
     graphite: ["#000000", "#0b0b0c", "#141416", "#1e1e21"],
-    pixel: ["#120b26", "#1a1136", "#221744", "#2f2058"]
+    pixel: ["#120b26", "#1a1136", "#221744", "#2f2058"],
+    glass: ["#0d1119", "#141927", "#1b2231", "#273045"]
   };
   // What Zeph itself draws on this page (account menu, blur panel, what's new) wears the
   // colours of Zeph's own pages, as in settings-ui: card, hover, line, a switch
@@ -29,6 +30,7 @@
     abyss: ["#0a2830", "#10363f", "#1a4a55", "#5f8e96", "#e3f2f3", "#9cc3c9"],
     graphite: ["#141416", "#1e1e21", "#2a2a2e", "#6e6e76", "#ececef", "#a6a6ad"],
     pixel: ["#221744", "#2f2058", "#4a3585", "#7d6bb8", "#efe9ff", "#b8a9e0"],
+    glass: ["#1b2231", "#273045", "#333d55", "#7482a0", "#eef2fa", "#c4cde0"],
     waLight: ["#ffffff", "#eceae7", "#e5e2de", "#7e8585", "#0a0a0a", "#5e5e5e"],
     waDark: ["#232626", "#363a3a", "#3a3f3f", "#686e6e", "#fafafa", "#a1a5a5"]
   };
@@ -36,9 +38,13 @@
   function own(dark) {
     var wa = look.page_colors === "whatsapp", accent = ACCENTS[look.accent] || ACCENTS.breeze;
     var c = wa ? OWN[dark ? "waDark" : "waLight"] : dark ? OWN[look.backdrop] || OWN.zeph : OWN.light;
+    var glass = dark && !wa && look.backdrop === "glass" ? look.glass || 0.6 : 0;
     var square = look.backdrop === "pixel", values = {
       scheme: dark ? "dark" : "light", card: c[0], hover: c[1], line: c[2], off: c[3], fg: c[4], dim: c[5],
       fill: accent[dark ? 0 : 1], ink: accent[dark ? 0 : 2],
+      // The panel itself: see-through and blurred with the Glass background.
+      panel: glass ? "rgba(" + rgb(c[0]) + "," + (1 - 0.2 * glass).toFixed(2) + ")" : c[0],
+      blur: glass ? "blur(24px) saturate(1.4)" : "none",
       radius: square ? "0px" : "14px", pill: square ? "0px" : "20px"
     };
     for (var name in values) {

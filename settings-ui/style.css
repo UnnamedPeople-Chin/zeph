@@ -52,7 +52,7 @@ input[type=text], input[type=password], input[type=number], input[type=time], in
 ::placeholder { color: var(--dim); opacity: 1; }
 input[type=number] { width: 80px; }
 select { min-width: 120px; appearance: none; -webkit-appearance: none; padding-inline-end: 36px; background-image: var(--chevron); background-repeat: no-repeat; background-position: right 12px center; background-size: 16px 16px; }
-select option { background: var(--card); color: var(--fg); }
+select option { background: var(--solid, var(--card)); color: var(--fg); }
 [dir=rtl] select { background-position: left 12px center; }
 /* The open list is drawn by us where the engine allows it (WebView2); elsewhere it
    stays the system's. It is still a real select: keyboard, typing and screen
@@ -64,7 +64,7 @@ select option { background: var(--card); color: var(--fg); }
   select::picker-icon { display: none; }
   ::picker(select) {
     box-sizing: border-box; border: 1px solid var(--border); border-radius: 12px; padding: 6px; margin-block: 6px;
-    background: var(--card); color: var(--fg); box-shadow: 0 8px 28px #0005;
+    background: var(--solid, var(--card)); color: var(--fg); box-shadow: 0 8px 28px #0005;
     max-height: min(320px, 60vh); overflow-y: auto; overscroll-behavior: contain;
     opacity: 0; transform: translateY(-4px); transform-origin: top;
     transition: opacity var(--motion-quick) ease-out, transform var(--motion-fade) var(--motion-ease), overlay var(--motion-quick) allow-discrete, display var(--motion-quick) allow-discrete;
@@ -239,6 +239,7 @@ button.result:focus-visible { outline-offset: -3px; }
 .accent-row .group-note { margin: 0; flex: 1 1 260px; }
 .accent-grid, .nav-style-grid { display: grid; gap: 10px; border: 0; padding: 0; margin: 0; min-width: 0; }
 .accent-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.backdrop-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .nav-style-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .accent-card, .nav-style-card { position: relative; display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 10px 12px; border: 2px solid var(--border); border-radius: 12px; background: var(--bg); cursor: pointer; text-align: start; transition: background-color var(--motion-quick), border-color var(--motion-quick); }
 .accent-card svg { width: 100%; height: 34px; stroke: var(--swatch); stroke-width: 8; }
@@ -259,6 +260,9 @@ button.result:focus-visible { outline-offset: -3px; }
 .backdrop-card[data-backdrop-swatch="zeph"] { --s0: #0b1220; --s1: #131e31; --s3: #24344e; }
 .backdrop-card[data-backdrop-swatch="abyss"] { --s0: #03151a; --s1: #0a2830; --s3: #1a4a55; }
 .backdrop-card[data-backdrop-swatch="graphite"] { --s0: #000000; --s1: #141416; --s3: #2a2a2e; }
+.backdrop-card[data-backdrop-swatch="glass"] { --s0: #0d1119; --s1: #ffffff2e; --s3: #ffffff40; }
+.backdrop-card[data-backdrop-swatch="glass"] .backdrop-swatch { background: linear-gradient(90deg, var(--s1) 0 30%, transparent 30%), radial-gradient(90% 120% at 0% 0%, var(--accent), transparent), var(--s0); }
+#glass { width: 180px; accent-color: var(--accent); }
 .backdrop-card[data-backdrop-swatch="pixel"] { --s0: #120b26; --s1: #221744; --s3: #4a3585; }
 .backdrop-card[data-backdrop-swatch="pixel"] .backdrop-swatch { border-radius: 0; background-image: radial-gradient(color-mix(in srgb, var(--accent) 35%, transparent) 1px, transparent 1.5px), linear-gradient(90deg, var(--s1) 0 30%, var(--s0) 30%); background-size: 8px 8px, auto; }
 .backdrop-card[data-backdrop-swatch="pixel"] :is(.backdrop-swatch svg) { stroke-linecap: square; }

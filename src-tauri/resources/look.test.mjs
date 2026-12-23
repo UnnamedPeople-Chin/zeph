@@ -121,7 +121,7 @@ test('the panels Zeph draws on the page wear the colours of its own pages', () =
   const token = (rule, name) => rule.match(new RegExp(`--${name}: (#[0-9a-f]{6})`))[1];
   const rules = {
     zeph: base.slice(base.indexOf(':root[data-theme="dark"] {')),
-    ...Object.fromEntries(['abyss', 'graphite', 'pixel'].map((b) => [b, css.match(new RegExp(`^:root\\[data-theme="dark"\\]\\[data-backdrop="${b}"\\] \\{.*$`, 'm'))[0]])),
+    ...Object.fromEntries(['abyss', 'graphite', 'pixel', 'glass'].map((b) => [b, css.match(new RegExp(`^:root\\[data-theme="dark"\\]\\[data-backdrop="${b}"\\] \\{.*$`, 'm'))[0]])),
   };
   for (const [backdrop, rule] of Object.entries(rules)) {
     const { state } = page({ first: { accent: 'iris', backdrop } });
@@ -129,6 +129,14 @@ test('the panels Zeph draws on the page wear the colours of its own pages', () =
       assert.equal(state.props['--zeph-' + ours], token(rule, theirs), backdrop + ' ' + ours);
     assert.equal(state.props['--zeph-fill'], '#b7a4ff');
     assert.equal(state.props['--zeph-radius'], backdrop === 'pixel' ? '0px' : '14px');
+    // Only Glass lets a panel show what is behind it, and never less than 80% solid.
+    assert.equal(state.props['--zeph-blur'] === 'none', backdrop !== 'glass', backdrop);
+    if (backdrop === 'glass') {
+      for (const [glass, alpha] of [[0.2, '0.96'], [1, '0.80']]) {
+        const { state: s } = page({ first: { accent: 'iris', backdrop, glass } });
+        assert.equal(s.props['--zeph-panel'], `rgba(27,34,49,${alpha})`);
+      }
+    } else assert.equal(state.props['--zeph-panel'], state.props['--zeph-card'], backdrop);
   }
   const light = page({ surface: '#ffffff', first: { accent: 'iris' } });
   assert.equal(light.state.props['--zeph-scheme'], 'light');
