@@ -125,3 +125,6 @@ jobs:
 
       - name: Profile picker helper tests
         run: node settings-ui/profiles.test.mjs
+
+      - name: Quick-Peek preview tests
+        run: node settings-ui/preview.test.mjs
