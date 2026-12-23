@@ -347,6 +347,10 @@ fn merge_backup(
     settings.custom_icon = stored.custom_icon;
     settings.download_dir = stored.download_dir.clone();
     settings.notification_sound_file = stored.notification_sound_file.clone();
+    // A backup from before quick replies, or without any, must not erase them.
+    if settings.quick_replies.is_empty() {
+        settings.quick_replies = stored.quick_replies.clone();
+    }
     let mut list = backup.accounts;
     list.sort_by_key(|a| a.order);
     let mut order: Vec<String> = Vec::new();
@@ -1537,6 +1541,10 @@ mod tests {
         let mut f = accounts::AccountsFile::default();
         let stored = Settings {
             download_dir: Some("D:/here".into()),
+            quick_replies: vec![crate::settings::QuickReply {
+                title: "Hi".into(),
+                text: "Hello".into(),
+            }],
             ..Settings::default()
         };
         let backup = Backup {
@@ -1570,6 +1578,7 @@ mod tests {
         assert_eq!(added, 1);
         assert_eq!(s.zoom, 0.9);
         assert_eq!(s.download_dir.as_deref(), Some("D:/here"));
+        assert_eq!(s.quick_replies, stored.quick_replies);
         let mut list = f.accounts.clone();
         list.sort_by_key(|a| a.order);
         let names: Vec<_> = list.iter().map(|a| a.name.as_str()).collect();
