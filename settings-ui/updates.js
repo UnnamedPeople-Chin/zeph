@@ -166,9 +166,10 @@
 
     const notes = s.latest && s.latest.notes ? s.latest.notes : "";
     show("upd_notes_box", !!notes);
+    $("upd_notes_version").textContent = notes ? s.latest.version : "";
     if (notes !== render.notes) {
       render.notes = notes;
-      ReleaseNotes.render(document, $("upd_notes"), notes, (login) => invoke("open_contributor", { login }).catch(() => {}));
+      ReleaseNotes.parts(document, $("upd_notes"), notes, (login) => invoke("open_contributor", { login }).catch(() => {}));
     }
   }
 
@@ -221,7 +222,7 @@
     $("upd_install").addEventListener("click", () => act("install_update"));
     $("upd_apply").addEventListener("click", () => act("install_update"));
     $("upd_restart").addEventListener("click", () => act("restart_to_update"));
-    $("upd_page").addEventListener("click", () => act("open_release_page"));
+    for (const id of ["upd_page", "upd_notes_page"]) $(id).addEventListener("click", () => act("open_release_page"));
     $("upd_copy").addEventListener("click", async () => {
       const ok = await copy($("upd_command").textContent);
       $("upd_copy").textContent = ok ? t("Copiado ✓") : t("Selecione e copie");
