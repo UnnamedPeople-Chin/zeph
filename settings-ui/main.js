@@ -668,6 +668,7 @@ const AI_ABOUT = {
 
 function aiUrl() { return aiField("service").value || aiField("url").value.trim(); }
 
+function aiGoogle() { return aiUrl() === "https://translate.googleapis.com/translate_a/single"; }
 function aiLocal() { return /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])([:/]|$)/i.test(aiUrl()); }
 function aiKeySaved() { return aiSaved.has_key && aiSaved.url === aiUrl(); }
 
@@ -676,9 +677,12 @@ function syncAi() {
   const local = aiLocal();
   aiField("form").hidden = !aiField("enabled").checked;
   document.querySelectorAll(".ai-url").forEach((e) => { e.hidden = !own; });
-  document.querySelectorAll(".ai-key").forEach((e) => { e.hidden = local; });
+  document.querySelectorAll(".ai-key").forEach((e) => { e.hidden = local || aiGoogle(); });
+  document.querySelectorAll(".ai-model").forEach((e) => { e.hidden = aiGoogle(); });
   aiField("key").placeholder = aiKeySaved() ? t("Chave salva") : "";
-  aiField("where").textContent = local
+  aiField("where").textContent = aiGoogle()
+    ? "Só traduz, sem resumos. O texto que você mandar traduzir vai para o Google. Este acesso gratuito não é oficial: às vezes o Google recusa, e ele pode parar de funcionar."
+    : local
     ? "As mensagens ficam neste computador. O serviço precisa estar aberto e o modelo já baixado."
     : "As mensagens escolhidas são enviadas a esse serviço, pela sua conta e com os preços e as regras dele. Um resumo inclui os nomes de quem escreveu.";
 }
@@ -686,8 +690,8 @@ function syncAi() {
 function showAiGuide() {
   const service = aiField("service").value;
   const local = aiLocal();
-  aiField("guide").hidden = !service;
-  if (!service) return;
+  aiField("guide").hidden = !service || aiGoogle();
+  if (aiField("guide").hidden) return;
   aiField("guide").open = !aiKeySaved() && !(local && aiSaved.enabled);
   aiField("guide_title").textContent = local ? "Como preparar o Ollama" : "Como conseguir uma chave de API";
   const steps = local
@@ -713,7 +717,7 @@ let aiListed = "";
 async function listAi() {
   const url = aiUrl();
   const key = aiField("key").value.trim();
-  if (!url || !(aiLocal() || key || aiKeySaved())) return;
+  if (!url || aiGoogle() || !(aiLocal() || key || aiKeySaved())) return;
   const asked = url + "\n" + key;
   if (asked === aiListed) return;
   aiListed = asked;

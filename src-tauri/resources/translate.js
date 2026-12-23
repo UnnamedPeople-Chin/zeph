@@ -46,7 +46,7 @@
   // ai.rs has the same limits.
   var MESSAGES = 150, CHARS = 10000;
   var INTO = ["en", "id", "es", "pt-BR", "ar", "zh-CN", "ja", "ko", "ru", "fr", "de", "tr", "vi", "th", "hi"];
-  var ready = false, asked = -1e9, pointed = null, over = null, host = null, bar = null, button = null, panel = null, turn = 0, escaped = false, typed = null, again = 0;
+  var ready = false, sums = false, sumButton = null, asked = -1e9, pointed = null, over = null, host = null, bar = null, button = null, panel = null, turn = 0, escaped = false, typed = null, again = 0;
   var done = new Map(); // text -> translation, for messages WhatsApp takes out of the page and puts back
 
   function L(word) { return WORDS[word][Math.max(0, LANGS.indexOf(window.__WR_LANG || "pt-BR"))]; }
@@ -59,7 +59,8 @@
     if (performance.now() - asked < 5000) return;
     asked = performance.now();
     invoke("translate_ready").then(function (r) {
-      ready = r === true;
+      ready = !!r;
+      sums = ready && r !== "translate"; // Google Translate cannot summarize
       placeDraft();
       if (!ready) hide();
       else if (!over && pointed && pointed.isConnected) show(pointed); // the pointer was there first
@@ -211,7 +212,8 @@
         return b;
       };
       button = add("Alt+T", translate);
-      add("Alt+S", summarize).textContent = L("sum");
+      sumButton = add("Alt+S", summarize);
+      sumButton.textContent = L("sum");
       // Keeps the cursor in the message being written.
       bar.addEventListener("mousedown", function (e) { e.preventDefault(); });
       var style = document.createElement("style");
@@ -220,6 +222,7 @@
       document.documentElement.append(host);
     }
     over = bubble;
+    sumButton.hidden = !sums;
     host.hidden = false;
     label();
   }
@@ -370,6 +373,7 @@
     if (!ready) return;
     var all = document.querySelectorAll("#main .message-in");
     var some = Array.prototype.filter.call(all, textOf), sum = e.code === "KeyS";
+    if (sum && !sums) return;
     var bubble = bubbleOf(document.activeElement) || over || some[sum ? 0 : some.length - 1];
     if (!bubble) return;
     e.preventDefault();

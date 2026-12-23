@@ -350,6 +350,22 @@ static EN_TABLE: &[(&str, &str)] = &[
     ("Sem resposta do serviço de IA: {0}", "The AI service did not answer: {0}"),
     ("O serviço de IA demorou demais para responder. Tente de novo ou escolha um modelo menor nas configurações.", "The AI service took too long to answer. Try again, or choose a smaller model in Settings."),
     ("O serviço de IA recusou o pedido ({0}): {1}", "The AI service refused the request ({0}): {1}"),
+    (
+        "O Google Tradutor não respondeu: {0}",
+        "Google Translate did not answer: {0}",
+    ),
+    (
+        "O Google Tradutor recusou o pedido ({0}). Tente mais tarde ou escolha outro serviço nas configurações.",
+        "Google Translate refused the request ({0}). Try again later or choose another service in Settings.",
+    ),
+    (
+        "O Google Tradutor respondeu sem texto.",
+        "Google Translate answered without any text.",
+    ),
+    (
+        "O Google Tradutor não faz resumos.",
+        "Google Translate cannot summarize.",
+    ),
     ("O serviço de IA respondeu sem texto.", "The AI service answered without any text."),
     ("Falha de rede: {0}", "Network error: {0}"),
     ("Novidades desta versão", "What's new in this version"),
@@ -543,6 +559,22 @@ static ES_TABLE: &[(&str, &str)] = &[
     ("Sem resposta do serviço de IA: {0}", "El servicio de IA no respondió: {0}"),
     ("O serviço de IA demorou demais para responder. Tente de novo ou escolha um modelo menor nas configurações.", "El servicio de IA tardó demasiado en responder. Inténtalo de nuevo o elige un modelo más pequeño en la configuración."),
     ("O serviço de IA recusou o pedido ({0}): {1}", "El servicio de IA rechazó la solicitud ({0}): {1}"),
+    (
+        "O Google Tradutor não respondeu: {0}",
+        "El Traductor de Google no respondió: {0}",
+    ),
+    (
+        "O Google Tradutor recusou o pedido ({0}). Tente mais tarde ou escolha outro serviço nas configurações.",
+        "El Traductor de Google rechazó la solicitud ({0}). Inténtalo más tarde o elige otro servicio en los ajustes.",
+    ),
+    (
+        "O Google Tradutor respondeu sem texto.",
+        "El Traductor de Google respondió sin texto.",
+    ),
+    (
+        "O Google Tradutor não faz resumos.",
+        "El Traductor de Google no hace resúmenes.",
+    ),
     ("O serviço de IA respondeu sem texto.", "El servicio de IA respondió sin texto."),
     ("Falha de rede: {0}", "Error de red: {0}"),
     ("Novidades desta versão", "Novedades de esta versión"),
@@ -733,6 +765,22 @@ static AR_TABLE: &[(&str, &str)] = &[
     ("Sem resposta do serviço de IA: {0}", "لم تستجب خدمة الذكاء الاصطناعي: {0}"),
     ("O serviço de IA demorou demais para responder. Tente de novo ou escolha um modelo menor nas configurações.", "استغرقت خدمة الذكاء الاصطناعي وقتًا طويلاً للرد. أعد المحاولة أو اختر نموذجًا أصغر من الإعدادات."),
     ("O serviço de IA recusou o pedido ({0}): {1}", "رفضت خدمة الذكاء الاصطناعي الطلب ({0}): {1}"),
+    (
+        "O Google Tradutor não respondeu: {0}",
+        "لم تستجب ترجمة Google: {0}",
+    ),
+    (
+        "O Google Tradutor recusou o pedido ({0}). Tente mais tarde ou escolha outro serviço nas configurações.",
+        "رفضت ترجمة Google الطلب ({0}). حاول لاحقًا أو اختر خدمة أخرى في الإعدادات.",
+    ),
+    (
+        "O Google Tradutor respondeu sem texto.",
+        "ردّت ترجمة Google بلا نص.",
+    ),
+    (
+        "O Google Tradutor não faz resumos.",
+        "لا تستطيع ترجمة Google التلخيص.",
+    ),
     ("O serviço de IA respondeu sem texto.", "ردت خدمة الذكاء الاصطناعي بلا نص."),
     ("Falha de rede: {0}", "خطأ في الشبكة: {0}"),
     ("Novidades desta versão", "ما الجديد في هذا الإصدار"),
@@ -923,6 +971,22 @@ static ID_TABLE: &[(&str, &str)] = &[
     ("Sem resposta do serviço de IA: {0}", "Layanan AI tidak menjawab: {0}"),
     ("O serviço de IA demorou demais para responder. Tente de novo ou escolha um modelo menor nas configurações.", "Layanan AI terlalu lama menjawab. Coba lagi, atau pilih model yang lebih kecil di Pengaturan."),
     ("O serviço de IA recusou o pedido ({0}): {1}", "Layanan AI menolak permintaan ({0}): {1}"),
+    (
+        "O Google Tradutor não respondeu: {0}",
+        "Google Terjemahan tidak menjawab: {0}",
+    ),
+    (
+        "O Google Tradutor recusou o pedido ({0}). Tente mais tarde ou escolha outro serviço nas configurações.",
+        "Google Terjemahan menolak permintaan ({0}). Coba lagi nanti atau pilih layanan lain di Pengaturan.",
+    ),
+    (
+        "O Google Tradutor respondeu sem texto.",
+        "Google Terjemahan menjawab tanpa teks.",
+    ),
+    (
+        "O Google Tradutor não faz resumos.",
+        "Google Terjemahan tidak bisa meringkas.",
+    ),
     ("O serviço de IA respondeu sem texto.", "Layanan AI menjawab tanpa teks."),
     ("Falha de rede: {0}", "Kesalahan jaringan: {0}"),
     ("Novidades desta versão", "Yang baru di versi ini"),
