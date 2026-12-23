@@ -444,6 +444,23 @@
             <input type="checkbox" class="switch" id="hide_dock_icon" />
           </label>
         </div>
+        <h3>Respostas rápidas</h3>
+        <div class="boxed-list">
+          <div class="row" data-icon="resposta">
+            <span class="row-text"><span class="row-title">Textos prontos</span>
+              <span class="row-subtitle">Digite / em uma mensagem vazia para escolher um. O Zeph só preenche o texto: quem envia é você.</span></span>
+            <button type="button" id="reply_new" class="secondary" aria-controls="reply_form" aria-expanded="false">Adicionar</button>
+          </div>
+        </div>
+        <form id="reply_form" class="reply-form" autocomplete="off" hidden>
+          <label for="reply_title">Nome</label>
+          <input type="text" id="reply_title" maxlength="60" />
+          <label for="reply_text">Texto</label>
+          <textarea id="reply_text" rows="4" maxlength="4000"></textarea>
+          <div class="reply-end"><button type="button" id="reply_cancel" class="secondary">Cancelar</button><button type="submit">Salvar</button></div>
+        </form>
+        <p id="replies-note" class="group-note" role="status" aria-live="polite"></p>
+        <div id="replies-list" class="boxed-list"></div>
         <h3>Downloads</h3>
         <div class="boxed-list">
           <div class="row" data-icon="pasta">

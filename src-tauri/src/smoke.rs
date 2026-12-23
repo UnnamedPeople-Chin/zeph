@@ -115,7 +115,34 @@ fn on_the_page(app: &AppHandle, a: &str, b: &str) -> Result<Vec<Value>, String> 
     let settings_gone = wait_until(|| !visible(app, "settings").unwrap_or(true));
     let escaped = is(&lead, &format!("window.dispatchEvent(new KeyboardEvent('keydown',{{key:'Escape',cancelable:true}}))===false&&{panel}.hidden"));
     let blur = json!({"test":"blur_panel_opens_from_settings_in_zeph_look","pass":shown&&fits&&settings_gone&&escaped&&!look.contains("Times")&&look.contains("14px"),"shown":shown,"fits":fits,"settings_gone":settings_gone,"escaped":escaped,"look":look});
-    Ok(vec![whats_new, toggle, blur])
+
+    // "/" in an empty message, letters to narrow the list, Enter: the text is in the box.
+    let mut settings = crate::settings::load(app);
+    settings.quick_replies = vec![
+        crate::settings::QuickReply {
+            title: "Address".into(),
+            text: "Main street 1".into(),
+        },
+        crate::settings::QuickReply {
+            title: "Price".into(),
+            text: "It is 10.\nThanks!".into(),
+        },
+    ];
+    crate::settings::save(app, &settings).map_err(|e| e.to_string())?;
+    let list = "document.querySelector('[data-zeph=quick-replies]')";
+    eval(app, &lead, "document.body.insertAdjacentHTML('beforeend','<div id=main><footer style=\"position:fixed;bottom:0;width:600px;height:50px\"><div id=smoke-box contenteditable=true></div></footer></div>');window.__key=(e,key)=>e.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,composed:true,cancelable:true}));true")?;
+    let opened = wait_until(|| {
+        is(&lead, &format!("(b=>{{b.focus();b.dispatchEvent(new FocusEvent('focusin',{{bubbles:true}}));{list}||__key(b,'/');return !!{list}}})(document.getElementById('smoke-box'))"))
+    });
+    let picked = is(&lead, &format!("(i=>{{i.value='pri';i.dispatchEvent(new Event('input'));const one={list}.shadowRoot.querySelectorAll('li').length===1;__key(i,'Enter');return one&&!{list}}})({list}.shadowRoot.querySelector('input'))"));
+    let text = eval(
+        app,
+        &lead,
+        "document.getElementById('smoke-box').innerText.trim()",
+    )?;
+    eval(app, &lead, "document.getElementById('main').remove();true")?;
+    let replies = json!({"test":"quick_reply_fills_the_message_box","pass":opened&&picked&&text.contains("It is 10.")&&text.contains("Thanks!"),"opened":opened,"picked":picked,"text":text});
+    Ok(vec![whats_new, toggle, blur, replies])
 }
 /// The mode menu of the account bar: opened from its button, each way to close it.
 #[cfg(windows)]

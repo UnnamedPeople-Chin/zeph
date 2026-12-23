@@ -87,6 +87,7 @@ fn main() {
             "set_auto_unlock",
             "open_privacy_blur",
             "whats_new_seen",
+            "quick_replies",
             // settings window and lock screen
             "get_lock_status",
             // lock screen

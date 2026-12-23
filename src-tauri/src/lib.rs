@@ -305,6 +305,7 @@ pub fn run() {
             commands::set_auto_unlock,
             commands::open_privacy_blur,
             commands::whats_new_seen,
+            commands::quick_replies,
             commands::unlock_password,
             commands::unlock_biometric,
             commands::reset_app_lock,

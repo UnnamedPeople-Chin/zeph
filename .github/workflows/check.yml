@@ -98,6 +98,8 @@ jobs:
 
       - name: privacy blur tests
         run: node --test src-tauri/resources/privacy.test.mjs
+      - name: quick reply tests
+        run: node --test src-tauri/resources/quick-replies.test.mjs
       - name: app-banner hook tests
         run: node --test src-tauri/resources/upsell.test.mjs
       - name: WhatsApp page look tests

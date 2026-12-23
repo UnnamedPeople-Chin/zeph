@@ -561,6 +561,18 @@ pub fn whats_new_seen(app: tauri::AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+/// The saved texts, for the "/" list on WhatsApp's page. It may read them and
+/// nothing else: they are written in Settings only.
+#[tauri::command]
+pub fn quick_replies(
+    window: tauri::Webview,
+    app: tauri::AppHandle,
+) -> Result<Vec<crate::settings::QuickReply>, String> {
+    crate::integration::remote(&window)?;
+    lock::require_unlocked(&app)?;
+    Ok(crate::settings::load(&app).quick_replies)
+}
+
 /// Show the log file in the system's file manager.
 #[tauri::command]
 pub fn open_log_folder(window: tauri::Webview, app: tauri::AppHandle) -> Result<(), String> {

@@ -6,6 +6,12 @@ Zeph shows them in **Settings → System → About Zeph** when an update is read
 
 ## Unreleased
 
+### Added
+
+- **Quick replies:** save texts you send often in **Settings → System → Quick
+  replies**, then type `/` in an empty message to pick one. Zeph fills in the
+  text and never sends it for you.
+
 ### Fixed
 
 - The logo in **About Zeph** shows again. It had been blank since 1.2.1.
