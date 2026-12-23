@@ -266,11 +266,19 @@
     typed.go.addEventListener("click", translateDraft);
     document.documentElement.append(h);
   }
+  // WhatsApp puts its own things above the box: bold and italic for selected text,
+  // and suggestions while an "@name" or ":emoji" is typed.
+  function taken(box) {
+    var s = window.getSelection();
+    if (!s || !s.anchorNode || !box.contains(s.anchorNode)) return false;
+    if (!s.isCollapsed) return true;
+    return s.anchorNode.nodeType === 3 && /(^|\s)[@:]\S*$/.test(s.anchorNode.nodeValue.slice(0, s.anchorOffset));
+  }
   // Above the message box, while there is text in it and the cursor is there.
   function placeDraft() {
     clearTimeout(again);
     var box = ready && draftBox(), at = document.activeElement;
-    var on = !!box && (box.contains(at) || !!typed && (at === typed.host || typed.busy)) && !!draftOf(box);
+    var on = !!box && (box.contains(at) || !!typed && (at === typed.host || typed.busy)) && !!draftOf(box) && !taken(box);
     if (!on) { if (typed) typed.host.hidden = true; return; }
     if (!typed) buildDraft();
     typed.host.hidden = false;
@@ -318,6 +326,7 @@
     check();
     placeDraft();
   }, true);
+  document.addEventListener("selectionchange", placeDraft);
   ["focusin", "focusout"].forEach(function (type) {
     document.addEventListener(type, function () { check(); setTimeout(placeDraft); });
   });
