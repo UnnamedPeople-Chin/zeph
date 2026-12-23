@@ -122,9 +122,6 @@ fn on_the_page(app: &AppHandle, a: &str, b: &str) -> Result<Vec<Value>, String> 
 #[cfg(windows)]
 fn translation(app: &AppHandle, page: &str) -> Result<Value, String> {
     use std::io::{Read, Write};
-    // An earlier run left its service set up.
-    let dir = app.path().app_config_dir().map_err(|e| e.to_string())?;
-    let _ = std::fs::remove_file(dir.join("ai.json"));
     let listener = std::net::TcpListener::bind("127.0.0.1:0").map_err(|e| e.to_string())?;
     let url = format!(
         "http://{}/v1",
@@ -370,6 +367,10 @@ fn fills_client(app: &AppHandle, label: &str) -> bool {
     rx.recv_timeout(Duration::from_secs(3)).unwrap_or(false)
 }
 pub fn start(app: &AppHandle) {
+    // An earlier run left its AI service set up; the pages must not see that.
+    if let Ok(dir) = app.path().app_config_dir() {
+        let _ = std::fs::remove_file(dir.join("ai.json"));
+    }
     let app = app.clone();
     std::thread::spawn(move || {
         std::thread::sleep(Duration::from_secs(8));
