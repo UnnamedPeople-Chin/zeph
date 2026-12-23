@@ -2,6 +2,7 @@
 mod accent;
 mod accountphoto;
 mod accounts;
+mod ai;
 mod appicon;
 mod applock;
 mod archive;
@@ -267,6 +268,8 @@ pub fn run() {
             commands::switch_account,
             commands::zoom_step,
             clipboard::paste_clipboard,
+            ai::translate_ready,
+            ai::translate_message,
             commands::get_settings,
             commands::set_settings,
             commands::open_settings,
@@ -283,6 +286,9 @@ pub fn run() {
             extensions::open_extension_options,
             commands::reset_app_icon,
             commands::list_accounts,
+            ai::get_ai,
+            ai::set_ai,
+            ai::test_ai,
             commands::add_account,
             commands::remove_account,
             commands::rename_account,

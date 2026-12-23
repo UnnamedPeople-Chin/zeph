@@ -203,6 +203,98 @@ fn drag_tab(app: &AppHandle) -> Result<Value, String> {
         json!({"test":"dragging_a_tab_saves_the_account_order","pass":ready&&saved&&drawn,"ready":ready,"saved":saved,"drawn":drawn}),
     )
 }
+/// An AI service on this computer, set up in Settings and used on a message: every
+/// step through the buttons, so also through the pages' permissions.
+#[cfg(windows)]
+fn translation(app: &AppHandle, page: &str) -> Result<Value, String> {
+    use std::io::{Read, Write};
+    // An earlier run left its service set up.
+    let dir = app.path().app_config_dir().map_err(|e| e.to_string())?;
+    let _ = std::fs::remove_file(dir.join("ai.json"));
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").map_err(|e| e.to_string())?;
+    let url = format!(
+        "http://{}/v1",
+        listener.local_addr().map_err(|e| e.to_string())?
+    );
+    let sent = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+    let log = sent.clone();
+    std::thread::spawn(move || {
+        for mut stream in listener.incoming().flatten() {
+            let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
+            let (mut request, mut part) = (Vec::new(), [0; 4096]);
+            while !request.ends_with(b"]}") && !request.ends_with(b"\"}") {
+                match stream.read(&mut part) {
+                    Ok(n) if n > 0 => request.extend_from_slice(&part[..n]),
+                    _ => break,
+                }
+            }
+            log.lock()
+                .unwrap()
+                .push(String::from_utf8_lossy(&request).into_owned());
+            let body = r#"{"choices":[{"message":{"content":"Halo dunia"}}]}"#;
+            let _ = write!(
+                stream,
+                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            );
+        }
+    });
+    let is = |label: &str, script: &str| eval(app, label, script).is_ok_and(|v| v == "true");
+    let button = "document.querySelector('[data-zeph=translate]')";
+    let message = "document.getElementById('smoke-message')";
+    let point = format!("{message}.dispatchEvent(new MouseEvent('mouseover',{{bubbles:true}}))");
+    eval(app, page, "document.body.insertAdjacentHTML('beforeend','<div id=main><div class=message-in><div data-pre-plain-text=x class=copyable-text><span id=smoke-message class=selectable-text>Hello world</span></div></div></div>');true")?;
+    eval(app, page, &format!("{point};true"))?;
+    std::thread::sleep(Duration::from_millis(500));
+    let off = is(page, &format!("!{button}"));
+
+    crate::sessions::open_panel(app, Some("main")).map_err(|e| e.to_string())?;
+    let ready = wait_until(|| {
+        is(
+            "settings",
+            "document.getElementById('ai_language').options.length>1",
+        )
+    });
+    eval(app, "settings", &format!("(f=>{{f('enabled').click();f('service').value='';f('service').dispatchEvent(new Event('change'));f('url').value='{url}';f('model').value='m';f('save').click()}})(n=>document.getElementById('ai_'+n));true"))?;
+    let set_up = wait_until(|| {
+        is(
+            "settings",
+            "document.getElementById('ai_note').textContent.includes('Halo dunia')",
+        )
+    });
+    eval(
+        app,
+        "settings",
+        "document.getElementById('back-to-chat').click();true",
+    )?;
+    let back = wait_until(|| !visible(app, "settings").unwrap_or(true));
+
+    // The page asks again at most every five seconds.
+    std::thread::sleep(Duration::from_secs(5));
+    let offered = wait_until(|| is(page, &format!("({point},!!{button}&&!{button}.hidden)")));
+    let only_the_test = sent.lock().unwrap().len() == 1;
+    eval(
+        app,
+        page,
+        &format!("{button}.shadowRoot.querySelector('button').click();true"),
+    )?;
+    let shown = wait_until(|| {
+        is(
+            page,
+            "document.querySelector('#main [data-zeph=translation]')?.textContent==='Halo dunia'",
+        )
+    });
+    let right_text = sent
+        .lock()
+        .unwrap()
+        .last()
+        .is_some_and(|r| r.contains("Hello world"));
+    eval(app, page, "document.getElementById('main').remove();true")?;
+    Ok(
+        json!({"test":"a_message_is_translated_once_a_service_is_set_up","pass":off&&ready&&set_up&&back&&offered&&only_the_test&&shown&&right_text,"off":off,"ready":ready,"set_up":set_up,"back":back,"offered":offered,"only_the_test":only_the_test,"shown":shown,"right_text":right_text}),
+    )
+}
+
 /// The mode menu of the account bar: opened from its button, each way to close it.
 #[cfg(windows)]
 fn mode_menu(app: &AppHandle) -> Result<Value, String> {
@@ -746,6 +838,7 @@ pub fn start(app: &AppHandle) {
             crate::dlog::log("smoke: on_the_page");
             let other = crate::accounts::window_label(&b.id);
             result.extend(on_the_page(&app, &label, &other)?);
+            result.push(translation(&app, &label)?);
             crate::sessions::detach(&app, &b.id)?;
             // Like the file preview: a window that is its own page.
             let data = app.path().app_data_dir().map_err(|e| e.to_string())?;

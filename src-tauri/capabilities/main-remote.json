@@ -20,6 +20,8 @@
     "allow-switch-account",
     "allow-zoom-step",
     "allow-paste-clipboard",
+    "allow-translate-ready",
+    "allow-translate-message",
     "notification:allow-is-permission-granted",
     "allow-integration-state",
     "allow-report-integration",

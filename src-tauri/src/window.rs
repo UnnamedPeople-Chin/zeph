@@ -174,6 +174,7 @@ macro_rules! account_webview {
                 ""
             })
             .initialization_script(MEDIA_JS)
+            .initialization_script(include_str!("../resources/translate.js"))
             .initialization_script(include_str!("../resources/privacy.js"))
             .initialization_script(include_str!("../resources/quick-replies.js"))
             .initialization_script(if crate::settings::load($app).hide_app_banner {

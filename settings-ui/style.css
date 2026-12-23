@@ -207,6 +207,13 @@ button.result:focus-visible { outline-offset: -3px; }
 .account-actions .account-colours-row button::after { content: ""; position: absolute; inset: 8px; border-radius: 50%; background: currentColor; }
 .account-actions .account-colours-row button[aria-checked="true"] { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--tint-fg); }
 .account-actions .account-colours-row button:focus-visible { background: var(--tint-bg); outline-offset: 5px; }
+.ai-form { display: grid; grid-template-columns: minmax(110px, max-content) minmax(0, 1fr); align-items: center; gap: 10px 16px; margin-top: 2px; padding: 16px; border-radius: 14px; background: var(--card); }
+.ai-form[hidden], .ai-form [hidden] { display: none; }
+.ai-form label { font-size: 13px; color: var(--dim); }
+.ai-form :is(input, select) { width: 100%; min-width: 0; }
+.ai-form .group-note { grid-column: 1 / -1; margin: 0; overflow-wrap: anywhere; }
+.ai-end { grid-column: 1 / -1; display: flex; justify-content: flex-end; }
+@media (max-width: 480px) { .ai-form { grid-template-columns: minmax(0, 1fr); gap: 6px; } }
 .add-row { display: flex; gap: 10px; margin-top: 16px; }
 .reply-form { display: grid; gap: 6px; margin: 2px 0 16px; padding: 16px; border-radius: 14px; background: var(--card); }
 .reply-form[hidden] { display: none; }
