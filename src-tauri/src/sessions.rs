@@ -1210,17 +1210,102 @@ pub fn sleep_idle(app: &AppHandle) {
             continue;
         }
         if view.close().is_ok() {
-            crate::lock::guard(&state(app).view_visibility).remove(&label);
-            crate::lock::guard(&state(app).last_seen).remove(&label);
-            crate::lock::guard(&state(app).fallback).remove(&label);
-            // A controls report still settling for this view is now moot.
-            crate::lock::guard(&state(app).controls_seq).remove(&label);
-            app.state::<crate::integration::Integration>()
-                .0
-                .lock()
-                .unwrap()
-                .remove(&label);
+            forget_view(app, &label);
             crate::dlog::log("sleep: idle account unloaded");
+        }
+    }
+}
+
+/// What was known about a view that is gone; the next one starts afresh.
+fn forget_view(app: &AppHandle, label: &str) {
+    forget_view_geometry(app, label);
+    crate::lock::guard(&state(app).last_seen).remove(label);
+    crate::lock::guard(&state(app).fallback).remove(label);
+    // A controls report still settling for this view is now moot.
+    crate::lock::guard(&state(app).controls_seq).remove(label);
+    app.state::<crate::integration::Integration>()
+        .0
+        .lock()
+        .unwrap()
+        .remove(label);
+}
+
+/// How long to wait before bringing back a page that stopped `times` in a row.
+#[cfg(any(windows, test))]
+fn wait_before_reopening(times: u32) -> std::time::Duration {
+    std::time::Duration::from_millis(match times {
+        0 | 1 => 300,
+        2 => 2_000,
+        3 => 10_000,
+        _ => 60_000,
+    })
+}
+
+/// An account's page stopped working. WebView2 leaves it blank for good: its
+/// browser has to be started again (`browser`), or only the page loaded again.
+#[cfg(windows)]
+pub fn page_stopped(app: &AppHandle, label: &str, browser: bool) {
+    use std::time::{Duration, Instant};
+    static STOPPED: Mutex<Option<HashMap<String, (Instant, u32)>>> = Mutex::new(None);
+    let times = {
+        let mut stopped = crate::lock::guard(&STOPPED);
+        let entry = stopped
+            .get_or_insert_with(HashMap::new)
+            .entry(label.to_string())
+            .or_insert((Instant::now(), 0));
+        if entry.0.elapsed() > Duration::from_secs(600) {
+            entry.1 = 0;
+        }
+        *entry = (Instant::now(), entry.1 + 1);
+        entry.1
+    };
+    let (app, label) = (app.clone(), label.to_string());
+    // Off this thread: the caller is a handler of the view that is replaced.
+    std::thread::spawn(move || {
+        std::thread::sleep(wait_before_reopening(times));
+        let handle = app.clone();
+        let _ = app.run_on_main_thread(move || {
+            if browser {
+                reopen(&handle, &label);
+            } else if let Some(view) = handle.get_webview(&label) {
+                let _ = view.reload();
+            }
+        });
+    });
+}
+
+#[cfg(windows)]
+fn reopen(app: &AppHandle, label: &str) {
+    let account = accounts::id_from_label(label).and_then(|id| {
+        let all = accounts::load(app).accounts;
+        all.into_iter().find(|a| a.id == id)
+    });
+    // Removed meanwhile.
+    let Some(account) = account else { return };
+    let old = app.get_webview(label);
+    let Some(parent) = old
+        .as_ref()
+        .map(|v| v.window())
+        .or_else(|| app.get_window("main"))
+    else {
+        return;
+    };
+    if let Some(old) = old {
+        let _ = old.close();
+    }
+    forget_view(app, label);
+    match crate::window::build_account_view(app, &parent, &account) {
+        Ok(view) => {
+            set_view_visible(app, &view, false);
+            crate::lock::guard(&state(app).last_seen)
+                .insert(label.to_string(), std::time::Instant::now());
+            layout(app, parent.label());
+            crate::integration::broadcast(app);
+            crate::dlog::log("account view: opened again");
+        }
+        Err(e) => {
+            crate::dlog::log(&format!("account view: not opened again: {e}"));
+            page_stopped(app, label, true);
         }
     }
 }
@@ -1391,6 +1476,14 @@ mod sleep_tests {
         // A chosen account is never replaced.
         assert!(!takes_main_slot(false, false));
         assert!(!takes_main_slot(false, true));
+    }
+
+    #[test]
+    fn a_page_that_keeps_stopping_is_opened_again_less_often() {
+        let waits: Vec<_> = (1..6).map(wait_before_reopening).collect();
+        assert!(waits[0].as_millis() < 1000);
+        assert!(waits.windows(2).all(|w| w[0] <= w[1]));
+        assert_eq!(waits[4].as_secs(), 60);
     }
 
     #[test]
