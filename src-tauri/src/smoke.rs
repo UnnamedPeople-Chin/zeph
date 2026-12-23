@@ -229,6 +229,53 @@ fn mode_menu(app: &AppHandle) -> Result<Value, String> {
         json!({"test":"mode_menu_opens_from_its_button_and_closes","pass":inside&&page.contains("\\\"plain\\\":true,\\\"fits\\\":true")&&page.contains("\\\"modes\\\":4")&&expanded&&moved=="\"focus\""&&chosen&&escaped&&collapsed&&left&&toggled&&settings==[true,true],"inside":inside,"at":[at.x-from.x,at.y-from.y,size.width,size.height],"page":page,"expanded":expanded,"moved":moved,"chosen":chosen,"escaped":escaped,"collapsed":collapsed,"left":left,"toggled":toggled,"settings":settings,"open_ms":[first as u64,second as u64]}),
     )
 }
+/// ZEPH_SMOKE_EXTENSION is the folder of an extension to run the test with, such
+/// as scripts/smoke-extension, which asks for every page and marks what it gets.
+fn has_probe(app: &AppHandle, label: &str) -> bool {
+    let mark = "document.documentElement.dataset.zephProbe==='1'";
+    eval(app, label, mark).is_ok_and(|v| v == "true")
+}
+fn extension_slot(app: &AppHandle) -> Result<Option<String>, String> {
+    let panel = app.get_webview("settings").ok_or("missing local panel")?;
+    let view = crate::extensions::extensions_overview(panel, app.clone())?;
+    let view = serde_json::to_value(view).map_err(|e| e.to_string())?;
+    Ok(view["items"][0]["slot"].as_str().map(str::to_string))
+}
+/// An extension runs on every account and on none of Zeph's own pages. Without one
+/// the same checks show that nothing is loaded, also after a run that had it.
+fn extensions(app: &AppHandle, accounts: [&str; 2]) -> Result<Vec<Value>, String> {
+    let dir = std::env::var_os("ZEPH_SMOKE_EXTENSION").map(std::path::PathBuf::from);
+    let probe = dir.as_ref().is_some_and(|d| d.ends_with("smoke-extension"));
+    let panel = app.get_webview("settings").ok_or("missing local panel")?;
+    let on_accounts = wait_until(|| accounts.iter().all(|a| has_probe(app, a) == probe));
+    let on_ours = ["settings", "shell-main"].map(|l| has_probe(app, l));
+    let view = crate::extensions::extensions_overview(panel.clone(), app.clone())?;
+    let view = serde_json::to_value(view).map_err(|e| e.to_string())?;
+    let listed = match &dir {
+        Some(_) => view["enabled"] == true && view["items"][0]["state"] == "on",
+        None => view["enabled"] == false,
+    };
+    let mut checks = vec![
+        json!({"test":"extension_only_on_accounts","pass":on_accounts&&on_ours==[false,false]}),
+        json!({"test":"extension_list_matches_what_runs","pass":listed&&view["restart"]==false,"view":view}),
+    ];
+    if let (true, Some(slot)) = (probe, extension_slot(app)?) {
+        let label = crate::extensions::OPTIONS_LABEL;
+        // Twice: the second one takes the place of the first.
+        for _ in 0..2 {
+            let open = crate::extensions::open_extension_options;
+            tauri::async_runtime::block_on(open(panel.clone(), app.clone(), slot.clone()))?;
+        }
+        let title = "document.title==='Zeph smoke probe'&&location.protocol==='chrome-extension:'";
+        let opened = wait_until(|| eval(app, label, title).is_ok_and(|v| v == "true"));
+        eval(app, label, "window.__denied=0;(window.__TAURI__?window.__TAURI__.core.invoke('get_settings'):Promise.reject()).then(()=>window.__denied=1,()=>window.__denied=2);true")?;
+        let denied =
+            wait_until(|| eval(app, label, "window.__denied===2").is_ok_and(|v| v == "true"));
+        checks.push(json!({"test":"extension_options_open_without_app_access","pass":opened&&denied,"opened":opened,"denied":denied}));
+        crate::extensions::close_options(app);
+    }
+    Ok(checks)
+}
 fn fills_client(app: &AppHandle, label: &str) -> bool {
     let handle = app.clone();
     let label = label.to_string();
@@ -365,6 +412,7 @@ pub fn start(app: &AppHandle) {
             result.push(json!({"test":"local_panel_same_window","pass":app.get_webview("settings").is_some_and(|v|v.window().label()=="main"&&crate::integration::trusted_local(&v))}));
             crate::dlog::log("smoke: local_panel_loaded");
             result.push(json!({"test":"local_panel_loaded","pass":eval(&app,"settings","document.querySelectorAll('.group').length>=7")?=="true"}));
+            result.extend(extensions(&app, [&label, &second_label])?);
             crate::sessions::close_panel(&app);
             crate::sessions::activate(&app, &label);
             eval(&app,&label,"window.__smokeDenied=null;window.__TAURI__.core.invoke('get_settings').then(()=>window.__smokeDenied=false,()=>window.__smokeDenied=true)")?;
@@ -612,6 +660,13 @@ pub fn start(app: &AppHandle) {
             let other = crate::accounts::window_label(&b.id);
             result.extend(on_the_page(&app, &label, &other)?);
             crate::sessions::detach(&app, &b.id)?;
+            // Like the file preview: a window that is its own page.
+            let data = app.path().app_data_dir().map_err(|e| e.to_string())?;
+            let page = tauri::WebviewUrl::App("preview.html".into());
+            let own = tauri::WebviewWindowBuilder::new(&app, "preview", page)
+                .data_directory(data.join("management"))
+                .build()
+                .map_err(|e| e.to_string())?;
             crate::lock::lock_now(&app);
             if !wait_until(|| {
                 !crate::lock::is_unlocked(&app)
@@ -636,6 +691,9 @@ pub fn start(app: &AppHandle) {
             }) {
                 return Err("lock UI not ready".into());
             }
+            result.push(
+                json!({"test":"no_extension_on_the_lock_screen","pass":!has_probe(&app,"lock")}),
+            );
             result.push(json!({"test":"accent_reaches_lock_screen","pass":wait_until(||accent_is_iris("lock"))}));
             let lock_view = app.get_webview("lock").ok_or("missing lock view")?;
             result.push(json!({"test":"disabled_biometric_cannot_unlock","pass":crate::commands::unlock_biometric(lock_view,app.clone()).is_err()&&!crate::lock::is_unlocked(&app)}));
@@ -655,6 +713,7 @@ pub fn start(app: &AppHandle) {
             let shown = eval(&app, "lock", "document.getElementById('error').textContent").ok();
             result.push(json!({"test":"wrong_password_keeps_locked_portuguese_feedback","pass":wrong&&!crate::lock::is_unlocked(&app),"shown":shown}));
             eval(&app,"lock","document.getElementById('password').value='smoke-new';document.getElementById('unlock').click();true")?;
+            let hidden = !own.is_visible().unwrap_or(true);
             let unlocked = wait_until(|| {
                 crate::lock::is_unlocked(&app)
                     && app
@@ -677,6 +736,9 @@ pub fn start(app: &AppHandle) {
                 .lock()
                 .unwrap()
                 .clone();
+            let back = own.is_visible().unwrap_or(false) && visible(&app, "preview")?;
+            result.push(json!({"test":"own_window_hides_with_the_lock_and_comes_back","pass":hidden&&back,"hidden":hidden,"back":back}));
+            own.destroy().map_err(|e| e.to_string())?;
             result.push(json!({"test":"correct_password_restores_pending_account","pass":unlocked&&pending,"unlocked":crate::lock::is_unlocked(&app),"detached_shown":app.get_window(&format!("detached-{}",b.id)).map(|w|w.is_visible().unwrap_or(false)),"active":active,"expected":target}));
             crate::dlog::log("smoke: reattach after authentication begin");
             crate::sessions::attach(&app, &b.id)?;
@@ -801,6 +863,13 @@ pub fn start(app: &AppHandle) {
             ))?;
             crate::dlog::log("smoke: disable_clears_hash_and_biometrics");
             result.push(json!({"test":"disable_clears_hash_and_biometrics","pass":crate::applock::load(&app)==crate::applock::AppLockConfig::default()}));
+
+            if let Some(slot) = extension_slot(&app)? {
+                let panel = app.get_webview("settings").ok_or("missing local panel")?;
+                let left = crate::extensions::remove_extension(panel, app.clone(), slot)?;
+                let left = serde_json::to_value(left).map_err(|e| e.to_string())?;
+                result.push(json!({"test":"a_removed_extension_leaves_the_list","pass":left["items"]==json!([])&&left["restart"]==crate::extensions::active()}));
+            }
 
             // Isolated, finite stall validates the diagnostic path itself.
             let (tx, rx) = std::sync::mpsc::channel();

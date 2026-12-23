@@ -739,7 +739,7 @@ pub(crate) fn build_account_view(
         if account.id != "default" {
             builder = builder.data_directory(accounts::profile_dir(app, &account.id)?);
         }
-        builder
+        builder.browser_extensions_enabled(crate::extensions::active())
     };
     #[cfg(not(windows))]
     let builder = apply_view_isolation(builder, account, app);
@@ -757,7 +757,12 @@ pub(crate) fn build_account_view(
     {
         let handle = app.clone();
         let view_label = label.clone();
-        view.with_webview(move |platform| enable_media_windows(platform, handle, view_label))?;
+        view.with_webview(move |platform| {
+            if crate::extensions::active() {
+                crate::extensions::sync(&handle, &platform);
+            }
+            enable_media_windows(platform, handle, view_label)
+        })?;
     }
     #[cfg(not(windows))]
     {

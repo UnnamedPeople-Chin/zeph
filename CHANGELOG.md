@@ -6,8 +6,23 @@ Zeph shows them in **Settings → System → About Zeph** when an update is read
 
 ## Unreleased
 
+### Added
+
+- **Chrome extensions, experimental and only on Windows**: turn them on in
+  **Settings → System → Extensions** and add the folder of an extension that
+  works on WhatsApp Web. Off by default, because an extension can read every
+  chat. Extensions run on WhatsApp's pages only, never in Settings or on the
+  lock screen.
+
+### Changed
+
+- On Windows, the lock screen has its own browser profile instead of sharing the
+  one of the main account.
+
 ### Fixed
 
+- On Windows, a file preview or call window that was open while Zeph locked no
+  longer comes back blank after unlocking.
 - The logo in **About Zeph** shows again. It had been blank since 1.2.1.
 
 ## 1.2.3 — 2026-12-22

@@ -156,11 +156,16 @@ The app is not signed by Apple. Move it to Applications, then run this once in T
 xattr -dr com.apple.quarantine /Applications/Zeph.app
 ```
 
+#### Can I use Chrome extensions?
+On Windows, as an experiment that is off by default. Turn it on in **Settings → System → Extensions**, choose the extension's folder (extracted from its ZIP) and restart Zeph. It has to be an extension that works on WhatsApp Web without a button in Chrome's toolbar, because Zeph has no such toolbar.
+
+An extension can read all your chats, send them somewhere else and act in your name, so only add ones you trust. macOS and Linux use another browser engine, which cannot load them.
+
 #### Can Zeph read my messages?
-Zeph has no server of its own. Your chats go straight between your computer and WhatsApp, as in a browser. Apart from WhatsApp, Zeph only contacts GitHub to look for updates. A problem report is text that you read first and paste into GitHub yourself.
+Zeph has no server of its own. Your chats go straight between your computer and WhatsApp, as in a browser. Apart from WhatsApp, Zeph only contacts GitHub to look for updates. An extension you add yourself has its own rules. A problem report is text that you read first and paste into GitHub yourself.
 
 #### Could WhatsApp ban my account for using it?
-Zeph opens WhatsApp's own web page and never sends messages by itself. It is still an unofficial app, though, and WhatsApp alone decides about accounts, so nobody can promise you anything.
+Zeph opens WhatsApp's own web page and never sends messages by itself. An extension could, so avoid any that send in bulk or reply on their own. It is still an unofficial app, though, and WhatsApp alone decides about accounts, so nobody can promise you anything.
 
 #### How many accounts can I use?
 Zeph sets no limit. Each account counts as one linked device on its phone, and WhatsApp allows four of those per number.
@@ -177,7 +182,8 @@ No. WhatsApp only signs linked devices out when the phone has not been used for 
 - **Di mana pengaturan Zeph?** Klik ikon roda gigi di sebelah judul daftar chat. Roda gigi di kiri bawah itu milik WhatsApp. Di macOS bisa juga lewat menu **Zeph → Settings…** (`Cmd+,`), atau klik kanan ikon Zeph di kanan atas layar.
 - **Kenapa tampilan di Mac atau Linux berbeda?** Awalnya tiap akun punya jendela sendiri. Nyalakan **Settings → Accounts → Show all accounts in one window**, tutup Zeph, lalu buka lagi. Di Mac, fitur ini dan multi akun butuh macOS 14 ke atas.
 - **macOS tidak mau membuka Zeph?** Pindahkan ke Applications, lalu jalankan perintah `xattr` di atas sekali saja.
-- **Apakah Zeph bisa membaca chat saya?** Zeph tidak punya server sendiri. Chat Anda langsung antara komputer dan WhatsApp, seperti di browser. Selain WhatsApp, Zeph hanya menghubungi GitHub untuk mengecek pembaruan.
+- **Apakah Zeph bisa membaca chat saya?** Zeph tidak punya server sendiri. Chat Anda langsung antara komputer dan WhatsApp, seperti di browser. Selain WhatsApp, Zeph hanya menghubungi GitHub untuk mengecek pembaruan. Ekstensi yang Anda tambahkan sendiri punya aturannya sendiri.
+- **Bisa pakai ekstensi Chrome?** Bisa di Windows, masih eksperimental dan mati dari awal. Nyalakan di **Settings → System → Extensions**, pilih folder ekstensinya, lalu mulai ulang Zeph. Ekstensi bisa membaca semua chat Anda, jadi tambahkan hanya yang Anda percaya.
 - **Bisa kena ban?** Zeph membuka halaman WhatsApp Web asli dan tidak pernah mengirim pesan sendiri. Tapi Zeph tetap aplikasi tidak resmi, dan keputusan soal akun ada di WhatsApp, jadi tidak ada yang bisa menjamin.
 - **Bisa berapa akun?** Zeph tidak membatasi. Tiap akun dihitung sebagai satu perangkat tertaut, dan WhatsApp mengizinkan empat per nomor.
 - **Apakah HP harus tetap menyala?** Tidak. WhatsApp hanya mengeluarkan perangkat tertaut kalau HP tidak dipakai selama 14 hari.
