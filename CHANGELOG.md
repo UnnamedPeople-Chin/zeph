@@ -44,6 +44,12 @@ Zeph shows them in **Settings → System → About Zeph** when an update is read
   accounts. It used to repeat the count of the account you were looking at.
 - On Windows, a file preview or call window that was open while Zeph locked no
   longer comes back blank after unlocking.
+### Fixed
+
+- **Blank account after a crash:** if the browser engine behind an account stops
+  on Windows, Zeph now opens that account again by itself. Before, it stayed
+  blank until Zeph was restarted. An account waking up from sleep also gets the
+  right size.
 
 ## 1.2.4 — 2026-12-23
 

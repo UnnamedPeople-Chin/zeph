@@ -582,6 +582,39 @@ pub fn start(app: &AppHandle) {
             crate::sessions::attach(&app, &a.id)?;
             crate::dlog::log("smoke: reattach_preserves_view");
             result.push(json!({"test":"reattach_preserves_view","pass":app.get_webview(&label).unwrap().window().label()=="main"&&eval(&app,&label,"window.__zephSmokeToken==='same-live-view'")?=="true"}));
+            #[cfg(windows)]
+            for (test, method) in [
+                ("a_crashed_browser_is_started_again", "Browser.crash"),
+                ("a_crashed_page_is_loaded_again", "Page.crash"),
+            ] {
+                eval(&app, &label, "window.__zephSmokeToken='before-the-crash'")?;
+                app.get_webview(&label)
+                    .ok_or("missing view")?
+                    .with_webview(move |v| {
+                        let done = webview2_com::CallDevToolsProtocolMethodCompletedHandler::create(
+                            Box::new(|_, _| Ok(())),
+                        );
+                        let method = windows::core::HSTRING::from(method);
+                        // SAFETY: the UI thread that owns the view.
+                        unsafe {
+                            if let Ok(core) = v.controller().CoreWebView2() {
+                                let _ = core.CallDevToolsProtocolMethod(
+                                    &method,
+                                    windows::core::w!("{}"),
+                                    &done,
+                                );
+                            }
+                        }
+                    })
+                    .map_err(|e| e.to_string())?;
+                let back = (0..4).any(|_| wait_until(|| {
+                    eval(&app, &label, "location.host==='web.whatsapp.com'&&!window.__zephSmokeToken&&document.readyState==='complete'")
+                        .is_ok_and(|v| v == "true")
+                }));
+                let shown = visible(&app, &label).unwrap_or(false) && fills_client(&app, &label);
+                crate::dlog::log(&format!("smoke: {test}"));
+                result.push(json!({"test":test,"pass":back&&shown,"back":back,"shown":shown}));
+            }
             let second_label = crate::accounts::window_label(&b.id);
             crate::sessions::activate(&app, &label);
             eval(
