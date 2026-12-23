@@ -24,6 +24,8 @@
     "allow-list-accounts",
     "allow-get-ai",
     "allow-set-ai",
+    "allow-ai-models",
+    "allow-open-ai-page",
     "allow-test-ai",
     "allow-add-account",
     "allow-remove-account",

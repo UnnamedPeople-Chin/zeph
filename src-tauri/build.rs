@@ -42,6 +42,7 @@ fn main() {
             "paste_clipboard",
             "translate_ready",
             "translate_message",
+            "translate_draft",
             "summarize_chat",
             // preview window
             "get_preview_data",
@@ -74,6 +75,8 @@ fn main() {
             "get_ai",
             "set_ai",
             "test_ai",
+            "ai_models",
+            "open_ai_page",
             "add_account",
             "remove_account",
             "rename_account",

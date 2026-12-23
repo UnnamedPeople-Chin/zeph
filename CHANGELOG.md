@@ -15,7 +15,11 @@ Zeph shows them in **Settings → System → About Zeph** when an update is read
   **Translate**, or Alt+T. It uses an AI service of your own: Ollama, which keeps
   messages on your computer, or Gemini, OpenAI, Groq, OpenRouter and the like with
   your API key. Off until you set it up in **Settings → System →
-  Translation and summaries**.
+  Translation and summaries**, which explains how to get a key from each service
+  and lists its models.
+- **Translate what you write:** with text in the message box, **Translate into**
+  (Alt+Shift+T) puts it in the language you choose. Ctrl+Z brings your text back,
+  and nothing is sent until you send it.
 - **Summarize a chat:** next to it, **Summarize from here** (Alt+S) sums up that
   message and the ones after it.
 - **Chrome extensions, experimental and only on Windows**: turn them on in

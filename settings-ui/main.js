@@ -750,19 +750,98 @@ async function loadAccounts() {
 const AI_LANGUAGES = ["en", "id", "es", "pt-BR", "ar", "zh-CN", "ja", "ko", "ru", "fr", "de", "tr", "vi", "th", "hi"];
 const aiField = (name) => document.getElementById("ai_" + name);
 let aiSaved = { enabled: false, url: "", has_key: false };
+// How to get started with each service, for someone who never had an API key. What it
+// says about prices and privacy is from the services' own pages (December 2026).
+const AI_KEY_STEPS = [
+  "Abra a página de chaves e entre na sua conta, ou crie uma.",
+  "Crie uma chave de API. Se pedir um nome, escreva Zeph.",
+  "Copie a chave, cole no campo abaixo e escolha um modelo.",
+];
+const AI_ABOUT = {
+  "http://localhost:11434/v1": "Grátis e sem conta. O modelo ocupa alguns GB no disco e usa a memória do computador.",
+  "https://generativelanguage.googleapis.com/v1beta/openai": "Tem um nível gratuito. Nele, o Google pode usar os textos enviados para melhorar seus produtos, e pessoas podem lê-los. Não use com conversas particulares.",
+  "https://api.openai.com/v1": "É pago à parte: a assinatura do ChatGPT não inclui a API.",
+  "https://api.groq.com/openai/v1": "Tem um plano gratuito com limite de uso.",
+  "https://openrouter.ai/api/v1": "Os modelos com “:free” no nome são gratuitos, com limite diário.",
+};
 
 function aiUrl() { return aiField("service").value || aiField("url").value.trim(); }
 
+function aiLocal() { return /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])([:/]|$)/i.test(aiUrl()); }
+function aiKeySaved() { return aiSaved.has_key && aiSaved.url === aiUrl(); }
+
 function syncAi() {
   const own = !aiField("service").value;
-  const local = /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])([:/]|$)/i.test(aiUrl());
+  const local = aiLocal();
   aiField("form").hidden = !aiField("enabled").checked;
   document.querySelectorAll(".ai-url").forEach((e) => { e.hidden = !own; });
   document.querySelectorAll(".ai-key").forEach((e) => { e.hidden = local; });
-  aiField("key").placeholder = aiSaved.has_key && aiSaved.url === aiUrl() ? t("Chave salva") : "";
+  aiField("key").placeholder = aiKeySaved() ? t("Chave salva") : "";
   aiField("where").textContent = local
     ? "As mensagens ficam neste computador. O serviço precisa estar aberto e o modelo já baixado."
     : "As mensagens escolhidas são enviadas a esse serviço, pela sua conta e com os preços e as regras dele. Um resumo inclui os nomes de quem escreveu.";
+}
+
+function showAiGuide() {
+  const service = aiField("service").value;
+  const local = aiLocal();
+  aiField("guide").hidden = !service;
+  if (!service) return;
+  aiField("guide").open = !aiKeySaved() && !(local && aiSaved.enabled);
+  aiField("guide_title").textContent = local ? "Como preparar o Ollama" : "Como conseguir uma chave de API";
+  const steps = local
+    ? ["Baixe e instale o Ollama.", "Abra o Terminal e rode este comando:", "Quando terminar, escolha o modelo abaixo."]
+    : AI_KEY_STEPS;
+  aiField("steps").replaceChildren(...steps.map((step, i) => {
+    const li = document.createElement("li");
+    li.append(step);
+    if (local && i === 1) {
+      const code = document.createElement("code");
+      code.translate = false;
+      code.append("ollama pull gemma3");
+      li.append(" ", code);
+    }
+    return li;
+  }));
+  aiField("page").textContent = local ? "Baixar o Ollama" : "Abrir a página de chaves";
+  aiField("about").textContent = AI_ABOUT[service];
+}
+
+// The service's own list, so nobody has to know what its models are called.
+let aiListed = "";
+async function listAi() {
+  const url = aiUrl();
+  const key = aiField("key").value.trim();
+  if (!url || !(aiLocal() || key || aiKeySaved())) return;
+  const asked = url + "\n" + key;
+  if (asked === aiListed) return;
+  aiListed = asked;
+  aiField("note").textContent = "Buscando os modelos…";
+  try {
+    const list = await invoke("ai_models", { change: aiForm(false) });
+    if (asked !== aiListed) return;
+    aiField("models").replaceChildren(...list.map((name) => new Option("", name)));
+    const model = aiField("model");
+    if (!model.value.trim() && list.length) {
+      model.value = list.find((n) => n === "gemini-flash-latest") || list.find((n) => /:free$/.test(n)) || list.find((n) => /-mini$/.test(n)) || list[0];
+    }
+    aiField("note").textContent = t("Modelos encontrados: {0}. Apague o campo para ver todos.", [list.length]);
+  } catch (error) {
+    if (asked !== aiListed) return;
+    aiListed = "";
+    aiField("note").textContent = String(error);
+  }
+}
+
+function changeAiService() {
+  const saved = aiSaved.url === aiUrl();
+  aiListed = "";
+  aiField("key").value = "";
+  aiField("model").value = saved ? aiSaved.model : "";
+  aiField("models").replaceChildren();
+  aiField("note").textContent = "";
+  syncAi();
+  showAiGuide();
 }
 
 async function loadAi() {
@@ -778,6 +857,7 @@ async function loadAi() {
   aiField("key").value = "";
   aiField("language").value = aiSaved.language;
   syncAi();
+  showAiGuide();
 }
 
 function fillAiLanguages() {
@@ -792,11 +872,11 @@ function fillAiLanguages() {
   aiField("language").value = chosen;
 }
 
-function storeAi(enabled) {
-  return invoke("set_ai", { change: {
+function aiForm(enabled) {
+  return {
     enabled, url: aiUrl() || aiSaved.url, model: aiField("model").value, language: aiField("language").value,
     key: aiField("key").value.trim() || null,
-  } });
+  };
 }
 
 async function saveAi(e) {
@@ -804,7 +884,8 @@ async function saveAi(e) {
   aiField("save").disabled = true;
   aiField("note").textContent = "Testando…";
   try {
-    await storeAi(true);
+    aiListed = ""; // A list still on its way must not write over the result.
+    await invoke("set_ai", { change: aiForm(true) });
     await loadAi();
     aiField("note").textContent = t("Funcionou: {0}", [await invoke("test_ai")]);
   } catch (error) {
@@ -817,7 +898,7 @@ async function saveAi(e) {
 async function toggleAi() {
   aiField("note").textContent = "";
   syncAi();
-  if (aiField("enabled").checked) { aiField("model").focus(); return; }
+  if (aiField("enabled").checked) { aiField("service").focus(); return; }
   if (!aiSaved.enabled) return;
   try {
     await invoke("set_ai", { change: { enabled: false, url: aiSaved.url, model: aiSaved.model, language: aiSaved.language, key: null } });
@@ -890,7 +971,13 @@ window.addEventListener("DOMContentLoaded", () => {
   document.getElementById("reply_form").addEventListener("submit", saveReply);
   loadAi().catch((e) => { aiField("note").textContent = String(e); });
   aiField("enabled").addEventListener("change", toggleAi);
-  aiField("service").addEventListener("change", () => { aiField("key").value = ""; aiField("note").textContent = ""; syncAi(); });
+  aiField("service").addEventListener("change", changeAiService);
+  aiField("page").addEventListener("click", () => {
+    invoke("open_ai_page", { service: aiField("service").value }).catch((e) => { aiField("note").textContent = String(e); });
+  });
+  aiField("key").addEventListener("change", listAi);
+  aiField("key").addEventListener("paste", () => setTimeout(listAi));
+  aiField("model").addEventListener("focus", listAi);
   aiField("url").addEventListener("input", syncAi);
   aiField("form").addEventListener("submit", saveAi);
   renderContributors();

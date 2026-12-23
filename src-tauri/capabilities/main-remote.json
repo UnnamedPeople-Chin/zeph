@@ -21,6 +21,7 @@
     "allow-zoom-step",
     "allow-paste-clipboard",
     "allow-translate-ready",
+    "allow-translate-draft",
     "allow-translate-message",
     "allow-summarize-chat",
     "notification:allow-is-permission-granted",
