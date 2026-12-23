@@ -11,7 +11,8 @@ Zeph shows them in **Settings → System → About Zeph** when an update is read
 - **Glass background.** A fifth choice in Settings → Look → Background: see-
   through surfaces over soft light in your accent color, for the account bar,
   menus, Settings, the lock screen and Zeph's panels, with a slider for its
-  strength. Your chats stay solid so they are easy to read. Dark theme only.
+  strength. WhatsApp's page gets a softer version of the light, and message
+  bubbles stay solid so they are easy to read. Dark theme only.
 
 ### Fixed
 

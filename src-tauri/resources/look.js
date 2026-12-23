@@ -92,15 +92,45 @@
   // colours there. Finds the classes of the default theme by its green (the names
   // are generated); a chat theme the user picked has other colours and stays.
   var scanned = new WeakMap();
+  // The Glass background also finds the classes that paint WhatsApp's large
+  // surfaces: the page and its panels, and the bars around a chat.
+  var LIT = {
+    "var(--WDS-surface-default)": "page", "var(--WDS-background-wash-plain)": "page", "var(--WDS-background-wash-inset)": "page",
+    "var(--WDS-systems-chat-background-wallpaper)": "page",
+    "var(--WDS-components-surface-nav-bar)": "bar", "var(--WDS-systems-chat-surface-tray)": "bar"
+  };
+  // Glass, on WhatsApp's page: the light of settings-ui/glass.css at half strength,
+  // for the dim text on it. It is drawn on each surface and lined up with the
+  // window, so all of them show one light and stay solid: a panel that opens over
+  // the chat list hides it. Bubbles have colours of their own and get none. A row
+  // is moved by a transform, which the light cannot follow, so rows get none either.
+  function light() {
+    var a = rgb((ACCENTS[look.accent] || ACCENTS.breeze)[0]), g = look.glass || 0.6, page = [], bar = [];
+    function glow(shape, share) {
+      return "radial-gradient(" + shape + ",rgba(" + a + "," + (share * g).toFixed(3) + "),rgba(" + a + ",0))";
+    }
+    Array.prototype.forEach.call(document.styleSheets || [], function (sheet) {
+      try { var lit = themeRules(sheet).lit; page = page.concat(lit.page); bar = bar.concat(lit.bar); } catch (e) { /* as in defaultThemes */ }
+    });
+    var glows = glow("70% 60% at 0% 0%", 0.24) + "," + glow("60% 70% at 100% 100%", 0.17), veil = "rgba(255,255,255," + (0.06 * g).toFixed(3) + ")";
+    return [[page, glows], [bar, "linear-gradient(" + veil + "," + veil + ")," + glows]].map(function (part) {
+      return part[0].length ? ":where(" + part[0].join(",") + "):where(:not([role=row] *)){background-image:" + part[1] + ";background-attachment:fixed}" : "";
+    }).join("");
+  }
   function themeRules(sheet) {
     var found = scanned.get(sheet);
     if (found) return found;
     found = [];
-    (function walk(rules) {
+    found.lit = { page: [], bar: [] };
+    (function walk(rules, media) {
       for (var i = 0; i < rules.length; i++) {
         var r = rules[i];
         if (r.style && r.style.getPropertyValue("--WDS-systems-bubble-surface-outgoing")) found.push(r);
-        else if (r.cssRules && r.cssRules.length) walk(r.cssRules);
+        else if (r.cssRules && r.cssRules.length) walk(r.cssRules, media || r.media);
+        else if (r.style && r.selectorText && !media) {
+          var paints = LIT[r.style.getPropertyValue("background-color")];
+          if (paints && r.selectorText.indexOf("::") < 0) found.lit[paints].push(r.selectorText);
+        }
       }
     })(sheet.cssRules);
     scanned.set(sheet, found);
@@ -138,7 +168,8 @@
     // theme's classes above, which can be the viewer's too.
     text += "}:is(#zeph,[data-animate-status-viewer],[data-testid=status-viewer-page]){" +
       "--WDS-surface-elevated-emphasized:rgb(" + rgb(surfaces()[0]) + ")!important;";
-    return text + "}:root,body{--WDS-app-wash:" + back + "--app-background:" + back + "--navbar-background:" + back +
+    text += "}" + (dark && look.backdrop === "glass" ? light() : "");
+    return text + ":root,body{--WDS-app-wash:" + back + "--app-background:" + back + "--navbar-background:" + back +
       "--status-ring-unread:var(--WDS-accent)!important;--icon-high-emphasis:var(--WDS-content-action-emphasized)!important;" +
       "--icon-primary:var(--WDS-content-action-emphasized)!important;--link-alt:var(--WDS-content-action-emphasized)!important}";
   }

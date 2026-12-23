@@ -53,6 +53,25 @@ test('a dark page gets the night-blue surfaces and the accent', () => {
   assert.doesNotMatch(css, /wordmark/);
 });
 
+test('Glass lights WhatsApp\'s surfaces, which stay solid, and nothing else', () => {
+  const rule = (selectorText, color) => ({ selectorText, style: { getPropertyValue: (n) => (n === 'background-color' ? color : '') } });
+  const rules = [rule('.page1', 'var(--WDS-surface-default)'), rule('.bar1', 'var(--WDS-systems-chat-surface-tray)'),
+    rule('.bubble', 'var(--WDS-systems-bubble-surface-incoming)'), rule('.page1::-webkit-scrollbar-track', 'var(--WDS-surface-default)'),
+    { media: {}, cssRules: [rule('.print', 'var(--WDS-surface-default)')] }];
+  const glass = { ...zeph, backdrop: 'glass', glass: 1 }, p = page({ first: glass, rules }), css = p.css();
+  assert.match(css, /:where\(\.page1\):where\(:not\(\[role=row\] \*\)\)\{background-image:radial-gradient\([^}]*rgba\(183,164,255,0\.240\)[^}]*;background-attachment:fixed\}/);
+  assert.match(css, /:where\(\.bar1\)[^{]*\{background-image:linear-gradient/);
+  assert.match(css, /--WDS-surface-default:rgb\(13,17,25\)!important/);
+  assert.doesNotMatch(css, /\\.bubble|scrollbar|\.print/);
+  p.window.__zephLook({ ...glass, backdrop: 'zeph' });
+  assert.doesNotMatch(p.css(), /background-image/);
+  p.window.__zephLook({ ...glass, page_colors: 'whatsapp' });
+  assert.doesNotMatch(p.css(), /background-image/);
+  p.state.surface = '#FFFFFF';
+  p.window.__zephLook(glass);
+  assert.doesNotMatch(p.css(), /background-image/);
+});
+
 test('a light page gets the light tones, also when the theme changes later', () => {
   const p = page({ first: zeph });
   p.state.surface = '#FFFFFF';
