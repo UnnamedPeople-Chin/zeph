@@ -6,6 +6,12 @@ Zeph shows them in **Settings → System → About Zeph** when an update is read
 
 ## Unreleased
 
+### Changed
+
+- **Lock screen:** the password is typed into boxes, like a PIN, with letters
+  still allowed. They turn red when it is wrong, and fill up as the lock opens
+  when it is right. The boxes never show how long your password is.
+
 ## 1.2.4 — 2026-12-23
 
 ### Fixed
