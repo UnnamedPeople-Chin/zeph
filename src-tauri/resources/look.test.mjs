@@ -93,6 +93,17 @@ test('the default chat theme is coloured too, a chosen one is not', () => {
   assert.ok(css.startsWith(':root,.default,.page{'), css.slice(0, 80));
 });
 
+test("a status opens on the theme's dark, also from a light page", () => {
+  for (const [backdrop, rgb] of [['zeph', '11,18,32'], ['graphite', '0,0,0']]) {
+    for (const surface of ['#161717', '#FFFFFF']) {
+      const css = page({ first: { ...zeph, backdrop }, surface }).css();
+      const rule = css.match(/\[data-animate-status-viewer\][^{]*\{([^}]*)\}/);
+      assert.equal(rule?.[1], `--WDS-surface-elevated-emphasized:rgb(${rgb})!important;`, `${backdrop} ${surface}`);
+    }
+  }
+  assert.doesNotMatch(page({ first: { ...zeph, page_colors: 'whatsapp' } }).css(), /status-viewer/);
+});
+
 test('an own name cannot break out of the style, an empty one shows WhatsApp', () => {
   const css = (wordmark_text) => page({ first: { ...zeph, wordmark: 'custom', wordmark_text } }).css();
   assert.match(css('Ruang Kerja'), /content:"Ruang Kerja"/);

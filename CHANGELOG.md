@@ -55,6 +55,8 @@ Zeph shows them in **Settings → System → About Zeph** when an update is read
 
 ### Fixed
 
+- The space around an open **status** now has the colour of your theme instead
+  of WhatsApp's grey.
 - The number on the account button now counts unread chats in your **other**
   accounts. It used to repeat the count of the account you were looking at.
 - On Windows, a file preview or call window that was open while Zeph locked no
