@@ -31,7 +31,7 @@
     "div{align-items:center;padding:4px;border:1px solid var(--zeph-line,#d3deec);border-radius:var(--zeph-pill,18px);background:#fff;background:var(--zeph-panel,var(--zeph-card,#fff));backdrop-filter:var(--zeph-blur,none);box-shadow:0 2px 8px #0003}" +
     "button{border:0;box-shadow:none}button:disabled{opacity:.6;cursor:default}" +
     "select{min-height:28px;max-width:180px;padding:0 6px;border:0;border-radius:var(--zeph-pill,14px);background:#e2eaf5;background:var(--zeph-hover,#e2eaf5);color:#101b2d;color:var(--zeph-fg,#101b2d);font:600 12px/1 system-ui,-apple-system,\"Segoe UI\",Roboto,sans-serif;cursor:pointer}" +
-    "select:focus-visible{outline:2px solid var(--zeph-ink,#0891b2);outline-offset:2px}option{background:#fff;background:var(--zeph-panel,var(--zeph-card,#fff));backdrop-filter:var(--zeph-blur,none)}" +
+    "select:focus-visible{outline:2px solid var(--zeph-ink,#0891b2);outline-offset:2px}option{background:#fff;background:var(--zeph-card,#fff)}" +
     "p{margin:0;padding:0 8px;max-width:360px;font:400 12px/1.4 system-ui,-apple-system,\"Segoe UI\",Roboto,sans-serif;color:#101b2d;color:var(--zeph-fg,#101b2d)}p:empty{display:none}";
   // The host is the box itself, so the privacy blur can cover it like a chat.
   var PANEL_CSS =
@@ -159,8 +159,13 @@
       var q = function (s) { return root.querySelector(s); };
       panel = { host: h, box: q("section"), title: q("h2"), note: q(".note"), text: q(".text"), copy: q(".copy"), close: q(".close") };
       panel.close.addEventListener("click", closePanel);
+      var copyTimer = 0;
       panel.copy.addEventListener("click", function () {
-        navigator.clipboard.writeText(panel.text.textContent).then(function () { panel.copy.textContent = L("copied"); }, function () {});
+        navigator.clipboard.writeText(panel.text.textContent).then(function () {
+          clearTimeout(copyTimer);
+          panel.copy.textContent = L("copied");
+          copyTimer = setTimeout(function () { panel.copy.textContent = L("copy"); }, 2000);
+        }, function () {});
       });
       document.documentElement.append(h);
     }
@@ -191,7 +196,8 @@
   function label() {
     if (!button || !over) return;
     button.textContent = L(shown(over) ? "hide" : "go");
-    var r = (textBox(over).closest("[data-pre-plain-text]") || over).getBoundingClientRect(), rtl = getComputedStyle(over).direction === "rtl";
+    var tb = textBox(over);
+    var r = ((tb && tb.closest("[data-pre-plain-text]")) || over).getBoundingClientRect(), rtl = getComputedStyle(over).direction === "rtl";
     var x = rtl ? r.right - host.offsetWidth : r.left;
     host.style.left = Math.max(8, Math.min(x, window.innerWidth - host.offsetWidth - 8)) + "px";
     // Touches the bubble's lower edge, so the pointer gets there without leaving it.
@@ -350,7 +356,16 @@
     window.addEventListener(type, function (e) {
       // Esc has moved the focus back to WhatsApp by the time it is let go.
       var rest = escaped && type === "keyup" && e.key === "Escape";
-      if (typed && e.target === typed.host) return e.stopImmediatePropagation();
+      if (typed && e.target === typed.host) {
+        if (type === "keydown" && e.code === "KeyT" && e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey) return;
+        e.stopImmediatePropagation();
+        if (type === "keydown" && e.key === "Escape") {
+          e.preventDefault();
+          var box = draftBox();
+          if (box) box.focus();
+        }
+        return;
+      }
       if (!rest && (!panel || e.target !== panel.host)) return;
       e.stopImmediatePropagation();
       if (rest) escaped = false;
