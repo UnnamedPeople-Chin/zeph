@@ -15,6 +15,9 @@ Zeph shows them in **Settings → System → About Zeph** when an update is read
 
 ### Fixed
 
+- **Unread badges when WhatsApp is in Arabic.** Counts written with Arabic or
+  Persian digits were read as none; they now show on the account. Thanks to
+  [laylatechie](https://github.com/laylatechie).
 - **Times with decimal seconds in the spreadsheet preview.** 1:23.7 could show
   as 01:24.7; it now shows the right second. Thanks to
   [laylatechie](https://github.com/laylatechie).
