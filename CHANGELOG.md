@@ -8,6 +8,8 @@ Zeph shows them in **Settings → System → About Zeph** when an update is read
 
 ### Fixed
 
+- The number on the account button now counts unread chats in your **other**
+  accounts. It used to repeat the count of the account you were looking at.
 - The logo in **About Zeph** shows again. It had been blank since 1.2.1.
 
 ## 1.2.3 — 2026-12-22
