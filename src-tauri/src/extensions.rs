@@ -410,10 +410,10 @@ mod webview2 {
         ICoreWebView2, ICoreWebView2BrowserExtension, ICoreWebView2Profile7, ICoreWebView2_13,
     };
     use webview2_com::{
-        take_pwstr, BrowserExtensionRemoveCompletedHandler,
+        take_pwstr, BrowserExtensionRemoveCompletedHandler, NavigationCompletedEventHandler,
         ProfileAddBrowserExtensionCompletedHandler, ProfileGetBrowserExtensionsCompletedHandler,
     };
-    use windows::core::{Interface, Result, HSTRING, PWSTR};
+    use windows::core::{w, Interface, Result, HSTRING, PWSTR};
 
     /// Shows the page again after the last change: it may have started without an
     /// extension, or with one that is gone now.
@@ -531,6 +531,9 @@ mod webview2 {
             extension.Remove(&removed)?;
         }
         let Ok(root) = root(app) else { return Ok(()) };
+        if !missing.is_empty() {
+            open_if_left_blank(page)?;
+        }
         for item in missing {
             let path = HSTRING::from(root.join(&item.slot).as_path());
             let (app, changes) = (app.clone(), changes.clone());
@@ -560,6 +563,24 @@ mod webview2 {
             profile.AddBrowserExtension(&path, &added)?;
         }
         Ok(())
+    }
+
+    /// Some extensions reload WhatsApp when they are added. While it is still on its
+    /// way that reloads the blank page before it, and WhatsApp never comes.
+    unsafe fn open_if_left_blank(page: &ICoreWebView2) -> Result<()> {
+        let tries = Cell::new(0);
+        let done = NavigationCompletedEventHandler::create(Box::new(move |page, _| {
+            let Some(page) = page else { return Ok(()) };
+            let mut url = PWSTR::null();
+            page.Source(&mut url)?;
+            if take_pwstr(url) != "about:blank" || tries.get() >= 5 {
+                return Ok(());
+            }
+            tries.set(tries.get() + 1);
+            crate::dlog::log("extensions: WhatsApp opened again after a blank page");
+            page.Navigate(w!("https://web.whatsapp.com/"))
+        }));
+        page.add_NavigationCompleted(&done, &mut 0)
     }
 
     fn remember(app: &AppHandle, slot: &str, id: String) -> std::result::Result<(), String> {
