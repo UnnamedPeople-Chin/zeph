@@ -6,6 +6,41 @@ Zeph shows them in **Settings → System → About Zeph** when an update is read
 
 ## Unreleased
 
+### Added
+
+- **Quick replies:** save texts you send often in **Settings → System → Quick
+  replies**, then type `/` in an empty message to pick one. Zeph fills in the
+  text and never sends it for you.
+- **Translate a message:** point at a message you received and press
+  **Translate**, or Alt+T. It uses an AI service of your own: Ollama, which keeps
+  messages on your computer, or Gemini, OpenAI, Groq, OpenRouter and the like with
+  your API key. Off until you set it up in **Settings → System →
+  Translation and summaries**.
+- **Summarize a chat:** next to it, **Summarize from here** (Alt+S) sums up that
+  message and the ones after it.
+- **Chrome extensions, experimental and only on Windows**: turn them on in
+  **Settings → System → Extensions** and add the folder of an extension that
+  works on WhatsApp Web. Off by default, because an extension can read every
+  chat. Extensions run on WhatsApp's pages only, never in Settings or on the
+  lock screen.
+- **Chat list width**: drag the line between the chat list and the open chat, or
+  use the arrow keys on it. Double-click to go back to WhatsApp's width. All
+  accounts share it.
+- **Drag accounts into order** in the tabs and the side rail. `Esc` puts the
+  account back.
+
+### Changed
+
+- On Windows, the lock screen has its own browser profile instead of sharing the
+  one of the main account.
+
+### Fixed
+
+- The number on the account button now counts unread chats in your **other**
+  accounts. It used to repeat the count of the account you were looking at.
+- On Windows, a file preview or call window that was open while Zeph locked no
+  longer comes back blank after unlocking.
+
 ## 1.2.4 — 2026-12-23
 
 ### Fixed

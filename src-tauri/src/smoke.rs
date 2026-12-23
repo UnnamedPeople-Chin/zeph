@@ -289,9 +289,18 @@ fn translation(app: &AppHandle, page: &str) -> Result<Value, String> {
         .unwrap()
         .last()
         .is_some_and(|r| r.contains("Hello world"));
-    eval(app, page, "document.getElementById('main').remove();true")?;
+    eval(
+        app,
+        page,
+        &format!("{point};{button}.shadowRoot.querySelectorAll('button')[1].click();true"),
+    )?;
+    let panel = "document.querySelector('[data-zeph=summary]')";
+    let summary = wait_until(|| {
+        is(page, &format!("(t=>!!t&&!t.hidden&&t.textContent==='Halo dunia')({panel}?.shadowRoot.querySelector('.text'))"))
+    });
+    eval(app, page, &format!("{panel}.shadowRoot.querySelector('.close').click();document.getElementById('main').remove();true"))?;
     Ok(
-        json!({"test":"a_message_is_translated_once_a_service_is_set_up","pass":off&&ready&&set_up&&back&&offered&&only_the_test&&shown&&right_text,"off":off,"ready":ready,"set_up":set_up,"back":back,"offered":offered,"only_the_test":only_the_test,"shown":shown,"right_text":right_text}),
+        json!({"test":"a_message_is_translated_once_a_service_is_set_up","pass":off&&ready&&set_up&&back&&offered&&only_the_test&&shown&&right_text&&summary,"off":off,"ready":ready,"set_up":set_up,"back":back,"offered":offered,"only_the_test":only_the_test,"shown":shown,"right_text":right_text,"summary":summary}),
     )
 }
 
