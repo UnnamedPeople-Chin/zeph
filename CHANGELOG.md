@@ -6,6 +6,17 @@ Zeph shows them in **Settings → System → About Zeph** when an update is read
 
 ## Unreleased
 
+### Changed
+
+- **The tray menu on Windows** now has Zeph's own look: account pictures, unread
+  badges, and the four modes in one row, in your theme and accent. While Zeph is
+  locked it shows no account names or counts.
+
+### Added
+
+- **Relaunch** in the tray menu, on every system. If Zeph was locked, it opens
+  locked again.
+
 ## 1.2.4 — 2026-12-23
 
 ### Fixed
