@@ -6,6 +6,8 @@ Zeph shows them in **Settings → System → About Zeph** when an update is read
 
 ## Unreleased
 
+## 1.2.4 — 2026-12-23
+
 ### Fixed
 
 - **Resetting from the lock screen** now signs out every account, as its message
