@@ -6,6 +6,11 @@ Zeph shows them in **Settings → System → About Zeph** when an update is read
 
 ## Unreleased
 
+### Fixed
+
+- The space around an open **status** now has the colour of your theme instead
+  of WhatsApp's grey.
+
 ## 1.2.4 — 2026-12-23
 
 ### Fixed

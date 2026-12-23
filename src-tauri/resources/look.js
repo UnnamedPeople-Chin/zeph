@@ -127,6 +127,11 @@
     // Names that WhatsApp sets on <body>, not on the root. The last ones are older
     // greens: the ring of an unseen status, the search icon and a few links.
     var back = (dark ? surfaces()[0] : "#edf2f9") + "!important;";
+    // The viewer of a status is dark on a light page too, with a dark theme of its
+    // own. This is the space around the picture; the #id only makes it win over the
+    // theme's classes above, which can be the viewer's too.
+    text += "}:is(#zeph,[data-animate-status-viewer],[data-testid=status-viewer-page]){" +
+      "--WDS-surface-elevated-emphasized:rgb(" + rgb(surfaces()[0]) + ")!important;";
     return text + "}:root,body{--WDS-app-wash:" + back + "--app-background:" + back + "--navbar-background:" + back +
       "--status-ring-unread:var(--WDS-accent)!important;--icon-high-emphasis:var(--WDS-content-action-emphasized)!important;" +
       "--icon-primary:var(--WDS-content-action-emphasized)!important;--link-alt:var(--WDS-content-action-emphasized)!important}";
