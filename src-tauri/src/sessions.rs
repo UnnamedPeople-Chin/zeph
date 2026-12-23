@@ -1392,6 +1392,8 @@ pub fn close_panel(app: &AppHandle) {
         set_view_visible(app, &v, false);
         if let Some(label) = selected(app, parent.label()) {
             activate(app, &label);
+        } else {
+            layout(app, parent.label());
         }
     }
 }
