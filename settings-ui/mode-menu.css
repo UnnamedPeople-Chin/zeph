@@ -54,3 +54,10 @@ button:focus{outline:0;background:var(--hover)}
 [data-tint="3"]{background:var(--t3-bg);color:var(--t3-fg)}
 [data-tint="4"]{background:var(--t4-bg);color:var(--t4-fg)}
 [data-tint="5"]{background:var(--t5-bg);color:var(--t5-fg)}
+
+/* The extensions' menu. */
+#extensions{max-height:336px;overflow-y:auto;overscroll-behavior:contain}
+.extensions button{grid-template-columns:20px 1fr}
+.extensions .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.extensions img{width:20px;height:20px;border-radius:4px;object-fit:contain}
+.extensions p{margin:0;padding:4px 12px 8px;color:var(--dim)}

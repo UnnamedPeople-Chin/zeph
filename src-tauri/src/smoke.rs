@@ -464,6 +464,12 @@ fn extensions(app: &AppHandle, accounts: [&str; 2]) -> Result<Vec<Value>, String
         json!({"test":"extension_only_on_accounts","pass":on_accounts&&on_ours==[false,false]}),
         json!({"test":"extension_list_matches_what_runs","pass":listed&&view["restart"]==false,"view":view}),
     ];
+    let shown = "!document.getElementById('top-extensions').hidden";
+    let shown = eval(app, "shell-main", shown)? == "true";
+    checks.push(json!({"test":"extensions_button_only_when_on","pass":shown==dir.is_some()}));
+    if probe {
+        checks.push(extensions_menu(app)?);
+    }
     if let (true, Some(slot)) = (probe, extension_slot(app)?) {
         let label = crate::extensions::OPTIONS_LABEL;
         // Twice: the second one takes the place of the first.
@@ -481,6 +487,39 @@ fn extensions(app: &AppHandle, accounts: [&str; 2]) -> Result<Vec<Value>, String
     }
     Ok(checks)
 }
+
+/// The menu of the bar's extensions button, also straight from the mode's menu.
+fn extensions_menu(app: &AppHandle) -> Result<Value, String> {
+    use crate::{extensions::OPTIONS_LABEL, mode_menu::LABEL};
+    let press = |id: &str| {
+        let click = format!("document.getElementById('{id}').click();true");
+        eval(app, "shell-main", &click)
+    };
+    let shows = |what: &str| wait_until(|| eval(app, LABEL, what).is_ok_and(|v| v == "true"));
+    press("top-mode")?;
+    let mode = shows("document.querySelectorAll('[role=menuitemradio]').length===4");
+    press("top-extensions")?;
+    let listed = shows("(()=>{const b=document.querySelector('#extensions button');return !!b&&b.innerText.includes('Zeph smoke probe')&&!b.ariaDisabled&&document.querySelectorAll('button').length===2})()");
+    let visible = wait_until(|| {
+        let menu = app.get_window(LABEL);
+        menu.is_some_and(|w| w.is_visible().unwrap_or(false))
+    });
+    if listed {
+        eval(
+            app,
+            LABEL,
+            "document.querySelector('#extensions button').click();true",
+        )?;
+    }
+    let title = "document.title==='Zeph smoke probe'&&location.protocol==='chrome-extension:'";
+    let opened = wait_until(|| eval(app, OPTIONS_LABEL, title).is_ok_and(|v| v == "true"));
+    let gone = wait_until(|| app.get_window(LABEL).is_none());
+    crate::extensions::close_options(app);
+    Ok(
+        json!({"test":"extensions_menu_opens_its_page","pass":mode&&listed&&visible&&opened&&gone,"mode":mode,"listed":listed,"visible":visible,"opened":opened,"gone":gone}),
+    )
+}
+
 /// The tray's menu, from the click's point on. The click itself is the system's.
 fn tray_menu(app: &AppHandle) -> Result<Value, String> {
     use crate::mode_menu::LABEL;

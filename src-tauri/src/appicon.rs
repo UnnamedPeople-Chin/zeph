@@ -46,7 +46,7 @@ fn custom_path(app: &AppHandle) -> Option<PathBuf> {
 
 /// PNG width and height from the IHDR chunk, read before any decoding so a huge
 /// image is refused without being inflated.
-fn png_size(bytes: &[u8]) -> Option<(u32, u32)> {
+pub fn png_size(bytes: &[u8]) -> Option<(u32, u32)> {
     const SIG: &[u8] = b"\x89PNG\r\n\x1a\n";
     if bytes.len() < 24 || &bytes[..8] != SIG || &bytes[12..16] != b"IHDR" {
         return None;

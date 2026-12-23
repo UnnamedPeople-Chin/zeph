@@ -22,6 +22,9 @@ pub struct Anchor {
     beside: bool,
     /// Opened with the keyboard: show where the focus is from the start.
     keyboard: bool,
+    /// The button of the extensions, not the one of the mode.
+    #[serde(default)]
+    extensions: bool,
 }
 
 /// How the page came out, for the window around it.
@@ -117,6 +120,9 @@ pub async fn open_mode_menu(
     anchor: Anchor,
 ) -> Result<bool, String> {
     crate::integration::local(&window, &app)?;
+    if anchor.extensions && !crate::extensions::in_bar(&app) {
+        return Ok(false);
+    }
     logged("open", imp::open(&window, &app, anchor))
 }
 
@@ -231,6 +237,7 @@ mod imp {
         /// Where the tray icon was clicked.
         tray: Option<(i32, i32)>,
         button: Option<(Area, bool)>,
+        extensions: bool,
         shown: bool,
         refocus: bool,
         closed: Option<Instant>,
@@ -249,18 +256,23 @@ mod imp {
     }
 
     pub fn open(view: &Webview, app: &AppHandle, anchor: Anchor) -> Result<bool, String> {
+        let state = app.state::<ModeMenu>();
         if app.get_webview_window(LABEL).is_some() {
-            close(app, true);
-            return Ok(false);
+            if crate::lock::guard(&state.0).extensions == anchor.extensions {
+                close(app, true);
+                return Ok(false);
+            }
+            // From one button straight to the other.
+            let_go(app);
         }
         let parent = view.window();
-        let state = app.state::<ModeMenu>();
         {
             let mut s = crate::lock::guard(&state.0);
             // The press on the button took the focus and closed the menu: the
             // click that follows must not open it again.
-            if s.closed
-                .is_some_and(|t| t.elapsed() < Duration::from_millis(250))
+            if s.extensions == anchor.extensions
+                && s.closed
+                    .is_some_and(|t| t.elapsed() < Duration::from_millis(250))
             {
                 return Ok(false);
             }
@@ -279,22 +291,25 @@ mod imp {
             *s = State {
                 parent: parent.label().to_string(),
                 button: Some((button, anchor.beside)),
+                extensions: anchor.extensions,
                 ..State::default()
             };
         }
         let theme = crate::sessions::bar_theme(app, parent.label());
         let owner = parent.hwnd().map_err(|e| e.to_string())?;
-        build(app, "mode-menu.html", &theme, anchor.keyboard, WIDTH, |b| {
-            b.owner_raw(owner)
+        let (page, title) = if anchor.extensions {
+            ("extensions-menu.html", "Extensões")
+        } else {
+            ("mode-menu.html", "Modo")
+        };
+        build(app, page, &theme, anchor.keyboard, WIDTH, |b| {
+            b.owner_raw(owner).title(crate::i18n::tr(title))
         })?;
         Ok(true)
     }
 
-    pub fn open_tray(app: &AppHandle, at: (i32, i32)) -> Result<(), String> {
-        // One click at a time: a second one may come while the first still opens.
-        static OPENING: Mutex<()> = Mutex::new(());
-        let _one = crate::lock::guard(&OPENING);
-        // The click took the focus from a menu that was open: let it go first.
+    /// The click took the focus from a menu that was open: wait until it is gone.
+    fn let_go(app: &AppHandle) {
         let start = Instant::now();
         while app.get_webview_window(LABEL).is_some() && start.elapsed() < Duration::from_secs(3) {
             close(app, false);
@@ -306,6 +321,13 @@ mod imp {
                 start.elapsed().as_millis()
             ));
         }
+    }
+
+    pub fn open_tray(app: &AppHandle, at: (i32, i32)) -> Result<(), String> {
+        // One click at a time: a second one may come while the first still opens.
+        static OPENING: Mutex<()> = Mutex::new(());
+        let _one = crate::lock::guard(&OPENING);
+        let_go(app);
         *crate::lock::guard(&app.state::<ModeMenu>().0) = State {
             tray: Some(at),
             ..State::default()
@@ -342,7 +364,6 @@ mod imp {
             .initialization_script(start)
             .data_directory(data)
             .on_navigation(crate::integration::local_url)
-            .title(crate::i18n::tr("Modo"))
             .inner_size(width, 260.0)
             .resizable(false)
             .decorations(false)

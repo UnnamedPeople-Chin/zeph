@@ -26,6 +26,9 @@ Zeph shows them in **Settings → System → About Zeph** when an update is read
   and nothing is sent until you send it.
 - **Summarize a chat:** next to it, **Summarize from here** (Alt+S) sums up that
   message and the ones after it.
+- **An extensions button in the account bar on Windows**, once extensions are
+  on. It lists what is added, opens an extension's own page, and says so when it
+  has none.
 - **Chrome extensions, experimental and only on Windows**: turn them on in
   **Settings → System → Extensions** and add the folder of an extension that
   works on WhatsApp Web. Off by default, because an extension can read every

@@ -7,7 +7,7 @@ import { test } from "node:test";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const commands = new Set([...read("../src-tauri/build.rs").matchAll(/"([a-z]+(?:_[a-z]+)*)",/g)].map((m) => m[1]));
-const pages = { index: "settings", lock: "lock", shell: "shell", "mode-menu": "mode-menu", "tray-menu": "mode-menu", preview: "preview" };
+const pages = { index: "settings", lock: "lock", shell: "shell", "mode-menu": "mode-menu", "tray-menu": "mode-menu", "extensions-menu": "mode-menu", preview: "preview" };
 
 for (const [page, capability] of Object.entries(pages)) {
   test(`${page}.html may call every command its scripts use`, () => {
