@@ -518,9 +518,8 @@ pub fn format(
         None => false,
     };
     let only_negatives = sections[..chosen].iter().any(takes_positives);
-    let signed = chosen == 0
-        || sections[chosen].condition.is_some()
-        || (conditional && !only_negatives);
+    let signed =
+        chosen == 0 || sections[chosen].condition.is_some() || (conditional && !only_negatives);
     let s = sections.swap_remove(chosen);
     let is_date = |t: &Tok| matches!(t, Tok::Date(..) | Tok::Elapsed(..) | Tok::AmPm);
     let text = if s.toks.iter().any(is_date) {
