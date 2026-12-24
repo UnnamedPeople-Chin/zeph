@@ -8,17 +8,15 @@ on:
   pull_request:
   workflow_dispatch:
 
-# Compile-check on all three desktop targets. Catches platform-specific code
-# (WebKitGTK / WebView2 / WKWebView paths) that can't be built on a single OS.
+# Compile-check on desktop targets. On pull requests into `develop`, macOS runs
+# on Codemagic M2 (fast, no 15-minute GitHub queue timeouts); GitHub's macOS
+# runner still runs on release PRs into `main`, pushes to `main`, and manual runs.
 jobs:
   build:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - platform: ubuntu-22.04
-          - platform: windows-latest
-          - platform: macos-latest
+        platform: ${{ (github.event_name != 'pull_request' || github.base_ref == 'main') && fromJSON('["ubuntu-22.04","windows-latest","macos-latest"]') || fromJSON('["ubuntu-22.04","windows-latest"]') }}
     runs-on: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
