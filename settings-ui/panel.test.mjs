@@ -231,7 +231,7 @@ function createHarness(opts = {}) {
       readyState: "complete",
       hidden: true,
       activeElement: null,
-      documentElement: { lang: currentLang, dir: "ltr", dataset: {} },
+      documentElement: { lang: currentLang, dir: "ltr", dataset: {}, style: { setProperty() {} } },
       getElementById: getEl,
       querySelector: (sel) => (sel === ".prefs" ? prefsEl : null),
       querySelectorAll: () => [],

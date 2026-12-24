@@ -153,25 +153,12 @@ pub fn is_risky(path: &Path) -> bool {
     !SAFE_TO_OPEN.contains(&ext.as_str())
 }
 
-/// Extensions that can open in Zeph's local preview window.
-const PREVIEWABLE: &[&str] = &[
-    // documents
-    "docx", "xlsx", "pptx", "pdf", "md", "markdown", "csv", "tsv", "txt", "log", "json", "xml",
-    "yaml", "yml", "toml", "ini", "cfg", "conf", "rtf", // code
-    "rs", "js", "mjs", "cjs", "ts", "tsx", "jsx", "py", "go", "java", "c", "cpp", "h", "hpp", "cs",
-    "html", "htm", "css", "scss", "sql", "sh", "bash", "ps1", "bat", // images
-    "png", "jpg", "jpeg", "webp", "gif", "bmp", "avif", "ico", "svg", // audio
-    "mp3", "m4a", "aac", "ogg", "oga", "opus", "wav", "flac", // video
-    "mp4", "m4v", "mov", "webm", "mkv", // archives
-    "zip",
-];
-
 /// Whether this file type has an in-app preview renderer.
 pub fn is_previewable(path: &Path) -> bool {
     let Some(ext) = path.extension().and_then(|e| e.to_str()) else {
         return false;
     };
-    PREVIEWABLE.contains(&ext.to_ascii_lowercase().as_str())
+    crate::preview::classify_extension(ext) != crate::preview::FileKind::Unsupported
 }
 
 /// The page call that shows the toast. Only the file *name* goes to the page.
@@ -955,5 +942,27 @@ mod tests {
 
         discard_staged(&staged_a);
         discard_staged(&staged_b);
+    }
+
+    #[test]
+    fn previewable_extensions_match_preview_classifier() {
+        for name in [
+            "contact.vcf",
+            "invite.ics",
+            "captions.srt",
+            "captions.vtt",
+            "photo.jfif",
+            "deck.ppsx",
+            "sheet.xlsm",
+            "doc.docm",
+            "notes.TEX",
+        ] {
+            assert!(
+                is_previewable(Path::new(name)),
+                "{name} should be previewable"
+            );
+        }
+        assert!(!is_previewable(Path::new("installer.exe")));
+        assert!(!is_previewable(Path::new("README")));
     }
 }

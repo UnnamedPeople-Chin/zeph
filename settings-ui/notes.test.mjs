@@ -111,6 +111,17 @@ check("empty, nullish and CRLF input are fine; an unclosed fence does not swallo
   assert.equal(N.parse("```\nx\ny").at(-1).k, "pre");
 });
 
+check("the About page folds the notes: first part open, setup left out, thanks last", () => {
+  const doc = fakeDoc(), box = doc.createElement("div"), opened = [];
+  N.parts(doc, box, "old", () => {});
+  N.parts(doc, box, "Intro.\n\n## Thanks\n\n- [ana](https://github.com/ana) for the badge\n\n## New\n\n- one\n- two\n\n## Fixes\n\n- three\n\n## Updating\n\nWait.\n\n## Install\n\nDownload.",
+    (login) => opened.push(login));
+  assert.deepEqual(box.children.map((c) => [c.tag, !!c.open, c.children.length && c.children[0].textContent]),
+    [["div", false, "Intro."], ["details", true, "New2"], ["details", false, "Fixes1"], ["div", false, "Thanks"]]);
+  box.children[3].children[1].children[0].children[0].click();
+  assert.deepEqual(opened, ["ana"]);
+});
+
 check("the notes renderer never touches innerHTML", () => {
   for (const f of ["notes.js", "updates.js"]) {
     const src = readFileSync(new URL(f, import.meta.url), "utf8");

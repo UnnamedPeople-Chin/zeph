@@ -256,7 +256,12 @@ fn date(v: f64, s: &Section, locale: &Locale, from_1904: bool) -> Option<String>
     if !(0.0..2_958_466.0).contains(&v) {
         return None;
     }
-    let seconds = (v * 86_400.0).round() as i64;
+    // Rounded once, to the last decimal shown, so 1.7 s is not 2 s and 7 tenths.
+    let places = s.toks.iter().filter(|t| matches!(t, Tok::Digit(_)));
+    let places = places.count().min(6) as u32;
+    let scale = 10i64.pow(places);
+    let ticks = (v * 86_400.0 * scale as f64).round() as i64;
+    let (seconds, fraction) = (ticks.div_euclid(scale), ticks.rem_euclid(scale));
     let (serial, time) = (seconds.div_euclid(86_400), seconds.rem_euclid(86_400));
     // Excel believes 1900 was a leap year, so its first two months are one off.
     let days = serial - 25_569 + i64::from(serial < 60);
@@ -287,10 +292,10 @@ fn date(v: f64, s: &Section, locale: &Locale, from_1904: bool) -> Option<String>
             Tok::Comma => out.push(','),
             Tok::Digit(_) => {
                 after_dot += 1;
-                let scaled = v * 86_400.0 * 10f64.powi(after_dot);
-                out.push(char::from(
-                    b'0' + (scaled.round() as i64).rem_euclid(10) as u8,
-                ));
+                let digit = places
+                    .checked_sub(after_dot)
+                    .map_or(0, |right| fraction / 10i64.pow(right) % 10);
+                out.push_str(&digit.to_string());
             }
             Tok::AmPm => out.push_str(if hour < 12 { "AM" } else { "PM" }),
             Tok::Elapsed(c, n) => {
@@ -406,7 +411,12 @@ fn number(v: f64, s: &Section, locale: &Locale, signed: bool) -> String {
         }
     }
     // Half away from zero like Excel, where 2.675 is meant and 2.67499… is stored.
-    let nudged = size * (1.0 + f64::EPSILON * 4.0);
+    // A whole number has nothing to round, and from 16 digits on the nudge would change it.
+    let nudged = if size.fract() == 0.0 {
+        size
+    } else {
+        size * (1.0 + f64::EPSILON * 4.0)
+    };
     let text = format!("{nudged:.*}", frac.len().min(30));
     let (whole, decimals) = text.split_once('.').unwrap_or((&text, ""));
     let negative = signed && v < 0.0 && text.bytes().any(|b| (b'1'..=b'9').contains(&b));
@@ -440,6 +450,8 @@ fn number(v: f64, s: &Section, locale: &Locale, signed: bool) -> String {
         }
     }
     let mut out: String = left.into_iter().rev().collect();
+    // With no place before the point (`.00`), the whole part goes right before it.
+    out.extend(digits);
 
     let mut keep = frac.len();
     let decimals: Vec<char> = decimals.chars().collect();
@@ -496,7 +508,8 @@ pub fn format(
             _ => v == *n,
         })
     };
-    let chosen = if sections.iter().any(|s| s.condition.is_some()) {
+    let conditional = sections.iter().any(|s| s.condition.is_some());
+    let chosen = if conditional {
         let found = sections[..numeric]
             .iter()
             .position(|s| fits(s) == Some(true));
@@ -509,7 +522,14 @@ pub fn format(
         0
     };
     // A section of its own for negatives writes its own sign, if it wants one.
-    let signed = chosen == 0 || sections[chosen].condition.is_some();
+    // What is left after a condition such as `[>=0]` is one too.
+    let takes_positives = |s: &Section| match &s.condition {
+        Some((op, n)) => op.starts_with('>') && *n <= 0.0,
+        None => false,
+    };
+    let only_negatives = sections[..chosen].iter().any(takes_positives);
+    let signed =
+        chosen == 0 || sections[chosen].condition.is_some() || (conditional && !only_negatives);
     let s = sections.swap_remove(chosen);
     let is_date = |t: &Tok| matches!(t, Tok::Date(..) | Tok::Elapsed(..) | Tok::AmPm);
     let text = if s.toks.iter().any(is_date) {
@@ -534,6 +554,17 @@ mod tests {
             lang: Lang::Id,
         };
         format(v, code, &locale, false).0
+    }
+
+    #[test]
+    fn long_whole_numbers_keep_every_digit() {
+        assert_eq!(show(3374020101010000.0, "0"), "3374020101010000");
+        assert_eq!(show(9007199254740991.0, "0"), "9007199254740991");
+        assert_eq!(show(-3374020101010000.0, "#,##0"), "-3.374.020.101.010.000");
+        assert_eq!(show(3374020101010000.0, "0.00"), "3374020101010000,00");
+        // Fractions are still rounded the way they were typed.
+        assert_eq!(show(2.675, "0.00"), "2,68");
+        assert_eq!(show(1.005, "0.00"), "1,01");
     }
 
     #[test]
@@ -580,6 +611,38 @@ mod tests {
     }
 
     #[test]
+    fn a_format_that_starts_with_the_point_keeps_the_whole_part() {
+        let cases = [
+            (12.5, ".00", "12,50"),
+            (0.5, ".00", ",50"),
+            (0.0, ".00", ",00"),
+            (-12.5, ".00", "-12,50"),
+            (12.5, "$.00", "$12,50"),
+            (1.25, ".0%", "125,0%"),
+            (12345.0, ".00E+00", "1,23E+04"),
+        ];
+        for (v, code, want) in cases {
+            assert_eq!(show(v, code), want, "{v} as {code}");
+        }
+    }
+
+    #[test]
+    fn a_negative_number_that_meets_no_condition_keeps_its_sign() {
+        let cases = [
+            (-500.0, "[>=1000]#,##0,\"K\";0", "-500"),
+            (-1234.0, "[=0]\"-\";#,##0", "-1.234"),
+            (500.0, "[>=1000]#,##0,\"K\";0", "500"),
+            // Only negatives get here, so the section writes the sign itself.
+            (-5.0, "[>=0]0;-0", "-5"),
+            (-5.0, "[>=0]0;(0)", "(5)"),
+            (-5.0, "0;0", "5"),
+        ];
+        for (v, code, want) in cases {
+            assert_eq!(show(v, code), want, "{v} as {code}");
+        }
+    }
+
+    #[test]
     fn dates_and_times_are_readable() {
         let cases = [
             (46377.0, "dd/mm/yyyy", "21/12/2026"),
@@ -595,6 +658,11 @@ mod tests {
             (0.1875, "hh:mm", "04:30"),
             (1.5, "[h]:mm", "36:00"),
             (0.5, "mm:ss", "00:00"),
+            (83.2 / 86_400.0, "mm:ss.0", "01:23,2"),
+            (83.7 / 86_400.0, "mm:ss.0", "01:23,7"),
+            (83.75 / 86_400.0, "mm:ss.00", "01:23,75"),
+            (59.96 / 86_400.0, "mm:ss.0", "01:00,0"),
+            (83.7 / 86_400.0, "mm:ss", "01:24"),
             (1.0, "dd/mm/yyyy", "01/01/1900"),
             (61.0, "dd/mm/yyyy", "01/03/1900"),
         ];

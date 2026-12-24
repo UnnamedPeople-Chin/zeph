@@ -82,12 +82,15 @@
       input = el("input", "dlg-input");
       input.type = opts.password ? "password" : "text";
       input.value = opts.value || "";
+      if (opts.title) input.setAttribute("aria-labelledby", "dlg-title");
+      else if (message) input.setAttribute("aria-label", message);
       if (opts.password) input.autocomplete = "off";
       if (opts.placeholder) input.placeholder = opts.placeholder;
       box.appendChild(input);
     }
 
     var error = el("p", "dlg-error");
+    error.setAttribute("role", "alert");
     error.hidden = true;
     box.appendChild(error);
 

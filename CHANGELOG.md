@@ -6,6 +6,54 @@ Zeph shows them in **Settings → System → About Zeph** when an update is read
 
 ## Unreleased
 
+## 1.4.0 — 2026-12-25
+
+### Added
+
+- **Glass background.** A fifth choice in Settings → Look → Background: see-
+  through surfaces over soft light in your accent color, for the account bar,
+  menus, Settings, the lock screen and Zeph's panels, with a slider for its
+  strength. WhatsApp's page gets a softer version of the light, and message
+  bubbles stay solid so they are easy to read. Dark theme only.
+
+### Fixed
+
+- **Previews of damaged or unusual files.** One unreadable picture no longer
+  hides all pictures in a Word document, PowerPoint lists with an unusual first
+  number are numbered correctly, and a copy that can't be saved now says why.
+- **Menus follow a dark system theme.** With the theme set to follow the system,
+  or with WhatsApp's own colors, Zeph's menus could be hard to read.
+- **Smaller fixes.** Closing Settings brings back the account picker you started
+  with, a tab keeps the keyboard focus when the account bar updates, dragging
+  tabs works in right-to-left languages, and Esc in the quick replies form
+  closes only the form.
+- **Unread badges when WhatsApp is in Arabic.** Counts written with Arabic or
+  Persian digits were read as none; they now show on the account. Thanks to
+  [laylatechie](https://github.com/laylatechie).
+- **Long numbers in the spreadsheet preview.** A number of 16 digits, such as an
+  ID or account number, could show a wrong last digit.
+- **Number formats in the spreadsheet preview.** Formats without a leading zero
+  dropped the whole part, so 12.50 showed as .50, and some negative numbers lost
+  their minus sign. Thanks to [laylatechie](https://github.com/laylatechie).
+- **Times with decimal seconds in the spreadsheet preview.** 1:23.7 could show
+  as 01:24.7; it now shows the right second. Thanks to
+  [laylatechie](https://github.com/laylatechie).
+- **Text files in UTF-16.** Files without a byte order mark were garbled when
+  they held accented letters, and a long UTF-8 file cut for the preview could
+  end in a stray character. Thanks to [laylatechie](https://github.com/laylatechie).
+- **Hidden text in Rich Text files** no longer shows in the preview. Thanks to
+  [shiwng](https://github.com/shiwng).
+
+### Changed
+
+- **What's new in About Zeph has its own box.** Each part opens and closes, the
+  download instructions are left out, and the people to thank are listed at the
+  end.
+- **Search in Settings finds more:** section headings, color and background
+  choices, and AI services. The arrow keys move through the results.
+- **More downloads offer a preview,** such as contacts (`.vcf`), calendar
+  invites (`.ics`), subtitles (`.srt`, `.vtt`) and macro-enabled Office files.
+
 ## 1.3.0 — 2026-12-23
 
 ### Added

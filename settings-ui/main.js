@@ -34,12 +34,22 @@ function setAccentUI(accent) {
   document.documentElement.dataset.accent = value;
 }
 
-const BACKDROPS = ["zeph", "abyss", "graphite", "pixel"];
+const BACKDROPS = ["zeph", "abyss", "graphite", "pixel", "glass"];
 
 function setBackdropUI(backdrop) {
   const value = BACKDROPS.includes(backdrop) ? backdrop : BACKDROPS[0];
   for (const key of BACKDROPS) document.getElementById("backdrop_" + key).checked = key === value;
   document.documentElement.dataset.backdrop = value;
+  document.getElementById("glass_row").hidden = value !== "glass";
+}
+
+function setGlassUI(strength) {
+  const input = document.getElementById("glass");
+  const out = document.getElementById("glass_value");
+  input.value = strength;
+  input.setAttribute("aria-valuetext", strength + "%");
+  if (out) out.textContent = strength + "%";
+  document.documentElement.style.setProperty("--glass", strength / 100);
 }
 
 function getBackdropUI() {
@@ -276,6 +286,7 @@ async function load({ keepProxy = false } = {}) {
   setNavStyleUI(navStyle);
   setAccentUI(s.accent);
   setBackdropUI(s.backdrop);
+  setGlassUI(s.glass);
   setMotionUI(s.motion);
   document.getElementById("page_colors").value = s.page_colors === "whatsapp" ? "whatsapp" : "zeph";
   setWordmarkUI(s.wordmark);
@@ -442,6 +453,7 @@ function readPage(s, proxy) {
   s.page_overlays = s.nav_style === "minimal";
   s.accent = getAccentUI();
   s.backdrop = getBackdropUI();
+  s.glass = Number(document.getElementById("glass").value);
   s.logo = logo;
   s.motion = document.getElementById("motion").value || "system";
   s.page_colors = document.getElementById("page_colors").value || "zeph";
@@ -974,6 +986,9 @@ window.addEventListener("DOMContentLoaded", () => {
   document.getElementById("reply_new").addEventListener("click", () => openReplyForm(null));
   document.getElementById("reply_cancel").addEventListener("click", closeReplyForm);
   document.getElementById("reply_form").addEventListener("submit", saveReply);
+  document.getElementById("reply_form").addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeReplyForm(); }
+  });
   loadAi().catch((e) => { aiField("note").textContent = String(e); });
   aiField("enabled").addEventListener("change", toggleAi);
   aiField("service").addEventListener("change", changeAiService);
@@ -1014,6 +1029,7 @@ window.addEventListener("DOMContentLoaded", () => {
   for (const key of BACKDROPS) {
     document.getElementById("backdrop_" + key).addEventListener("change", () => setBackdropUI(key));
   }
+  document.getElementById("glass").addEventListener("input", (e) => setGlassUI(e.target.value));
   document.getElementById("motion").addEventListener("change", (e) => setMotionUI(e.target.value));
   document.getElementById("wordmark").addEventListener("change", (e) => {
     setWordmarkUI(e.target.value);

@@ -7,6 +7,7 @@
     <title>Zeph — Configurações</title>
     <script src="i18n.js"></script>
     <link rel="stylesheet" href="accent.css" />
+    <link rel="stylesheet" href="glass.css" />
     <link rel="stylesheet" href="motion.css" />
     <link rel="stylesheet" href="style.css" />
     <link rel="stylesheet" href="dialog.css" />
@@ -168,7 +169,7 @@
           <div class="row accent-row" data-icon="camadas">
             <div class="row-text"><span class="row-title">Fundo</span>
               <span class="row-subtitle">As cores valem no tema escuro, e no WhatsApp quando as cores dele estão "Iguais às do Zeph". Pixel também deixa os cantos retos.</span></div>
-            <fieldset class="accent-grid">
+            <fieldset class="accent-grid backdrop-grid">
               <legend class="sr-only">Fundo</legend>
               <label class="accent-card backdrop-card" data-backdrop-swatch="zeph">
                 <input type="radio" name="backdrop" id="backdrop_zeph" value="zeph" class="sr-only" />
@@ -190,8 +191,21 @@
                 <span class="backdrop-swatch" aria-hidden="true"><svg viewBox="0 0 120 34"><path d="M8 21c30-22 60 16 104-6"/></svg></span>
                 <span class="accent-name">Pixel</span>
               </label>
+              <label class="accent-card backdrop-card" data-backdrop-swatch="glass">
+                <input type="radio" name="backdrop" id="backdrop_glass" value="glass" class="sr-only" />
+                <span class="backdrop-swatch" aria-hidden="true"><svg viewBox="0 0 120 34"><path d="M8 21c30-22 60 16 104-6"/></svg></span>
+                <span class="accent-name">Glass</span>
+              </label>
             </fieldset>
           </div>
+          <label class="row" id="glass_row" data-icon="camadas" hidden>
+            <span class="row-text"><span class="row-title">Intensidade do vidro</span>
+              <span class="row-subtitle">Quanta luz passa pelas superfícies.</span></span>
+            <span class="range-control">
+              <input type="range" id="glass" min="20" max="100" step="10" />
+              <output id="glass_value" for="glass" class="range-value"></output>
+            </span>
+          </label>
           <label class="row" data-icon="conversa">
             <span class="row-text"><span class="row-title">Cores do WhatsApp</span>
               <span class="row-subtitle">Com as originais, a barra de contas usa os tons do WhatsApp.</span></span>
@@ -597,10 +611,10 @@
             <input type="checkbox" class="switch" id="hotkey_enabled" />
           </label>
           <div class="row sub">
-            <span class="row-text"><span class="row-title">Teclas para mostrar ou ocultar</span></span>
+            <span class="row-text"><span class="row-title" id="hotkey_label">Teclas para mostrar ou ocultar</span></span>
             <div class="hotkey-row">
               <input type="text" id="hotkey" placeholder="Cmd/Ctrl+Shift+W" aria-label="Teclas para mostrar ou ocultar" />
-              <button type="button" id="record_hotkey" class="secondary">Gravar</button>
+              <button type="button" id="record_hotkey" class="secondary" aria-describedby="hotkey_label">Gravar</button>
             </div>
           </div>
           <label class="row" data-icon="olho">
@@ -609,14 +623,14 @@
             <input type="checkbox" class="switch" id="blur_hotkey_enabled" />
           </label>
           <div class="row sub">
-            <span class="row-text"><span class="row-title">Teclas para desfocar</span></span>
+            <span class="row-text"><span class="row-title" id="blur_hotkey_label">Teclas para desfocar</span></span>
             <div class="hotkey-row">
               <input type="text" id="blur_hotkey" placeholder="Cmd/Ctrl+Shift+B" aria-label="Teclas para desfocar" />
-              <button type="button" id="record_blur_hotkey" class="secondary">Gravar</button>
+              <button type="button" id="record_blur_hotkey" class="secondary" aria-describedby="blur_hotkey_label">Gravar</button>
             </div>
           </div>
         </div>
-        <p id="hotkey_hint" class="hotkey-hint" hidden></p>
+        <p id="hotkey_hint" class="hotkey-hint" role="status" aria-live="polite" hidden></p>
         <h3>Atalhos do aplicativo</h3>
         <div class="boxed-list">
           <div class="row" data-icon="contas"><span class="row-text"><span class="row-title">Abrir a conta 1 a 9</span>
@@ -658,8 +672,9 @@
           </div>
         </div>
         <div id="upd_notes_box" hidden>
-          <h3>Novidades</h3>
-          <div id="upd_notes" class="notes"></div>
+          <div class="notes-head"><h3>Novidades</h3><span id="upd_notes_version" class="note-count"></span>
+            <button type="button" id="upd_notes_page" class="secondary">Ver no GitHub</button></div>
+          <div id="upd_notes" class="notes boxed-list" lang="en" dir="ltr"></div>
         </div>
         <h3>Atualizações</h3>
         <div class="boxed-list">

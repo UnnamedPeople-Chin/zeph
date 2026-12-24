@@ -103,7 +103,7 @@ Zeph tells you when there is an update. To check a download yourself, compare it
 - **Isolated Multi-Account Sessions:** Run multiple WhatsApp numbers simultaneously with separate storage/cookies, per-account unread badges, custom account avatars, and `Ctrl+1`–`Ctrl+9` (`Cmd` on macOS) quick switching.
 - **A Color per Account:** Pick one of six colors per account. The avatar, the window border and the window title all show it, so you always know which number is open.
 - **Focus, Work & Personal Modes:** One click in the account bar or the tray. *Focus* silences every account, *Work* lets only accounts marked as work notify and turns on the privacy blur and lock-on-hide, *Personal* keeps work accounts quiet.
-- **Backgrounds & Accents:** Midnight, Abyss, Graphite (true black for OLED) or Pixel, with one of four accent colors, across Zeph and WhatsApp's own page.
+- **Backgrounds & Accents:** Midnight, Abyss, Graphite (true black for OLED), Pixel or Glass (see-through, with adjustable strength), with one of four accent colors, across Zeph and WhatsApp's own page.
 - **3 Instant Navigation Styles:** Switch live without restarting between **Minimal** (header controls), **Top Tabs**, and **Left Avatar Rail** in *Settings → Look*. Drag accounts into the order you want in the tabs and the sidebar.
 - **Adjustable Chat List:** Drag the line beside the chat list to make it wider or narrower, in every account at once. Double-click to reset.
 - **Idle Account Sleep:** Optionally unload inactive background accounts after 1–24 hours to reclaim RAM, automatically waking them on switch.

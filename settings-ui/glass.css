@@ -1,0 +1,35 @@
+/* Settings -> Look -> Background -> Glass: see-through surfaces over soft light in
+   the accent colour, for Zeph's pages of controls. The preview keeps the solid
+   colours of accent.css. WhatsApp's page gets a softer light from look.js. `--glass` is the strength,
+   0 to 1 (look.rs). It is drawn here, not by the system, and only when chosen, so
+   the system's own transparency switch does not turn it off. An engine without color-mix keeps everything solid. */
+@supports (color: color-mix(in srgb, red calc(100% - 50% * .5), transparent)) {
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"])[data-backdrop="glass"] {
+    --solid: #1b2231;
+    --card: color-mix(in srgb, #1b2231 calc(100% - 100% * var(--glass, .6)), rgb(255 255 255 / .1));
+    --hover: color-mix(in srgb, #273045 calc(100% - 100% * var(--glass, .6)), rgb(255 255 255 / .18));
+    --border: color-mix(in srgb, #333d55 calc(100% - 100% * var(--glass, .6)), rgb(255 255 255 / .16)); --line: var(--border);
+    --float: color-mix(in srgb, #1b2231 calc(100% - 20% * var(--glass, .6)), transparent);
+    --sheen: inset 0 1px 0 rgb(255 255 255 / calc(.28 * var(--glass, .6)));
+    --light: radial-gradient(70% 60% at 0% 0%, color-mix(in srgb, var(--accent) calc(48% * var(--glass, .6)), transparent), transparent),
+      radial-gradient(60% 70% at 100% 100%, color-mix(in srgb, var(--accent) calc(34% * var(--glass, .6)), transparent), transparent);
+  } }
+  :root[data-theme="dark"][data-backdrop="glass"] {
+    --solid: #1b2231;
+    --card: color-mix(in srgb, #1b2231 calc(100% - 100% * var(--glass, .6)), rgb(255 255 255 / .1));
+    --hover: color-mix(in srgb, #273045 calc(100% - 100% * var(--glass, .6)), rgb(255 255 255 / .18));
+    --border: color-mix(in srgb, #333d55 calc(100% - 100% * var(--glass, .6)), rgb(255 255 255 / .16)); --line: var(--border);
+    --float: color-mix(in srgb, #1b2231 calc(100% - 20% * var(--glass, .6)), transparent);
+    --sheen: inset 0 1px 0 rgb(255 255 255 / calc(.28 * var(--glass, .6)));
+    --light: radial-gradient(70% 60% at 0% 0%, color-mix(in srgb, var(--accent) calc(48% * var(--glass, .6)), transparent), transparent),
+      radial-gradient(60% 70% at 100% 100%, color-mix(in srgb, var(--accent) calc(34% * var(--glass, .6)), transparent), transparent);
+  }
+}
+
+:root[data-backdrop="glass"] :is(body, .top-bar, .rail-bar) { background-image: var(--light, none); }
+:root[data-backdrop="glass"] :is(.boxed-list, .tile, .upd-panel, .card, .tab-btn[aria-current], .rail-item[aria-current], .dlg, .account-actions) { box-shadow: var(--sheen, none); }
+/* What opens over other text lets less through, and blurs it. */
+:root[data-backdrop="glass"][data-backdrop] :is(.dlg, .account-actions) {
+  background: var(--float, var(--card)); -webkit-backdrop-filter: blur(24px) saturate(1.4); backdrop-filter: blur(24px) saturate(1.4);
+  box-shadow: var(--sheen, 0 0 0 0 transparent), 0 8px 28px #0006;
+}

@@ -25,10 +25,10 @@
   };
   var CSS =
     ":host{position:fixed;z-index:2147483000}:host([hidden]){display:none}div{display:flex;gap:4px}" +
-    "button{min-height:28px;padding:0 12px;border:1px solid var(--zeph-line,#71829b);border-radius:var(--zeph-pill,14px);background:#fff;background:var(--zeph-card,#fff);color:#0b6580;color:var(--zeph-ink,#0b6580);white-space:nowrap;font:600 12px/1 system-ui,-apple-system,\"Segoe UI\",Roboto,sans-serif;cursor:pointer;box-shadow:0 2px 8px #0003}" +
+    "button{min-height:28px;padding:0 12px;border:1px solid var(--zeph-line,#71829b);border-radius:var(--zeph-pill,14px);background:#fff;background:var(--zeph-panel,var(--zeph-card,#fff));backdrop-filter:var(--zeph-blur,none);color:#0b6580;color:var(--zeph-ink,#0b6580);white-space:nowrap;font:600 12px/1 system-ui,-apple-system,\"Segoe UI\",Roboto,sans-serif;cursor:pointer;box-shadow:0 2px 8px #0003}" +
     "button:focus-visible{outline:2px solid var(--zeph-ink,#0891b2);outline-offset:2px}@media(hover:hover){button:hover{background:#e2eaf5;background:var(--zeph-hover,#e2eaf5)}}";
   var DRAFT_CSS = CSS +
-    "div{align-items:center;padding:4px;border:1px solid var(--zeph-line,#d3deec);border-radius:var(--zeph-pill,18px);background:#fff;background:var(--zeph-card,#fff);box-shadow:0 2px 8px #0003}" +
+    "div{align-items:center;padding:4px;border:1px solid var(--zeph-line,#d3deec);border-radius:var(--zeph-pill,18px);background:#fff;background:var(--zeph-panel,var(--zeph-card,#fff));backdrop-filter:var(--zeph-blur,none);box-shadow:0 2px 8px #0003}" +
     "button{border:0;box-shadow:none}button:disabled{opacity:.6;cursor:default}" +
     "select{min-height:28px;max-width:180px;padding:0 6px;border:0;border-radius:var(--zeph-pill,14px);background:#e2eaf5;background:var(--zeph-hover,#e2eaf5);color:#101b2d;color:var(--zeph-fg,#101b2d);font:600 12px/1 system-ui,-apple-system,\"Segoe UI\",Roboto,sans-serif;cursor:pointer}" +
     "select:focus-visible{outline:2px solid var(--zeph-ink,#0891b2);outline-offset:2px}option{background:#fff;background:var(--zeph-card,#fff)}" +
@@ -36,7 +36,7 @@
   // The host is the box itself, so the privacy blur can cover it like a chat.
   var PANEL_CSS =
     ":host{position:fixed;z-index:2147483000;top:72px;inset-inline-end:16px;width:380px;max-width:calc(100vw - 32px)}:host([hidden]){display:none}" +
-    "section{display:flex;flex-direction:column;max-height:calc(100vh - 104px);background:#fff;background:var(--zeph-card,#fff);color:#101b2d;color:var(--zeph-fg,#101b2d);border:1px solid var(--zeph-line,#d3deec);border-radius:var(--zeph-radius,14px);box-shadow:0 12px 40px #0006;font:400 14px/1.5 system-ui,-apple-system,\"Segoe UI\",Roboto,sans-serif}" +
+    "section{display:flex;flex-direction:column;max-height:calc(100vh - 104px);background:#fff;background:var(--zeph-panel,var(--zeph-card,#fff));backdrop-filter:var(--zeph-blur,none);color:#101b2d;color:var(--zeph-fg,#101b2d);border:1px solid var(--zeph-line,#d3deec);border-radius:var(--zeph-radius,14px);box-shadow:0 12px 40px #0006;font:400 14px/1.5 system-ui,-apple-system,\"Segoe UI\",Roboto,sans-serif}" +
     "section:focus{outline:none}h2{margin:0;padding:14px 16px 0;font:inherit;font-weight:600;overflow-wrap:anywhere}" +
     ".note{margin:0;padding:2px 16px 0;font-size:12px;color:#51617a;color:var(--zeph-dim,#51617a)}" +
     ".text{margin:0;padding:10px 16px;overflow-y:auto;overscroll-behavior:contain;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}" +
@@ -159,8 +159,13 @@
       var q = function (s) { return root.querySelector(s); };
       panel = { host: h, box: q("section"), title: q("h2"), note: q(".note"), text: q(".text"), copy: q(".copy"), close: q(".close") };
       panel.close.addEventListener("click", closePanel);
+      var copyTimer = 0;
       panel.copy.addEventListener("click", function () {
-        navigator.clipboard.writeText(panel.text.textContent).then(function () { panel.copy.textContent = L("copied"); }, function () {});
+        navigator.clipboard.writeText(panel.text.textContent).then(function () {
+          clearTimeout(copyTimer);
+          panel.copy.textContent = L("copied");
+          copyTimer = setTimeout(function () { panel.copy.textContent = L("copy"); }, 2000);
+        }, function () {});
       });
       document.documentElement.append(h);
     }
@@ -191,7 +196,8 @@
   function label() {
     if (!button || !over) return;
     button.textContent = L(shown(over) ? "hide" : "go");
-    var r = (textBox(over).closest("[data-pre-plain-text]") || over).getBoundingClientRect(), rtl = getComputedStyle(over).direction === "rtl";
+    var tb = textBox(over);
+    var r = ((tb && tb.closest("[data-pre-plain-text]")) || over).getBoundingClientRect(), rtl = getComputedStyle(over).direction === "rtl";
     var x = rtl ? r.right - host.offsetWidth : r.left;
     host.style.left = Math.max(8, Math.min(x, window.innerWidth - host.offsetWidth - 8)) + "px";
     // Touches the bubble's lower edge, so the pointer gets there without leaving it.
@@ -350,7 +356,16 @@
     window.addEventListener(type, function (e) {
       // Esc has moved the focus back to WhatsApp by the time it is let go.
       var rest = escaped && type === "keyup" && e.key === "Escape";
-      if (typed && e.target === typed.host) return e.stopImmediatePropagation();
+      if (typed && e.target === typed.host) {
+        if (type === "keydown" && e.code === "KeyT" && e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey) return;
+        e.stopImmediatePropagation();
+        if (type === "keydown" && e.key === "Escape") {
+          e.preventDefault();
+          var box = draftBox();
+          if (box) { escaped = true; box.focus(); }
+        }
+        return;
+      }
       if (!rest && (!panel || e.target !== panel.host)) return;
       e.stopImmediatePropagation();
       if (rest) escaped = false;

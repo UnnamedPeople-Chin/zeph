@@ -32,25 +32,29 @@ fn utf16(bytes: &[u8], big: bool) -> String {
 /// Text from a file. `cut` says the bytes end in the middle of it.
 pub fn decode(bytes: &[u8], cut: bool) -> String {
     match bytes {
-        [0xEF, 0xBB, 0xBF, rest @ ..] => return String::from_utf8_lossy(rest).into_owned(),
+        [0xEF, 0xBB, 0xBF, rest @ ..] => {
+            let text = String::from_utf8_lossy(rest);
+            // Only the last character was cut in two.
+            let whole = text.strip_suffix('\u{FFFD}').filter(|_| cut);
+            return whole.unwrap_or(&text).to_string();
+        }
         [0xFF, 0xFE, rest @ ..] => return utf16(rest, false),
         [0xFE, 0xFF, rest @ ..] => return utf16(rest, true),
         _ => {}
     }
+    // Plain text has no zero bytes, but UTF-16 without a mark is full of them.
+    let start = &bytes[..bytes.len().min(512)];
+    let zeros = |odd: usize| {
+        let half = start.iter().skip(odd).step_by(2);
+        half.filter(|b| **b == 0).count() * 3 > start.len()
+    };
+    match (zeros(1), zeros(0)) {
+        (true, false) => return utf16(bytes, false),
+        (false, true) => return utf16(bytes, true),
+        _ => {}
+    }
     match std::str::from_utf8(bytes) {
-        Ok(text) => {
-            // Plain text has no zero bytes, but UTF-16 without a mark is full of them.
-            let start = &bytes[..bytes.len().min(512)];
-            let zeros = |odd: usize| {
-                let half = start.iter().skip(odd).step_by(2);
-                half.filter(|b| **b == 0).count() * 3 > start.len()
-            };
-            match (zeros(1), zeros(0)) {
-                (true, false) => utf16(bytes, false),
-                (false, true) => utf16(bytes, true),
-                _ => text.to_string(),
-            }
-        }
+        Ok(text) => text.to_string(),
         // Only the last character was cut in two.
         Err(e) if cut && e.error_len().is_none() => {
             String::from_utf8_lossy(&bytes[..e.valid_up_to()]).into_owned()
@@ -72,6 +76,7 @@ struct State {
     after: f32,
     /// Inside a group whose text is not part of the page.
     skip: bool,
+    hidden: bool,
     /// Characters after `\u` that stand in for readers without Unicode.
     fallback: usize,
 }
@@ -88,7 +93,7 @@ struct Rtf {
 
 impl Rtf {
     fn text(&mut self, s: &State, text: &str) {
-        if s.skip || text.is_empty() {
+        if s.skip || s.hidden || text.is_empty() {
             return;
         }
         let mut run = s.run.clone();
@@ -273,6 +278,7 @@ pub fn parse_rtf(bytes: &[u8]) -> Result<DocxDocument, String> {
                         rtf.text(&s, &text);
                         to_skip = s.fallback;
                     }
+                    "v" => s.hidden = on,
                     "b" => s.run.bold = on,
                     "i" => s.run.italic = on,
                     "ul" => s.run.underline = on,
@@ -298,6 +304,7 @@ pub fn parse_rtf(bytes: &[u8]) -> Result<DocxDocument, String> {
                             ..Default::default()
                         };
                         s.font = None;
+                        s.hidden = false;
                     }
                     "pard" => {
                         s.align = None;
@@ -370,6 +377,63 @@ mod tests {
         assert_eq!(decode(b"h\0e\0l\0l\0o\0", false), "hello");
         assert_eq!(decode(b"caf\xc3", true), "caf", "cut in the middle");
         assert_eq!(decode(b"", false), "");
+    }
+
+    #[test]
+    fn utf16_without_a_mark_can_hold_accents_and_dashes() {
+        for text in ["café", "naïve — test"] {
+            let units = || text.encode_utf16();
+            let little: Vec<u8> = units().flat_map(u16::to_le_bytes).collect();
+            let big: Vec<u8> = units().flat_map(u16::to_be_bytes).collect();
+            assert_eq!(decode(&little, false), text);
+            assert_eq!(decode(&big, false), text);
+        }
+    }
+
+    #[test]
+    fn marked_utf8_cut_in_the_middle_loses_only_the_cut_character() {
+        assert_eq!(decode(b"\xef\xbb\xbfcaf\xc3", true), "caf");
+        assert_eq!(decode(b"\xef\xbb\xbfcaf\xc3\xa9", true), "café");
+        assert_eq!(decode(b"\xef\xbb\xbfcaf\xc3", false), "caf\u{FFFD}");
+    }
+
+    fn rtf_text(bytes: &[u8]) -> String {
+        let doc = parse_rtf(bytes).unwrap();
+        let DocBlock::Paragraph(p) = &doc.blocks[0] else {
+            panic!("expected paragraph");
+        };
+        p.runs.iter().map(|r| r.text.as_str()).collect()
+    }
+
+    #[test]
+    fn rtf_hidden_group_restores_visibility() {
+        assert_eq!(rtf_text(br"{\rtf1 seen {\v secret} end}"), "seen  end");
+        assert_eq!(
+            rtf_text(br"{\rtf1 \v secret{\v0 seen}secret\v0  end}"),
+            "seen end"
+        );
+    }
+
+    #[test]
+    fn rtf_hidden_text_can_be_shown_again() {
+        assert_eq!(rtf_text(br"{\rtf1 seen \v secret\v0 end}"), "seen end");
+        assert_eq!(rtf_text(br"{\rtf1 seen \v secret\plain end}"), "seen end");
+    }
+
+    #[test]
+    fn rtf_hidden_state_also_applies_to_escaped_text() {
+        assert_eq!(
+            rtf_text(br"{\rtf1 seen \v \u233?\tab\~\{\v0 end}"),
+            "seen end"
+        );
+    }
+
+    #[test]
+    fn rtf_hidden_reset_does_not_expose_skipped_destinations() {
+        assert_eq!(
+            rtf_text(br"{\rtf1 seen {\*\unknown \v0 secret\plain hidden}end}"),
+            "seen end"
+        );
     }
 
     #[test]

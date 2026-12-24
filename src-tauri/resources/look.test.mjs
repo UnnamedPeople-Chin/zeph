@@ -53,6 +53,33 @@ test('a dark page gets the night-blue surfaces and the accent', () => {
   assert.doesNotMatch(css, /wordmark/);
 });
 
+test('Glass lights WhatsApp\'s surfaces, which stay solid, and nothing else', () => {
+  const rule = (selectorText, color) => ({ selectorText, style: { getPropertyValue: (n) => (n === 'background-color' ? color : '') } });
+  const rules = [rule('.page1', 'var(--WDS-surface-default)'), rule('.wash', 'var(--WDS-background-elevated-wash-inset)'), rule('.bar1', 'var(--WDS-systems-chat-surface-tray)'),
+    rule('.bubble', 'var(--WDS-systems-bubble-surface-incoming)'), rule('.page1::-webkit-scrollbar-track', 'var(--WDS-surface-default)'),
+    { media: {}, cssRules: [rule('.print', 'var(--WDS-surface-default)')] }];
+  const glass = { ...zeph, backdrop: 'glass', glass: 1 }, p = page({ first: glass, rules }), css = p.css();
+  assert.match(css, /:where\(\.page1,\.wash\):where\(:not\(\[role=row\] \*\)\)\{background-image:radial-gradient\([^}]*rgba\(183,164,255,0\.240\)/);
+  assert.match(css, /:where\(\.bar1\)[^{]*\{background-image:linear-gradient/);
+  assert.match(css, /--WDS-surface-default:rgb\(13,17,25\)!important/);
+  assert.doesNotMatch(css, /\.bubble|scrollbar|\.print/);
+  // WhatsApp's page sits in a transform: light tied to the window would start over in every row and bar.
+  assert.doesNotMatch(css, /background-attachment/);
+  assert.match(css, /at 0 0,/);
+  assert.match(css, /60vw 110vh/);
+  // Rows show their list, except messages, and nothing else becomes see-through.
+  const clear = css.match(/([^{}]*)\{background:none\}/)[1];
+  assert.equal(clear.match(/:not\(#main \*\)\) :is\(/g).length, 2);
+  assert.doesNotMatch(clear, /bar1/);
+  p.window.__zephLook({ ...glass, backdrop: 'zeph' });
+  assert.doesNotMatch(p.css(), /background-image/);
+  p.window.__zephLook({ ...glass, page_colors: 'whatsapp' });
+  assert.doesNotMatch(p.css(), /background-image/);
+  p.state.surface = '#FFFFFF';
+  p.window.__zephLook(glass);
+  assert.doesNotMatch(p.css(), /background-image/);
+});
+
 test('a light page gets the light tones, also when the theme changes later', () => {
   const p = page({ first: zeph });
   p.state.surface = '#FFFFFF';
@@ -121,7 +148,7 @@ test('the panels Zeph draws on the page wear the colours of its own pages', () =
   const token = (rule, name) => rule.match(new RegExp(`--${name}: (#[0-9a-f]{6})`))[1];
   const rules = {
     zeph: base.slice(base.indexOf(':root[data-theme="dark"] {')),
-    ...Object.fromEntries(['abyss', 'graphite', 'pixel'].map((b) => [b, css.match(new RegExp(`^:root\\[data-theme="dark"\\]\\[data-backdrop="${b}"\\] \\{.*$`, 'm'))[0]])),
+    ...Object.fromEntries(['abyss', 'graphite', 'pixel', 'glass'].map((b) => [b, css.match(new RegExp(`^:root\\[data-theme="dark"\\]\\[data-backdrop="${b}"\\] \\{.*$`, 'm'))[0]])),
   };
   for (const [backdrop, rule] of Object.entries(rules)) {
     const { state } = page({ first: { accent: 'iris', backdrop } });
@@ -129,6 +156,14 @@ test('the panels Zeph draws on the page wear the colours of its own pages', () =
       assert.equal(state.props['--zeph-' + ours], token(rule, theirs), backdrop + ' ' + ours);
     assert.equal(state.props['--zeph-fill'], '#b7a4ff');
     assert.equal(state.props['--zeph-radius'], backdrop === 'pixel' ? '0px' : '14px');
+    // Only Glass lets a panel show what is behind it, and never less than 80% solid.
+    assert.equal(state.props['--zeph-blur'] === 'none', backdrop !== 'glass', backdrop);
+    if (backdrop === 'glass') {
+      for (const [glass, alpha] of [[0.2, '0.96'], [1, '0.80']]) {
+        const { state: s } = page({ first: { accent: 'iris', backdrop, glass } });
+        assert.equal(s.props['--zeph-panel'], `rgba(27,34,49,${alpha})`);
+      }
+    } else assert.equal(state.props['--zeph-panel'], state.props['--zeph-card'], backdrop);
   }
   const light = page({ surface: '#ffffff', first: { accent: 'iris' } });
   assert.equal(light.state.props['--zeph-scheme'], 'light');
