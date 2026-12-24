@@ -1,6 +1,6 @@
 /* Settings -> Look -> Background -> Glass: see-through surfaces over soft light in
    the accent colour, for Zeph's pages of controls. The preview keeps the solid
-   colours of accent.css, and so do WhatsApp's chats. `--glass` is the strength,
+   colours of accent.css. WhatsApp's page gets a softer light from look.js. `--glass` is the strength,
    0 to 1 (look.rs). It is drawn here, not by the system, and only when chosen, so
    the system's own transparency switch does not turn it off. An engine without color-mix keeps everything solid. */
 @supports (color: color-mix(in srgb, red calc(100% - 50% * .5), transparent)) {

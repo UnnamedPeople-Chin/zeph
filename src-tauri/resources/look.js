@@ -92,15 +92,51 @@
   // colours there. Finds the classes of the default theme by its green (the names
   // are generated); a chat theme the user picked has other colours and stays.
   var scanned = new WeakMap();
+  // The Glass background also finds the classes that paint WhatsApp's large
+  // surfaces: the page and its panels, and the bars around a chat.
+  var LIT = {
+    "var(--WDS-surface-default)": "page", "var(--WDS-background-wash-plain)": "page", "var(--WDS-background-wash-inset)": "page",
+    "var(--WDS-systems-chat-background-wallpaper)": "page",
+    "var(--WDS-background-elevated-wash-plain)": "page", "var(--WDS-background-elevated-wash-inset)": "page",
+    "var(--WDS-components-surface-nav-bar)": "bar", "var(--WDS-systems-chat-surface-tray)": "bar"
+  };
+  // Glass, on WhatsApp's page: the light of settings-ui/glass.css at half strength,
+  // for the dim text on it. WhatsApp moves its whole page with a transform, so the
+  // light cannot be lined up with the window (background-attachment). Each surface
+  // has its own instead, from its top corner and as large as the window: thin bars
+  // above each other then show nearly the same light and no stripes. Surfaces stay
+  // solid, so a panel that opens over the chat list hides it.
+  // Rows of a list show the list behind them, or each would repeat the light. In a
+  // chat (#main) they are messages, whose parts keep their own colour.
+  var ROWS = ':where(:is([role=row],[role=listitem],[style*="translateY("][style*="height:"]):not(#main *))';
+  function light() {
+    var a = rgb((ACCENTS[look.accent] || ACCENTS.breeze)[0]), g = look.glass || 0.6, page = [], bar = [];
+    Array.prototype.forEach.call(document.styleSheets || [], function (sheet) {
+      try { var lit = themeRules(sheet).lit; page = page.concat(lit.page); bar = bar.concat(lit.bar); } catch (e) { /* as in defaultThemes */ }
+    });
+    var glow = "radial-gradient(60vw 110vh at 0 0,rgba(" + a + "," + (0.24 * g).toFixed(3) + "),rgba(" + a + ",0))";
+    var veil = "rgba(255,255,255," + (0.06 * g).toFixed(3) + ")", out = "";
+    [[page, glow], [bar, "linear-gradient(" + veil + "," + veil + ")," + glow]].forEach(function (part) {
+      if (part[0].length) out += ":where(" + part[0].join(",") + "):where(:not([role=row] *)){background-image:" + part[1] + "}";
+    });
+    // Not with :where() around the class: this has to win over WhatsApp's own rule.
+    var inRows = page.map(function (selector) { return ROWS + " :is(" + selector + ")"; });
+    return out + (inRows.length ? inRows.join(",") + "{background:none}" : "");
+  }
   function themeRules(sheet) {
     var found = scanned.get(sheet);
     if (found) return found;
     found = [];
-    (function walk(rules) {
+    found.lit = { page: [], bar: [] };
+    (function walk(rules, media) {
       for (var i = 0; i < rules.length; i++) {
         var r = rules[i];
         if (r.style && r.style.getPropertyValue("--WDS-systems-bubble-surface-outgoing")) found.push(r);
-        else if (r.cssRules && r.cssRules.length) walk(r.cssRules);
+        else if (r.cssRules && r.cssRules.length) walk(r.cssRules, media || r.media);
+        else if (r.style && r.selectorText && !media) {
+          var paints = LIT[r.style.getPropertyValue("background-color")];
+          if (paints && r.selectorText.indexOf("::") < 0) found.lit[paints].push(r.selectorText);
+        }
       }
     })(sheet.cssRules);
     scanned.set(sheet, found);
@@ -138,7 +174,8 @@
     // theme's classes above, which can be the viewer's too.
     text += "}:is(#zeph,[data-animate-status-viewer],[data-testid=status-viewer-page]){" +
       "--WDS-surface-elevated-emphasized:rgb(" + rgb(surfaces()[0]) + ")!important;";
-    return text + "}:root,body{--WDS-app-wash:" + back + "--app-background:" + back + "--navbar-background:" + back +
+    text += "}" + (dark && look.backdrop === "glass" ? light() : "");
+    return text + ":root,body{--WDS-app-wash:" + back + "--app-background:" + back + "--navbar-background:" + back +
       "--status-ring-unread:var(--WDS-accent)!important;--icon-high-emphasis:var(--WDS-content-action-emphasized)!important;" +
       "--icon-primary:var(--WDS-content-action-emphasized)!important;--link-alt:var(--WDS-content-action-emphasized)!important}";
   }
