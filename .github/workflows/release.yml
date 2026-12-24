@@ -64,10 +64,9 @@ jobs:
             target: aarch64-pc-windows-msvc
             args: --target aarch64-pc-windows-msvc --bundles nsis
           - platform: macos-latest
-          - platform: macos-latest
             target: x86_64-apple-darwin
-            args: --target x86_64-apple-darwin
-    name: build (${{ matrix.platform }}${{ matrix.target && format(', {0}', matrix.target) || '' }})
+            dual_mac: true
+    name: build (${{ matrix.dual_mac && 'macos-latest, arm64 + x86_64' || format('{0}{1}', matrix.platform, matrix.target && format(', {0}', matrix.target) || '') }})
     runs-on: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -125,6 +124,21 @@ jobs:
           prerelease: false
           args: ${{ matrix.args }}
 
+      # Build macOS Intel on the same macOS runner so releases only wait for one
+      # macOS machine instead of competing for two separate queue slots.
+      - name: Build macOS Intel (x86_64-apple-darwin)
+        if: matrix.dual_mac == true
+        uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ env.RELEASE_TAG }}
+          releaseName: ${{ env.RELEASE_TAG != '' && format('Zeph {0}', env.RELEASE_TAG) || '' }}
+          releaseBody: ${{ steps.notes.outputs.body }}
+          releaseDraft: ${{ env.RELEASE_TAG != '' }}
+          prerelease: false
+          args: --target x86_64-apple-darwin
+
       # Build-only runs (no tag) publish nothing, so keep the Windows and
       # macOS installers as run artifacts for testing a branch before it is released.
       - name: Keep Windows installers (build-only runs)
@@ -142,7 +156,7 @@ jobs:
         if: env.RELEASE_TAG == '' && startsWith(matrix.platform, 'macos-')
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: macos-installers-${{ matrix.target || 'aarch64' }}
+          name: macos-installers-all
           path: src-tauri/target/**/release/bundle/dmg/*.dmg
           retention-days: 14
           if-no-files-found: warn
