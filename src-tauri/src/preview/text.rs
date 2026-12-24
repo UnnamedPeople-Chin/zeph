@@ -76,6 +76,7 @@ struct State {
     after: f32,
     /// Inside a group whose text is not part of the page.
     skip: bool,
+    hidden: bool,
     /// Characters after `\u` that stand in for readers without Unicode.
     fallback: usize,
 }
@@ -92,7 +93,7 @@ struct Rtf {
 
 impl Rtf {
     fn text(&mut self, s: &State, text: &str) {
-        if s.skip || text.is_empty() {
+        if s.skip || s.hidden || text.is_empty() {
             return;
         }
         let mut run = s.run.clone();
@@ -277,6 +278,7 @@ pub fn parse_rtf(bytes: &[u8]) -> Result<DocxDocument, String> {
                         rtf.text(&s, &text);
                         to_skip = s.fallback;
                     }
+                    "v" => s.hidden = on,
                     "b" => s.run.bold = on,
                     "i" => s.run.italic = on,
                     "ul" => s.run.underline = on,
@@ -302,6 +304,7 @@ pub fn parse_rtf(bytes: &[u8]) -> Result<DocxDocument, String> {
                             ..Default::default()
                         };
                         s.font = None;
+                        s.hidden = false;
                     }
                     "pard" => {
                         s.align = None;
@@ -392,6 +395,45 @@ mod tests {
         assert_eq!(decode(b"\xef\xbb\xbfcaf\xc3", true), "caf");
         assert_eq!(decode(b"\xef\xbb\xbfcaf\xc3\xa9", true), "café");
         assert_eq!(decode(b"\xef\xbb\xbfcaf\xc3", false), "caf\u{FFFD}");
+    }
+
+    fn rtf_text(bytes: &[u8]) -> String {
+        let doc = parse_rtf(bytes).unwrap();
+        let DocBlock::Paragraph(p) = &doc.blocks[0] else {
+            panic!("expected paragraph");
+        };
+        p.runs.iter().map(|r| r.text.as_str()).collect()
+    }
+
+    #[test]
+    fn rtf_hidden_group_restores_visibility() {
+        assert_eq!(rtf_text(br"{\rtf1 seen {\v secret} end}"), "seen  end");
+        assert_eq!(
+            rtf_text(br"{\rtf1 \v secret{\v0 seen}secret\v0  end}"),
+            "seen end"
+        );
+    }
+
+    #[test]
+    fn rtf_hidden_text_can_be_shown_again() {
+        assert_eq!(rtf_text(br"{\rtf1 seen \v secret\v0 end}"), "seen end");
+        assert_eq!(rtf_text(br"{\rtf1 seen \v secret\plain end}"), "seen end");
+    }
+
+    #[test]
+    fn rtf_hidden_state_also_applies_to_escaped_text() {
+        assert_eq!(
+            rtf_text(br"{\rtf1 seen \v \u233?\tab\~\{\v0 end}"),
+            "seen end"
+        );
+    }
+
+    #[test]
+    fn rtf_hidden_reset_does_not_expose_skipped_destinations() {
+        assert_eq!(
+            rtf_text(br"{\rtf1 seen {\*\unknown \v0 secret\plain hidden}end}"),
+            "seen end"
+        );
     }
 
     #[test]
