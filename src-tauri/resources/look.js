@@ -97,25 +97,31 @@
   var LIT = {
     "var(--WDS-surface-default)": "page", "var(--WDS-background-wash-plain)": "page", "var(--WDS-background-wash-inset)": "page",
     "var(--WDS-systems-chat-background-wallpaper)": "page",
+    "var(--WDS-background-elevated-wash-plain)": "page", "var(--WDS-background-elevated-wash-inset)": "page",
     "var(--WDS-components-surface-nav-bar)": "bar", "var(--WDS-systems-chat-surface-tray)": "bar"
   };
   // Glass, on WhatsApp's page: the light of settings-ui/glass.css at half strength,
-  // for the dim text on it. It is drawn on each surface and lined up with the
-  // window, so all of them show one light and stay solid: a panel that opens over
-  // the chat list hides it. Bubbles have colours of their own and get none. A row
-  // is moved by a transform, which the light cannot follow, so rows get none either.
+  // for the dim text on it. WhatsApp moves its whole page with a transform, so the
+  // light cannot be lined up with the window (background-attachment). Each surface
+  // has its own instead, from its top corner and as large as the window: thin bars
+  // above each other then show nearly the same light and no stripes. Surfaces stay
+  // solid, so a panel that opens over the chat list hides it.
+  // Rows of a list show the list behind them, or each would repeat the light. In a
+  // chat (#main) they are messages, whose parts keep their own colour.
+  var ROWS = ':where(:is([role=row],[role=listitem],[style*="translateY("][style*="height:"]):not(#main *))';
   function light() {
     var a = rgb((ACCENTS[look.accent] || ACCENTS.breeze)[0]), g = look.glass || 0.6, page = [], bar = [];
-    function glow(shape, share) {
-      return "radial-gradient(" + shape + ",rgba(" + a + "," + (share * g).toFixed(3) + "),rgba(" + a + ",0))";
-    }
     Array.prototype.forEach.call(document.styleSheets || [], function (sheet) {
       try { var lit = themeRules(sheet).lit; page = page.concat(lit.page); bar = bar.concat(lit.bar); } catch (e) { /* as in defaultThemes */ }
     });
-    var glows = glow("70% 60% at 0% 0%", 0.24) + "," + glow("60% 70% at 100% 100%", 0.17), veil = "rgba(255,255,255," + (0.06 * g).toFixed(3) + ")";
-    return [[page, glows], [bar, "linear-gradient(" + veil + "," + veil + ")," + glows]].map(function (part) {
-      return part[0].length ? ":where(" + part[0].join(",") + "):where(:not([role=row] *)){background-image:" + part[1] + ";background-attachment:fixed}" : "";
-    }).join("");
+    var glow = "radial-gradient(60vw 110vh at 0 0,rgba(" + a + "," + (0.24 * g).toFixed(3) + "),rgba(" + a + ",0))";
+    var veil = "rgba(255,255,255," + (0.06 * g).toFixed(3) + ")", out = "";
+    [[page, glow], [bar, "linear-gradient(" + veil + "," + veil + ")," + glow]].forEach(function (part) {
+      if (part[0].length) out += ":where(" + part[0].join(",") + "):where(:not([role=row] *)){background-image:" + part[1] + "}";
+    });
+    // Not with :where() around the class: this has to win over WhatsApp's own rule.
+    var inRows = page.map(function (selector) { return ROWS + " :is(" + selector + ")"; });
+    return out + (inRows.length ? inRows.join(",") + "{background:none}" : "");
   }
   function themeRules(sheet) {
     var found = scanned.get(sheet);
