@@ -6,6 +6,8 @@ Zeph shows them in **Settings → System → About Zeph** when an update is read
 
 ## Unreleased
 
+## 1.4.0 — 2026-12-25
+
 ### Added
 
 - **Glass background.** A fifth choice in Settings → Look → Background: see-
@@ -30,9 +32,17 @@ Zeph shows them in **Settings → System → About Zeph** when an update is read
   [laylatechie](https://github.com/laylatechie).
 - **Long numbers in the spreadsheet preview.** A number of 16 digits, such as an
   ID or account number, could show a wrong last digit.
+- **Number formats in the spreadsheet preview.** Formats without a leading zero
+  dropped the whole part, so 12.50 showed as .50, and some negative numbers lost
+  their minus sign. Thanks to [laylatechie](https://github.com/laylatechie).
 - **Times with decimal seconds in the spreadsheet preview.** 1:23.7 could show
   as 01:24.7; it now shows the right second. Thanks to
   [laylatechie](https://github.com/laylatechie).
+- **Text files in UTF-16.** Files without a byte order mark were garbled when
+  they held accented letters, and a long UTF-8 file cut for the preview could
+  end in a stray character. Thanks to [laylatechie](https://github.com/laylatechie).
+- **Hidden text in Rich Text files** no longer shows in the preview. Thanks to
+  [shiwng](https://github.com/shiwng).
 
 ### Changed
 
