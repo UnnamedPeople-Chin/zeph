@@ -372,7 +372,7 @@ fn call(
         ureq::Error::Timeout(_) => tr(TOO_SLOW).into_owned(),
         e => trf("Sem resposta do serviço de IA: {0}", &[&e]),
     };
-    let agent = agent(&url, proxy, wait).map_err(&silent)?;
+    let agent = agent(&url, proxy, wait).map_err(silent)?;
     let address = format!("{}/{path}", c.url);
     let mut key = None;
     if !c.key.is_empty() {

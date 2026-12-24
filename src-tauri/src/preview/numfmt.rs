@@ -411,7 +411,12 @@ fn number(v: f64, s: &Section, locale: &Locale, signed: bool) -> String {
         }
     }
     // Half away from zero like Excel, where 2.675 is meant and 2.67499… is stored.
-    let nudged = size * (1.0 + f64::EPSILON * 4.0);
+    // A whole number has nothing to round, and from 16 digits on the nudge would change it.
+    let nudged = if size.fract() == 0.0 {
+        size
+    } else {
+        size * (1.0 + f64::EPSILON * 4.0)
+    };
     let text = format!("{nudged:.*}", frac.len().min(30));
     let (whole, decimals) = text.split_once('.').unwrap_or((&text, ""));
     let negative = signed && v < 0.0 && text.bytes().any(|b| (b'1'..=b'9').contains(&b));
@@ -549,6 +554,17 @@ mod tests {
             lang: Lang::Id,
         };
         format(v, code, &locale, false).0
+    }
+
+    #[test]
+    fn long_whole_numbers_keep_every_digit() {
+        assert_eq!(show(3374020101010000.0, "0"), "3374020101010000");
+        assert_eq!(show(9007199254740991.0, "0"), "9007199254740991");
+        assert_eq!(show(-3374020101010000.0, "#,##0"), "-3.374.020.101.010.000");
+        assert_eq!(show(3374020101010000.0, "0.00"), "3374020101010000,00");
+        // Fractions are still rounded the way they were typed.
+        assert_eq!(show(2.675, "0.00"), "2,68");
+        assert_eq!(show(1.005, "0.00"), "1,01");
     }
 
     #[test]
