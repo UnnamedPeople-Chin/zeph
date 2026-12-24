@@ -32,25 +32,29 @@ fn utf16(bytes: &[u8], big: bool) -> String {
 /// Text from a file. `cut` says the bytes end in the middle of it.
 pub fn decode(bytes: &[u8], cut: bool) -> String {
     match bytes {
-        [0xEF, 0xBB, 0xBF, rest @ ..] => return String::from_utf8_lossy(rest).into_owned(),
+        [0xEF, 0xBB, 0xBF, rest @ ..] => {
+            let text = String::from_utf8_lossy(rest);
+            // Only the last character was cut in two.
+            let whole = text.strip_suffix('\u{FFFD}').filter(|_| cut);
+            return whole.unwrap_or(&text).to_string();
+        }
         [0xFF, 0xFE, rest @ ..] => return utf16(rest, false),
         [0xFE, 0xFF, rest @ ..] => return utf16(rest, true),
         _ => {}
     }
+    // Plain text has no zero bytes, but UTF-16 without a mark is full of them.
+    let start = &bytes[..bytes.len().min(512)];
+    let zeros = |odd: usize| {
+        let half = start.iter().skip(odd).step_by(2);
+        half.filter(|b| **b == 0).count() * 3 > start.len()
+    };
+    match (zeros(1), zeros(0)) {
+        (true, false) => return utf16(bytes, false),
+        (false, true) => return utf16(bytes, true),
+        _ => {}
+    }
     match std::str::from_utf8(bytes) {
-        Ok(text) => {
-            // Plain text has no zero bytes, but UTF-16 without a mark is full of them.
-            let start = &bytes[..bytes.len().min(512)];
-            let zeros = |odd: usize| {
-                let half = start.iter().skip(odd).step_by(2);
-                half.filter(|b| **b == 0).count() * 3 > start.len()
-            };
-            match (zeros(1), zeros(0)) {
-                (true, false) => utf16(bytes, false),
-                (false, true) => utf16(bytes, true),
-                _ => text.to_string(),
-            }
-        }
+        Ok(text) => text.to_string(),
         // Only the last character was cut in two.
         Err(e) if cut && e.error_len().is_none() => {
             String::from_utf8_lossy(&bytes[..e.valid_up_to()]).into_owned()
@@ -370,6 +374,24 @@ mod tests {
         assert_eq!(decode(b"h\0e\0l\0l\0o\0", false), "hello");
         assert_eq!(decode(b"caf\xc3", true), "caf", "cut in the middle");
         assert_eq!(decode(b"", false), "");
+    }
+
+    #[test]
+    fn utf16_without_a_mark_can_hold_accents_and_dashes() {
+        for text in ["café", "naïve — test"] {
+            let units = || text.encode_utf16();
+            let little: Vec<u8> = units().flat_map(u16::to_le_bytes).collect();
+            let big: Vec<u8> = units().flat_map(u16::to_be_bytes).collect();
+            assert_eq!(decode(&little, false), text);
+            assert_eq!(decode(&big, false), text);
+        }
+    }
+
+    #[test]
+    fn marked_utf8_cut_in_the_middle_loses_only_the_cut_character() {
+        assert_eq!(decode(b"\xef\xbb\xbfcaf\xc3", true), "caf");
+        assert_eq!(decode(b"\xef\xbb\xbfcaf\xc3\xa9", true), "café");
+        assert_eq!(decode(b"\xef\xbb\xbfcaf\xc3", false), "caf\u{FFFD}");
     }
 
     #[test]

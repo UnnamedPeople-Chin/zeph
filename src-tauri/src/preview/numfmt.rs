@@ -411,7 +411,12 @@ fn number(v: f64, s: &Section, locale: &Locale, signed: bool) -> String {
         }
     }
     // Half away from zero like Excel, where 2.675 is meant and 2.67499… is stored.
-    let nudged = size * (1.0 + f64::EPSILON * 4.0);
+    // A whole number has nothing to round, and from 16 digits on the nudge would change it.
+    let nudged = if size.fract() == 0.0 {
+        size
+    } else {
+        size * (1.0 + f64::EPSILON * 4.0)
+    };
     let text = format!("{nudged:.*}", frac.len().min(30));
     let (whole, decimals) = text.split_once('.').unwrap_or((&text, ""));
     let negative = signed && v < 0.0 && text.bytes().any(|b| (b'1'..=b'9').contains(&b));
@@ -445,6 +450,8 @@ fn number(v: f64, s: &Section, locale: &Locale, signed: bool) -> String {
         }
     }
     let mut out: String = left.into_iter().rev().collect();
+    // With no place before the point (`.00`), the whole part goes right before it.
+    out.extend(digits);
 
     let mut keep = frac.len();
     let decimals: Vec<char> = decimals.chars().collect();
@@ -501,7 +508,8 @@ pub fn format(
             _ => v == *n,
         })
     };
-    let chosen = if sections.iter().any(|s| s.condition.is_some()) {
+    let conditional = sections.iter().any(|s| s.condition.is_some());
+    let chosen = if conditional {
         let found = sections[..numeric]
             .iter()
             .position(|s| fits(s) == Some(true));
@@ -514,7 +522,14 @@ pub fn format(
         0
     };
     // A section of its own for negatives writes its own sign, if it wants one.
-    let signed = chosen == 0 || sections[chosen].condition.is_some();
+    // What is left after a condition such as `[>=0]` is one too.
+    let takes_positives = |s: &Section| match &s.condition {
+        Some((op, n)) => op.starts_with('>') && *n <= 0.0,
+        None => false,
+    };
+    let only_negatives = sections[..chosen].iter().any(takes_positives);
+    let signed =
+        chosen == 0 || sections[chosen].condition.is_some() || (conditional && !only_negatives);
     let s = sections.swap_remove(chosen);
     let is_date = |t: &Tok| matches!(t, Tok::Date(..) | Tok::Elapsed(..) | Tok::AmPm);
     let text = if s.toks.iter().any(is_date) {
@@ -539,6 +554,17 @@ mod tests {
             lang: Lang::Id,
         };
         format(v, code, &locale, false).0
+    }
+
+    #[test]
+    fn long_whole_numbers_keep_every_digit() {
+        assert_eq!(show(3374020101010000.0, "0"), "3374020101010000");
+        assert_eq!(show(9007199254740991.0, "0"), "9007199254740991");
+        assert_eq!(show(-3374020101010000.0, "#,##0"), "-3.374.020.101.010.000");
+        assert_eq!(show(3374020101010000.0, "0.00"), "3374020101010000,00");
+        // Fractions are still rounded the way they were typed.
+        assert_eq!(show(2.675, "0.00"), "2,68");
+        assert_eq!(show(1.005, "0.00"), "1,01");
     }
 
     #[test]
@@ -578,6 +604,38 @@ mod tests {
             (0.5, ".E+0", "0,5"),
             (-5.0, "\"x\"E-00", "-5"),
             (-5.0, "0;E+0", "5"),
+        ];
+        for (v, code, want) in cases {
+            assert_eq!(show(v, code), want, "{v} as {code}");
+        }
+    }
+
+    #[test]
+    fn a_format_that_starts_with_the_point_keeps_the_whole_part() {
+        let cases = [
+            (12.5, ".00", "12,50"),
+            (0.5, ".00", ",50"),
+            (0.0, ".00", ",00"),
+            (-12.5, ".00", "-12,50"),
+            (12.5, "$.00", "$12,50"),
+            (1.25, ".0%", "125,0%"),
+            (12345.0, ".00E+00", "1,23E+04"),
+        ];
+        for (v, code, want) in cases {
+            assert_eq!(show(v, code), want, "{v} as {code}");
+        }
+    }
+
+    #[test]
+    fn a_negative_number_that_meets_no_condition_keeps_its_sign() {
+        let cases = [
+            (-500.0, "[>=1000]#,##0,\"K\";0", "-500"),
+            (-1234.0, "[=0]\"-\";#,##0", "-1.234"),
+            (500.0, "[>=1000]#,##0,\"K\";0", "500"),
+            // Only negatives get here, so the section writes the sign itself.
+            (-5.0, "[>=0]0;-0", "-5"),
+            (-5.0, "[>=0]0;(0)", "(5)"),
+            (-5.0, "0;0", "5"),
         ];
         for (v, code, want) in cases {
             assert_eq!(show(v, code), want, "{v} as {code}");
