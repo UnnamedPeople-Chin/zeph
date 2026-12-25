@@ -255,7 +255,8 @@
     const hash = ["python", "shell", "yaml", "ini"].includes(language);
     const slash = ["clike", "javascript", "typescript", "rust", "go", "css"].includes(language);
     const comment = [
-      hash && "(?<![\\w$&])#[^\\n]*",
+      // In shell `${#name}` is a length, not a comment; `{ # x` still is one.
+      hash && (language === "shell" ? "(?<![\\w$&])(?<!\\$\\{)#[^\\n]*" : "(?<![\\w$&])#[^\\n]*"),
       language === "ini" && "^\\s*;[^\\n]*",
       slash && "\\/\\*[\\s\\S]*?\\*\\/",
       slash && language !== "css" && "(?<!:)\\/\\/[^\\n]*",
