@@ -113,6 +113,30 @@ check("nested lists, tasks, numbering and emphasis in Markdown keep their shape"
   assert.ok(p.textContent.endsWith("snake_case_name *plain*"));
 });
 
+check("Markdown links and bare addresses keep balanced parentheses", () => {
+  const url = "https://en.wikipedia.org/wiki/Rust_(programming_language)";
+  const clicked = [];
+  for (const [md, text, href] of [
+    [`[Rust](${url})`, "Rust", url],
+    [`(see ${url}).`, `(see ${url}).`, url],
+    [`<${url}>`, url, url],
+    [`${url}/a(b)?c=1!`, `${url}/a(b)?c=1!`, `${url}/a(b)?c=1`],
+    ["(see https://example.com/a)", "(see https://example.com/a)", "https://example.com/a"],
+    ['[doc](https://example.org/a(b)/c "Title")!', "doc!", "https://example.org/a(b)/c"],
+  ]) {
+    const frag = Text.parseMarkdownToNodes(md, fakeDoc, (u) => clicked.push(u));
+    const links = frag.children[0].children.filter((c) => c.tagName === "A");
+    assert.equal(links.length, 1, md);
+    assert.equal(links[0].href, href, md);
+    assert.equal(frag.children[0].textContent, text, md);
+    links[0].listeners.click({ preventDefault() {} });
+    assert.equal(clicked.at(-1), href);
+  }
+  const long = "https://example.com/" + "(ab)".repeat(10000);
+  const frag = Text.parseMarkdownToNodes(`[many](${long})`, fakeDoc);
+  assert.equal(frag.children[0].children[0].href, long);
+});
+
 check("odd Markdown ends and loses no text", () => {
   for (const md of ["- ", "-", ">", "> > > x", "```\nopen", "| a |", "a\n---", "1) x\n- y", "**", "[a](b", "#", "- a\n\n\n      deep"]) Text.parseMarkdownToNodes(md, fakeDoc);
   const long = "> ".repeat(200) + "x";
