@@ -16,6 +16,34 @@ fn cp1252(b: u8) -> char {
     }
 }
 
+// High bytes from the WHATWG windows-1251 and windows-1256 encoding indexes.
+const CP1251: [u16; 128] = [
+    0x0402, 0x0403, 0x201a, 0x0453, 0x201e, 0x2026, 0x2020, 0x2021, 0x20ac, 0x2030, 0x0409, 0x2039,
+    0x040a, 0x040c, 0x040b, 0x040f, 0x0452, 0x2018, 0x2019, 0x201c, 0x201d, 0x2022, 0x2013, 0x2014,
+    0x0098, 0x2122, 0x0459, 0x203a, 0x045a, 0x045c, 0x045b, 0x045f, 0x00a0, 0x040e, 0x045e, 0x0408,
+    0x00a4, 0x0490, 0x00a6, 0x00a7, 0x0401, 0x00a9, 0x0404, 0x00ab, 0x00ac, 0x00ad, 0x00ae, 0x0407,
+    0x00b0, 0x00b1, 0x0406, 0x0456, 0x0491, 0x00b5, 0x00b6, 0x00b7, 0x0451, 0x2116, 0x0454, 0x00bb,
+    0x0458, 0x0405, 0x0455, 0x0457, 0x0410, 0x0411, 0x0412, 0x0413, 0x0414, 0x0415, 0x0416, 0x0417,
+    0x0418, 0x0419, 0x041a, 0x041b, 0x041c, 0x041d, 0x041e, 0x041f, 0x0420, 0x0421, 0x0422, 0x0423,
+    0x0424, 0x0425, 0x0426, 0x0427, 0x0428, 0x0429, 0x042a, 0x042b, 0x042c, 0x042d, 0x042e, 0x042f,
+    0x0430, 0x0431, 0x0432, 0x0433, 0x0434, 0x0435, 0x0436, 0x0437, 0x0438, 0x0439, 0x043a, 0x043b,
+    0x043c, 0x043d, 0x043e, 0x043f, 0x0440, 0x0441, 0x0442, 0x0443, 0x0444, 0x0445, 0x0446, 0x0447,
+    0x0448, 0x0449, 0x044a, 0x044b, 0x044c, 0x044d, 0x044e, 0x044f,
+];
+const CP1256: [u16; 128] = [
+    0x20ac, 0x067e, 0x201a, 0x0192, 0x201e, 0x2026, 0x2020, 0x2021, 0x02c6, 0x2030, 0x0679, 0x2039,
+    0x0152, 0x0686, 0x0698, 0x0688, 0x06af, 0x2018, 0x2019, 0x201c, 0x201d, 0x2022, 0x2013, 0x2014,
+    0x06a9, 0x2122, 0x0691, 0x203a, 0x0153, 0x200c, 0x200d, 0x06ba, 0x00a0, 0x060c, 0x00a2, 0x00a3,
+    0x00a4, 0x00a5, 0x00a6, 0x00a7, 0x00a8, 0x00a9, 0x06be, 0x00ab, 0x00ac, 0x00ad, 0x00ae, 0x00af,
+    0x00b0, 0x00b1, 0x00b2, 0x00b3, 0x00b4, 0x00b5, 0x00b6, 0x00b7, 0x00b8, 0x00b9, 0x061b, 0x00bb,
+    0x00bc, 0x00bd, 0x00be, 0x061f, 0x06c1, 0x0621, 0x0622, 0x0623, 0x0624, 0x0625, 0x0626, 0x0627,
+    0x0628, 0x0629, 0x062a, 0x062b, 0x062c, 0x062d, 0x062e, 0x062f, 0x0630, 0x0631, 0x0632, 0x0633,
+    0x0634, 0x0635, 0x0636, 0x00d7, 0x0637, 0x0638, 0x0639, 0x063a, 0x0640, 0x0641, 0x0642, 0x0643,
+    0x00e0, 0x0644, 0x00e2, 0x0645, 0x0646, 0x0647, 0x0648, 0x00e7, 0x00e8, 0x00e9, 0x00ea, 0x00eb,
+    0x0649, 0x064a, 0x00ee, 0x00ef, 0x064b, 0x064c, 0x064d, 0x064e, 0x00f4, 0x064f, 0x0650, 0x00f7,
+    0x0651, 0x00f9, 0x0652, 0x00fb, 0x00fc, 0x200e, 0x200f, 0x06d2,
+];
+
 fn utf16(bytes: &[u8], big: bool) -> String {
     let units = bytes.as_chunks::<2>().0.iter().map(|p| {
         if big {
@@ -81,24 +109,53 @@ struct State {
     fallback: usize,
 }
 
+struct RtfFont {
+    index: usize,
+    name: String,
+    code_page: Option<usize>,
+}
+
 #[derive(Default)]
 struct Rtf {
     blocks: Vec<DocBlock>,
     runs: Vec<DocRun>,
-    fonts: Vec<(usize, String)>,
+    fonts: Vec<RtfFont>,
+    default_font: Option<usize>,
+    code_page: usize,
     colors: Vec<String>,
     rgb: [u8; 3],
     page: [f32; 6],
 }
 
 impl Rtf {
+    fn decode_byte(&self, state: &State, byte: u8) -> char {
+        if byte.is_ascii() {
+            return char::from(byte);
+        }
+        let code_page = state
+            .font
+            .or(self.default_font)
+            .and_then(|n| self.fonts.iter().find(|font| font.index == n))
+            .and_then(|font| font.code_page)
+            .unwrap_or(self.code_page);
+        let index = usize::from(byte - 0x80);
+        let code = match code_page {
+            1251 => CP1251[index],
+            1256 => CP1256[index],
+            _ => return cp1252(byte),
+        };
+        char::from_u32(u32::from(code)).unwrap_or(char::REPLACEMENT_CHARACTER)
+    }
+
     fn text(&mut self, s: &State, text: &str) {
         if s.skip || s.hidden || text.is_empty() {
             return;
         }
         let mut run = s.run.clone();
-        let font = s.font.and_then(|n| self.fonts.iter().find(|f| f.0 == n));
-        run.font = font.and_then(|f| font_name(&f.1));
+        let font = s
+            .font
+            .and_then(|n| self.fonts.iter().find(|f| f.index == n));
+        run.font = font.and_then(|f| font_name(&f.name));
         run.font_family = run.font.as_deref().map(font_family);
         run.text = text.to_string();
         match self.runs.last_mut() {
@@ -148,6 +205,7 @@ pub fn parse_rtf(bytes: &[u8]) -> Result<DocxDocument, String> {
         return Err("not RTF".into());
     }
     let mut rtf = Rtf {
+        code_page: 1252,
         page: [612.0, 792.0, 72.0, 90.0, 72.0, 90.0],
         ..Default::default()
     };
@@ -190,7 +248,7 @@ pub fn parse_rtf(bytes: &[u8]) -> Result<DocxDocument, String> {
                     if to_skip > 0 {
                         to_skip -= 1;
                     } else if let Some(v) = code.and_then(|h| u8::from_str_radix(h, 16).ok()) {
-                        rtf.text(&s, &cp1252(v).to_string());
+                        rtf.text(&s, &rtf.decode_byte(&s, v).to_string());
                     }
                     continue;
                 }
@@ -288,7 +346,23 @@ pub fn parse_rtf(bytes: &[u8]) -> Result<DocxDocument, String> {
                     "sub" => s.run.vert = Some("sub"),
                     "nosupersub" => s.run.vert = None,
                     "fs" => s.run.size_pt = Some((index as f32 / 2.0).clamp(1.0, 200.0)),
-                    "f" if table == "font" => rtf.fonts.push((index, String::new())),
+                    "ansicpg" if !s.skip => rtf.code_page = index,
+                    "deff" if !s.skip => rtf.default_font = Some(index),
+                    "f" if table == "font" => rtf.fonts.push(RtfFont {
+                        index,
+                        name: String::new(),
+                        code_page: None,
+                    }),
+                    "fcharset" if table == "font" => {
+                        if let Some(font) = rtf.fonts.last_mut() {
+                            font.code_page = match n {
+                                Some(0) => Some(1252),
+                                Some(178) => Some(1256),
+                                Some(204) => Some(1251),
+                                _ => None,
+                            };
+                        }
+                    }
                     "f" => s.font = Some(index),
                     "cf" => {
                         let color = rtf.colors.get(index).cloned();
@@ -338,10 +412,10 @@ pub fn parse_rtf(bytes: &[u8]) -> Result<DocxDocument, String> {
             }
             _ if table == "font" => {
                 if let Some(f) = rtf.fonts.last_mut().filter(|_| b != b';') {
-                    f.1.push(cp1252(b));
+                    f.name.push(cp1252(b));
                 }
             }
-            _ => rtf.text(&s, &cp1252(b).to_string()),
+            _ => rtf.text(&s, &rtf.decode_byte(&s, b).to_string()),
         }
     }
     if !rtf.runs.is_empty() {
@@ -403,6 +477,37 @@ mod tests {
             panic!("expected paragraph");
         };
         p.runs.iter().map(|r| r.text.as_str()).collect()
+    }
+
+    #[test]
+    fn rtf_arabic_and_cyrillic_document_code_pages() {
+        assert_eq!(
+            rtf_text(br"{\rtf1\ansi\ansicpg1256{\fonttbl{\f0\fcharset178 Arial;}}\f0 \'e3\'d1\'cd\'c8\'c7}"),
+            "مرحبا"
+        );
+        assert_eq!(
+            rtf_text(br"{\rtf1\ansi\ansicpg1251 \'cf\'f0\'e8\'e2\'e5\'f2}"),
+            "Привет"
+        );
+    }
+
+    #[test]
+    fn rtf_font_charset_overrides_the_document_within_its_group() {
+        let data = br"{\rtf1\ansi\ansicpg1252{\fonttbl{\f1\fcharset178 Arial;}{\f2\fcharset204 Arial;}}\'cf{\f2\'cf{\f1\'e3}\'cf}\'cf}";
+        assert_eq!(rtf_text(data), "ÏПمПÏ");
+    }
+
+    #[test]
+    fn rtf_default_font_is_restored_by_plain_and_unicode_fallback_is_skipped() {
+        let data = br"{\rtf1\ansi\ansicpg1252\deff1{\fonttbl{\f1\fcharset204 Arial;}{\f2\fcharset178 Arial;}}\'cf\f2\'e3\plain\u1055\'cf\'f0}";
+        assert_eq!(rtf_text(data), "ПمПр");
+        assert_eq!(rtf_text(br"{\rtf1\ansi\ansicpg9999 \'80}"), "€");
+    }
+
+    #[test]
+    fn rtf_literal_and_escaped_bytes_use_the_same_code_page() {
+        let data = b"{\\rtf1\\ansi\\ansicpg1251 \xcf\\'f0\xe8\\'e2\xe5\\'f2}";
+        assert_eq!(rtf_text(data), "Привет");
     }
 
     #[test]
