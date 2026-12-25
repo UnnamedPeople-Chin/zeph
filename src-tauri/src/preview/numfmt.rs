@@ -92,7 +92,7 @@ enum Tok {
     Exp(bool),
     Date(char, usize),
     Elapsed(char, usize),
-    /// Matched text, `AM/PM` or `A/P`, keeping the format's case.
+    /// `AM/PM` (always uppercase) or the short `A/P` keeping the format's case.
     AmPm(String),
     General,
     Text,
@@ -195,7 +195,7 @@ fn parse(code: &str) -> Vec<Section> {
                 i += 6;
             }
             'A' | 'a' if rest.to_ascii_uppercase().starts_with("AM/PM") => {
-                s.toks.push(Tok::AmPm(chars[i - 1..i + 4].iter().collect()));
+                s.toks.push(Tok::AmPm("AM/PM".into()));
                 i += 4;
             }
             'A' | 'a' if rest.to_ascii_uppercase().starts_with("A/P") => {
@@ -686,6 +686,8 @@ mod tests {
             (0.878472222, "h:mm a/p", "9:05 p"),
             (0.878472222, "h:mm AM/PM", "9:05 PM"),
             (0.378472222, "h:mm AM/PM", "9:05 AM"),
+            (0.878472222, "h:mm am/pm", "9:05 PM"),
+            (0.378472222, "h:mm am/pm", "9:05 AM"),
         ];
         for (v, code, want) in cases {
             assert_eq!(show(v, code), want, "{v} as {code}");
