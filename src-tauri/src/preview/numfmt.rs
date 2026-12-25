@@ -92,7 +92,8 @@ enum Tok {
     Exp(bool),
     Date(char, usize),
     Elapsed(char, usize),
-    AmPm,
+    /// Matched text, `AM/PM` or `A/P`, keeping the format's case.
+    AmPm(String),
     General,
     Text,
 }
@@ -194,11 +195,11 @@ fn parse(code: &str) -> Vec<Section> {
                 i += 6;
             }
             'A' | 'a' if rest.to_ascii_uppercase().starts_with("AM/PM") => {
-                s.toks.push(Tok::AmPm);
+                s.toks.push(Tok::AmPm(chars[i - 1..i + 4].iter().collect()));
                 i += 4;
             }
             'A' | 'a' if rest.to_ascii_uppercase().starts_with("A/P") => {
-                s.toks.push(Tok::AmPm);
+                s.toks.push(Tok::AmPm(chars[i - 1..i + 2].iter().collect()));
                 i += 2;
             }
             'y' | 'Y' | 'm' | 'M' | 'd' | 'D' | 'h' | 'H' | 's' | 'S' => {
@@ -268,7 +269,7 @@ fn date(v: f64, s: &Section, locale: &Locale, from_1904: bool) -> Option<String>
     let (year, month, day) = civil(days);
     let (hour, minute, second) = (time / 3600, time / 60 % 60, time % 60);
     let lang = s.lang.unwrap_or(locale.lang);
-    let has_ampm = s.toks.contains(&Tok::AmPm);
+    let has_ampm = s.toks.iter().any(|t| matches!(t, Tok::AmPm(_)));
     let kinds: Vec<(usize, char)> = s
         .toks
         .iter()
@@ -297,7 +298,10 @@ fn date(v: f64, s: &Section, locale: &Locale, from_1904: bool) -> Option<String>
                     .map_or(0, |right| fraction / 10i64.pow(right) % 10);
                 out.push_str(&digit.to_string());
             }
-            Tok::AmPm => out.push_str(if hour < 12 { "AM" } else { "PM" }),
+            Tok::AmPm(form) => {
+                let (am, pm) = form.split_once('/').unwrap_or(("AM", "PM"));
+                out.push_str(if hour < 12 { am } else { pm });
+            }
             Tok::Elapsed(c, n) => {
                 let total = match c {
                     'h' => seconds / 3600,
@@ -531,7 +535,7 @@ pub fn format(
     let signed =
         chosen == 0 || sections[chosen].condition.is_some() || (conditional && !only_negatives);
     let s = sections.swap_remove(chosen);
-    let is_date = |t: &Tok| matches!(t, Tok::Date(..) | Tok::Elapsed(..) | Tok::AmPm);
+    let is_date = |t: &Tok| matches!(t, Tok::Date(..) | Tok::Elapsed(..) | Tok::AmPm(_));
     let text = if s.toks.iter().any(is_date) {
         date(v, &s, locale, from_1904).unwrap_or_else(|| general(v, locale))
     } else if s.toks.is_empty() && code.trim().is_empty() {
@@ -672,5 +676,19 @@ mod tests {
         let locale = Locale::system();
         assert_eq!(format(0.0, "yyyy-mm-dd", &locale, true).0, "1904-01-01");
         assert!(!locale.decimal.is_empty());
+    }
+
+    #[test]
+    fn am_pm_keeps_the_short_form_and_case_from_the_format() {
+        let cases = [
+            (0.378472222, "h:mm A/P", "9:05 A"),
+            (0.878472222, "h:mm A/P", "9:05 P"),
+            (0.878472222, "h:mm a/p", "9:05 p"),
+            (0.878472222, "h:mm AM/PM", "9:05 PM"),
+            (0.378472222, "h:mm AM/PM", "9:05 AM"),
+        ];
+        for (v, code, want) in cases {
+            assert_eq!(show(v, code), want, "{v} as {code}");
+        }
     }
 }
