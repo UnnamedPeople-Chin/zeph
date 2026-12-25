@@ -130,6 +130,18 @@ check("code colours find comments, strings, numbers and words, not parts of them
   assert.deepEqual(kinds("just 1 text", "plain"), []);
 });
 
+check("shell ${#name} is not a comment, other hash languages keep theirs", () => {
+  const kinds = (text, lang) => Text.codeTokens(text, lang).map(([k, a, b]) => k + ":" + text.slice(a, b));
+  assert.deepEqual(kinds("n=${#files[@]}; echo done", "shell"), ["word:echo", "word:done"]);
+  assert.deepEqual(kinds("${name#prefix} $#", "shell"), []);
+  assert.deepEqual(kinds("if x; then { # start", "shell"), ["word:if", "word:then", "comment:# start"]);
+  assert.deepEqual(kinds("echo ${#a[@]} # real", "shell"), ["word:echo", "comment:# real"]);
+  for (const lang of ["python", "yaml", "ini"]) {
+    assert.deepEqual(kinds("x = y # c", lang), ["comment:# c"], lang);
+    assert.deepEqual(kinds("${#x}", lang), ["comment:#x}"], lang);
+  }
+});
+
 check("a CSV file gets column letters, and numbers on the right", () => {
   const sheet = Text.csvSheet([["Nama", "Nilai"], ["Ana", "Rp 1.250,50"], ["Budi", "12 Mei"]]);
   assert.deepEqual(sheet.cols.map((c) => c.name), ["A", "B"]);
