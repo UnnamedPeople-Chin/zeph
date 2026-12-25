@@ -134,6 +134,13 @@ check("shell ${#name} is not a comment, other hash languages keep theirs", () =>
   const kinds = (text, lang) => Text.codeTokens(text, lang).map(([k, a, b]) => k + ":" + text.slice(a, b));
   assert.deepEqual(kinds("n=${#files[@]}; echo done", "shell"), ["word:echo", "word:done"]);
   assert.deepEqual(kinds("${name#prefix} $#", "shell"), []);
+  for (const value of ["${path##*/}", "${path/#x/y}", "${path//#/y}", "${!#}", "http://a/#top"]) {
+    assert.deepEqual(kinds("v=" + value + "; echo done", "shell"), ["word:echo", "word:done"], value);
+  }
+  for (const prefix of ["", " ", "echo a;", "(", "echo a |", "echo a &&"]) {
+    const text = prefix + "# comment";
+    assert.equal(kinds(text, "shell").at(-1), "comment:# comment", text);
+  }
   assert.deepEqual(kinds("if x; then { # start", "shell"), ["word:if", "word:then", "comment:# start"]);
   assert.deepEqual(kinds("echo ${#a[@]} # real", "shell"), ["word:echo", "comment:# real"]);
   for (const lang of ["python", "yaml", "ini"]) {
