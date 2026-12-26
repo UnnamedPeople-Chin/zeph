@@ -254,10 +254,23 @@ async function importBackup() {
   } catch (e) { flash(String(e), 6000, "error"); }
 }
 
+// Which app Windows opens WhatsApp links in. Only Windows can change it.
+async function loadLinkApp() {
+  const app = await invoke("whatsapp_link_app").catch(() => null);
+  document.getElementById("link_app_row").hidden = !app;
+  if (!app) return;
+  document.getElementById("link_app_subtitle").textContent = app.zeph
+    ? t("Links de sites e e-mails abrem no Zeph.")
+    : app.name
+      ? t("Links de sites e e-mails abrem em {0}. Escolha o Zeph para abri-los aqui.", [app.name])
+      : t("Escolha o Zeph para abrir aqui os links de sites e e-mails.");
+}
+
 // `keepProxy` leaves proxy fields that are still being edited alone.
 async function load({ keepProxy = false } = {}) {
   const s = await invoke("get_settings");
   renderReplies(s.quick_replies || []);
+  loadLinkApp();
   setMacRows(s.platform === "macos");
   // Title bar (Linux): auto hides it on tiling window managers like Hyprland.
   document.getElementById("theme").value = ["light", "dark"].includes(s.theme) ? s.theme : "system";
@@ -1038,8 +1051,15 @@ window.addEventListener("DOMContentLoaded", () => {
   document.getElementById("quiet_hours").addEventListener("change", syncQuietRow);
   document.getElementById("export_backup").addEventListener("click", exportBackup);
   document.getElementById("import_backup").addEventListener("click", importBackup);
-  // The zoom shortcuts change it from the WhatsApp window; catch up on return.
+  document.getElementById("link_app_choose").addEventListener("click", () => {
+    invoke("open_link_settings").catch((e) => {
+      document.getElementById("link_app_subtitle").textContent = String(e);
+    });
+  });
+  // The zoom shortcuts change it from the WhatsApp window, and the link app is
+  // picked in Windows; catch up on return.
   window.addEventListener("focus", () => {
+    loadLinkApp();
     invoke("get_settings").then((s) => {
       if (Number.isFinite(s.zoom)) selectNearestZoom(s.zoom);
     }).catch(() => {});
@@ -1047,6 +1067,7 @@ window.addEventListener("DOMContentLoaded", () => {
   document.getElementById("language").addEventListener("change", () => {
     I18n.setLang(document.getElementById("language").value);
     fillAiLanguages();
+    loadLinkApp();
   });
 });
 

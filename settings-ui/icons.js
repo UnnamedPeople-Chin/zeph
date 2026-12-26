@@ -25,6 +25,7 @@
     energia: "M12 3v8 M7 6.5a8 8 0 1 0 10 0",
     minimizar: "M4 5h16v14H4z M8 15h8",
     segundoplano: "M8 8h12v12H8z M4 16V4h12",
+    elo: "M10 14a4 4 0 0 0 5.7 0l3.1-3.1a4 4 0 0 0-5.7-5.7L11.7 6.6 M14 10a4 4 0 0 0-5.7 0l-3.1 3.1a4 4 0 0 0 5.7 5.7l1.4-1.4",
     dormir: "M4 8h7l-7 9h7 M15 4h5l-5 6h5",
     // Alerts
     som: "M4 10v4h4l5 4V6l-5 4z M16 9.5a3.5 3.5 0 0 1 0 5 M18.5 7a7 7 0 0 1 0 10",

@@ -46,6 +46,30 @@ pub fn register_links() {
         Ok(Err(e)) => crate::dlog::log(&format!("links: registration failed: {e:?}")),
         Err(e) => crate::dlog::log(&format!("links: own path unknown: {e}")),
     }
+    #[cfg(all(windows, not(debug_assertions)))]
+    if let Err(e) = std::env::current_exe()
+        .map_err(windows::core::Error::from)
+        .and_then(|exe| win::register_choice("Zeph", "whatsapp", &exe))
+    {
+        crate::dlog::log(&format!("links: not listed in Default apps: {e:?}"));
+    }
+}
+
+/// The app Windows opens `whatsapp://` links in, for Settings.
+#[derive(serde::Serialize, Debug, PartialEq)]
+pub struct LinkApp {
+    /// It is this copy of Zeph.
+    pub zeph: bool,
+    /// Its name, when Windows knows one.
+    pub name: Option<String>,
+}
+
+/// `None` where the system has no such choice to show (macOS, Linux).
+pub fn link_app() -> Option<LinkApp> {
+    #[cfg(windows)]
+    return Some(win::link_app("whatsapp"));
+    #[cfg(not(windows))]
+    None
 }
 
 /// Point the registration at the logo now chosen in Settings → Look.
@@ -91,7 +115,10 @@ mod win {
         RegCloseKey, RegCreateKeyExW, RegGetValueW, RegSetValueExW, HKEY, HKEY_CLASSES_ROOT,
         HKEY_CURRENT_USER, KEY_WRITE, REG_OPTION_NON_VOLATILE, REG_SZ, RRF_RT_REG_SZ,
     };
-    use windows::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID;
+    use windows::Win32::UI::Shell::{
+        AssocQueryStringW, SetCurrentProcessExplicitAppUserModelID, ASSOCF_IS_PROTOCOL, ASSOCSTR,
+        ASSOCSTR_EXECUTABLE, ASSOCSTR_FRIENDLYAPPNAME,
+    };
 
     /// UTF-16, NUL-terminated — suitable for `PCWSTR` args and `REG_SZ` data.
     fn wide(s: &str) -> Vec<u16> {
@@ -173,6 +200,81 @@ mod win {
         Ok(true)
     }
 
+    /// Lists `app` in Windows Settings → Default apps for `scheme`. Windows keeps
+    /// an app the user once picked over whatever `register_scheme` writes, and
+    /// only the user can change that, so Zeph has to be there to be picked.
+    #[cfg_attr(debug_assertions, allow(dead_code))]
+    pub fn register_choice(app: &str, scheme: &str, exe: &Path) -> windows::core::Result<()> {
+        let exe = exe.to_string_lossy();
+        let id = format!("{app}.{scheme}");
+        let class = format!("Software\\Classes\\{id}");
+        set_values(&class, &[("URL Protocol", ""), ("", "URL:WhatsApp link")])?;
+        set_default(&format!("{class}\\DefaultIcon"), &format!("\"{exe}\",0"))?;
+        let command = format!("\"{exe}\" \"%1\"");
+        set_default(&format!("{class}\\shell\\open\\command"), &command)?;
+        set_values(
+            &format!("{class}\\Application"),
+            &[("ApplicationName", app)],
+        )?;
+        let capabilities = format!("Software\\{app}\\Capabilities");
+        // Windows leaves out an app without a description.
+        set_values(
+            &capabilities,
+            &[
+                ("ApplicationName", app),
+                ("ApplicationDescription", "WhatsApp Web on the desktop"),
+            ],
+        )?;
+        set_values(
+            &format!("{capabilities}\\URLAssociations"),
+            &[(scheme, &id)],
+        )?;
+        set_values(
+            "Software\\RegisteredApplications",
+            &[(app, capabilities.as_str())],
+        )
+    }
+
+    /// The app Windows opens `scheme` in, with the user's own choice counted.
+    pub fn link_app(scheme: &str) -> super::LinkApp {
+        // The MSI writes the short form of the path (C:\PROGRA~1), so compare files.
+        let same = |a: &Path, b: &Path| match (a.canonicalize(), b.canonicalize()) {
+            (Ok(a), Ok(b)) => a == b,
+            _ => false,
+        };
+        let exe = association(scheme, ASSOCSTR_EXECUTABLE);
+        let ours = std::env::current_exe().ok();
+        super::LinkApp {
+            zeph: exe
+                .zip(ours)
+                .is_some_and(|(exe, ours)| same(Path::new(&exe), &ours)),
+            name: association(scheme, ASSOCSTR_FRIENDLYAPPNAME),
+        }
+    }
+
+    /// What Windows itself would use. Store apps have a name but no program.
+    /// Some Windows versions only give the name on a thread that has COM running,
+    /// as the main one does.
+    fn association(scheme: &str, what: ASSOCSTR) -> Option<String> {
+        let scheme = wide(scheme);
+        let mut buf = [0u16; 1024];
+        let mut len = buf.len() as u32;
+        unsafe {
+            AssocQueryStringW(
+                ASSOCF_IS_PROTOCOL,
+                what,
+                PCWSTR(scheme.as_ptr()),
+                windows::core::w!("open"),
+                Some(windows::core::PWSTR(buf.as_mut_ptr())),
+                &mut len,
+            )
+        }
+        .ok()
+        .ok()?;
+        let len = buf.iter().position(|c| *c == 0).unwrap_or(buf.len());
+        Some(String::from_utf16_lossy(&buf[..len])).filter(|s| !s.trim().is_empty())
+    }
+
     fn set_default(subkey: &str, value: &str) -> windows::core::Result<()> {
         set_values(subkey, &[("", value)])
     }
@@ -203,14 +305,22 @@ mod win {
 
     /// The command Windows runs for `scheme`, per user or for the whole PC.
     fn handler(scheme: &str) -> Option<String> {
-        let subkey = wide(&format!("{scheme}\\shell\\open\\command"));
+        read(
+            HKEY_CLASSES_ROOT,
+            &format!("{scheme}\\shell\\open\\command"),
+            "",
+        )
+    }
+
+    fn read(root: HKEY, subkey: &str, name: &str) -> Option<String> {
+        let (subkey, name) = (wide(subkey), wide(name));
         let mut buf = [0u16; 2048];
         let mut size = std::mem::size_of_val(&buf) as u32;
         let read = unsafe {
             RegGetValueW(
-                HKEY_CLASSES_ROOT,
+                root,
                 PCWSTR(subkey.as_ptr()),
-                PCWSTR::null(),
+                PCWSTR(name.as_ptr()),
                 RRF_RT_REG_SZ,
                 None,
                 Some(buf.as_mut_ptr().cast()),
@@ -254,7 +364,8 @@ mod win {
     #[cfg(test)]
     mod tests {
         use super::*;
-        use windows::Win32::System::Registry::RegDeleteTreeW;
+        use windows::Win32::System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED};
+        use windows::Win32::System::Registry::{RegDeleteKeyValueW, RegDeleteTreeW};
 
         #[test]
         fn a_dead_link_handler_is_replaced_and_a_working_one_is_kept() {
@@ -276,6 +387,63 @@ mod win {
             assert_eq!(empty, (Ok(true), Some(ours.clone())));
             assert_eq!(kept, (Ok(false), Some(ours.clone())));
             assert_eq!(gone, (Ok(true), Some(ours)));
+        }
+
+        #[test]
+        fn zeph_can_be_picked_and_recognised_as_the_link_app() {
+            unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }
+                .ok()
+                .unwrap();
+            let pid = std::process::id();
+            let (app, scheme) = (format!("ZephTest{pid}"), format!("zeph-pick-{pid}"));
+            let exe = std::env::current_exe().unwrap();
+            let nobody = link_app(&scheme);
+            register_choice(&app, &scheme, &exe).unwrap();
+            let listed = read(
+                HKEY_CURRENT_USER,
+                &format!("Software\\{app}\\Capabilities\\URLAssociations"),
+                &scheme,
+            );
+            let app_key = read(HKEY_CURRENT_USER, "Software\\RegisteredApplications", &app);
+            let command = handler(&format!("{app}.{scheme}"));
+            // Stands in for the user's choice, which only Windows can write.
+            register_scheme(&scheme, &exe).unwrap();
+            let ours = link_app(&scheme);
+            let other = std::env::var("ComSpec").unwrap();
+            set_default(
+                &format!("Software\\Classes\\{scheme}\\shell\\open\\command"),
+                &format!("\"{other}\" \"%1\""),
+            )
+            .unwrap();
+            let theirs = link_app(&scheme);
+            for key in [
+                format!("Software\\Classes\\{scheme}"),
+                format!("Software\\Classes\\{app}.{scheme}"),
+                format!("Software\\{app}"),
+            ] {
+                let key = wide(&key);
+                let _ = unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, PCWSTR(key.as_ptr())) };
+            }
+            let (apps, name) = (wide("Software\\RegisteredApplications"), wide(&app));
+            let _ = unsafe {
+                RegDeleteKeyValueW(
+                    HKEY_CURRENT_USER,
+                    PCWSTR(apps.as_ptr()),
+                    PCWSTR(name.as_ptr()),
+                )
+            };
+            assert_eq!(
+                nobody,
+                crate::aumid::LinkApp {
+                    zeph: false,
+                    name: None
+                }
+            );
+            assert_eq!(listed, Some(format!("{app}.{scheme}")));
+            assert_eq!(app_key, Some(format!("Software\\{app}\\Capabilities")));
+            assert_eq!(command, Some(format!("\"{}\" \"%1\"", exe.display())));
+            assert!(ours.zeph, "{ours:?}");
+            assert!(!theirs.zeph && theirs.name.is_some(), "{theirs:?}");
         }
 
         #[test]
