@@ -157,9 +157,10 @@ check("Markdown pictures keep balanced parentheses in the address", () => {
   assert.equal(frag.children[0].children[0].href, long);
 });
 
+const shape = (node) => (node.tagName === "#TEXT" ? node.text : node.tagName + "(" + node.children.map(shape).join("") + ")");
+const show = (md) => Text.parseMarkdownToNodes(md, fakeDoc).children.map(shape).join("");
+
 check("HTML entities in Markdown are shown as their characters", () => {
-  const shape = (node) => (node.tagName === "#TEXT" ? node.text : node.tagName + "(" + node.children.map(shape).join("") + ")");
-  const show = (md) => Text.parseMarkdownToNodes(md, fakeDoc).children.map(shape).join("");
   for (const [md, want] of [
     ["Tom &amp; Jerry", "P(Tom & Jerry)"],
     ["&copy; 2026 &#8211; &#x2014; &#X1F600;", "P(© 2026 – — 😀)"],
@@ -206,13 +207,54 @@ check("HTML entities in Markdown addresses are decoded before the address is che
   }
 });
 
+check("HTML comments are hidden, except in code", () => {
+  for (const [md, want] of [
+    ["a <!-- x --> b", "P(a  b)"],
+    ["# T <!-- x -->", "H1(T )"],
+    ["<!-- x -->", ""],
+    ["<!-- x --> **b**", "P(STRONG(b))"],
+    ["a <!-- *x --> *b*", "P(a  EM(b))"],
+    ["a <!-- x\ny --> b", "P(a  b)"],
+    ["<!-- x\n\n- y\n\n```\n-->\nb", "P(b)"],
+    ["a\n<!-- x\n\ny -->\nb", "P(a)P(b)"],
+    ["- a\n<!-- x\n\ny -->\n- b", "UL(LI(a))UL(LI(b))"],
+    ["- a\n  <!-- x -->\n  b", "UL(LI(P(a)P(b)))"],
+    ["> a\n> <!-- x -->", "BLOCKQUOTE(P(a))"],
+    ["<!-->a", "P(a)"],
+    ["<!-- a -->    <!-- b\n\nc --> d", "P(d)"],
+    ["<!-- a\nb -->    x <!-- y -->", "P(x )"],
+    ["> a\n<!-- x\n\ny -->\nb", "BLOCKQUOTE(P(a))P(b)"],
+    // Text behind a comment stays text.
+    ["<!-- a --> b  \nc", "P(b\nc)"],
+    ["<!-- a --> ---", "P(---)"],
+    ["<!-- a --> ```\nb\n\n# T", "P(``` b)H1(T)"],
+    ["<!-- a --> # b\n- c", "P(# b)UL(LI(c))"],
+    ["a \\<!-- b --> c", "P(a <!-- b --> c)"],
+    // Code keeps them.
+    ["`<!-- x -->`", "P(CODE(<!-- x -->))"],
+    ["`<!--` a `-->`", "P(CODE(<!--) a CODE(-->))"],
+    ["```\n<!-- x -->\n```", "PRE(CODE(<!-- x -->))"],
+    ["- a\n\n  ```\n  <!-- x -->\n  ```", "UL(LI(aPRE(CODE(<!-- x -->))))"],
+    ["    a <!-- x -->", "P(a <!-- x -->)"],
+    ["a\n\n\t<!-- x -->\n\tcode", "P(a)P(<!-- x --> code)"],
+    // Without an end it is text, and so is one that an empty line cuts off.
+    ["<!-- a\n\nb", "P(<!-- a)P(b)"],
+    ["a\n<!-- b\nc", "P(a <!-- b c)"],
+    ["a <!-- b\n\nc --> d", "P(a <!-- b)P(c --> d)"],
+  ]) assert.equal(show(md), want, md);
+  const table = Text.parseMarkdownToNodes("| a |\n|---|\n| b |\n<!-- x | y -->", fakeDoc);
+  assert.equal(table.textContent, "ab");
+});
+
 check("odd Markdown ends and loses no text", () => {
-  for (const md of ["- ", "-", ">", "> > > x", "```\nopen", "| a |", "a\n---", "1) x\n- y", "**", "[a](b", "#", "- a\n\n\n      deep"]) Text.parseMarkdownToNodes(md, fakeDoc);
+  for (const md of ["- ", "-", ">", "> > > x", "```\nopen", "| a |", "a\n---", "1) x\n- y", "**", "[a](b", "#", "- a\n\n\n      deep", "<!--", "- <!--\n\n-->"]) Text.parseMarkdownToNodes(md, fakeDoc);
   const long = "> ".repeat(200) + "x";
   assert.ok(Text.parseMarkdownToNodes(long, fakeDoc).textContent.endsWith("x"));
   const started = Date.now();
   Text.parseMarkdownToNodes("*a ".repeat(4000) + "\n\n" + "[".repeat(4000) + "\n\n" + "`".repeat(4000), fakeDoc);
   Text.parseMarkdownToNodes("&".repeat(20000) + "&amp;".repeat(20000) + "\n\nhttps://example.com/" + "&gt;".repeat(20000), fakeDoc);
+  Text.parseMarkdownToNodes("-->" + "<!-- ".repeat(20000) + "\n\n" + "<!-- x\n\n".repeat(20000), fakeDoc);
+  Text.parseMarkdownToNodes("a <!-- x --> ".repeat(20000) + "\n\n" + "<!-- x -->\n".repeat(20000), fakeDoc);
   assert.ok(Date.now() - started < 3000, "slow: " + (Date.now() - started) + " ms");
 });
 

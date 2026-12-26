@@ -16,7 +16,7 @@
   const ADDRESS = "(?:[^()\\s<>]|\\([^()\\s<>]*\\))+";
   const INLINE = new RegExp(
     [
-      "\\\\([\\\\`*_{}\\[\\]()#+\\-.!~|>&])", // 1 escaped sign
+      "\\\\([\\\\`*_{}\\[\\]()#+\\-.!~|<>&])", // 1 escaped sign
       "(`+)([\\s\\S]*?[^`])\\2(?!`)", // 2, 3 code
       "!\\[([^\\]]*)\\]\\(\\s*<?(" + ADDRESS + ")>?(?:\\s+[^)]*)?\\)", // 4, 5 image
       "\\[((?:[^\\[\\]]|\\[[^\\]]*\\])+)\\]\\(\\s*<?(" + ADDRESS + ")>?(?:\\s+[\"'(][^)]*)?\\)", // 6, 7 link
@@ -26,6 +26,7 @@
       "\\*(?=[^\\s*])([\\s\\S]*?[^\\s*])\\*(?!\\*)", // 11 italic
       "(?<![\\w_])_(?=[^\\s_])([\\s\\S]*?[^\\s_])_(?!\\w)", // 12 italic
       "<?(https?://" + ADDRESS + "(?<![.,:;!?\"'\\]]))>?", // 13 address
+      "(<!--)", // 14 comment, inline() finds its end
     ].join("|"),
     "g",
   );
@@ -63,14 +64,15 @@
     }
   }
 
-  function inline(parent, text, doc, onLink) {
+  function inline(parent, text, doc, onLink, keepComments) {
     let cursor = 0;
+    let open = false;
     // Decoded only here, so a decoded sign is text and never Markdown.
     const addText = (raw) => parent.appendChild(doc.createTextNode(decodeEntities(raw)));
     const add = (tag, inner, plain) => {
       const node = doc.createElement(tag);
       if (plain) node.textContent = inner;
-      else inline(node, inner, doc, onLink);
+      else inline(node, inner, doc, onLink, keepComments);
       parent.appendChild(node);
       return node;
     };
@@ -90,8 +92,21 @@
         if (typeof onLink === "function") onLink(href);
       });
     };
-    for (const m of text.matchAll(INLINE)) {
+    // Its own copy: inline() calls itself, and the calls must not share a position.
+    const signs = new RegExp(INLINE);
+    for (let m; (m = signs.exec(text)); ) {
       if (m.index < cursor) continue;
+      if (m[14]) {
+        // `<!-->` is a whole comment too. Without an end it is text.
+        const end = open || keepComments ? -1 : text.indexOf("-->", m.index + 2);
+        if (end < 0) {
+          open = true;
+          continue;
+        }
+        if (m.index > cursor) addText(text.slice(cursor, m.index));
+        cursor = signs.lastIndex = end + 3;
+        continue;
+      }
       if (m.index > cursor) addText(text.slice(cursor, m.index));
       cursor = m.index + m[0].length;
       const bold = m[8] ?? m[9];
@@ -123,6 +138,7 @@
   const RULE = /^\s{0,3}([-*_])\s*(?:\1\s*){2,}$/;
   const HEAD = /^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/;
   const ITEM = /^(\s*)([-*+]|\d{1,9}[.)])\s+(.*)$/;
+  const COMMENT = /^ {0,3}<!--/;
   const DIVIDER = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
 
   function parseMarkdownToNodes(md, doc, onLink, depth = 0) {
@@ -133,6 +149,36 @@
       if (text !== undefined) inline(node, text, doc, onLink);
       frag.appendChild(node);
       return node;
+    };
+    // The line that ends the comment at the start of line `n`, or -1. Such a
+    // comment may have empty lines in it.
+    let open = false;
+    const commentEnd = (n) => {
+      if (open || !COMMENT.test(lines[n])) return -1;
+      if (lines[n].indexOf("-->", lines[n].indexOf("<!--") + 2) >= 0) return n;
+      for (let end = n + 1; end < lines.length; end++) if (lines[end].includes("-->")) return end;
+      open = true;
+      return -1;
+    };
+    // The paragraph from line `i` on. Returns the line behind it.
+    const paragraph = (i) => {
+      const text = [lines[i].trim()];
+      const code = /^(?: {4}|\t)/.test(lines[i]);
+      let tag = "p";
+      for (i++; i < lines.length && lines[i].trim(); i++) {
+        const under = /^\s{0,3}(=+|-+)\s*$/.exec(lines[i]);
+        if (under) {
+          tag = under[1][0] === "=" ? "h1" : "h2";
+          i++;
+          break;
+        }
+        if (FENCE.test(lines[i]) || HEAD.test(lines[i]) || ITEM.test(lines[i]) || /^\s{0,3}>/.test(lines[i]) || commentEnd(i) >= 0) break;
+        // Two spaces or a backslash at the end ask for a new line.
+        const hard = / {2,}$|\\$/.test(lines[i - 1]);
+        text.push((hard ? "\n" : " ") + lines[i].trim());
+      }
+      inline(add(tag), text.join("").replace(/\\\n/g, "\n"), doc, onLink, code);
+      return i;
     };
     let i = 0;
     // A block of settings in front of the text, as note apps write it.
@@ -158,6 +204,14 @@
         pre.appendChild(node);
         continue;
       }
+      const end = commentEnd(i);
+      if (end >= 0) {
+        const from = end === i ? line.indexOf("<!--") + 2 : 0;
+        lines[end] = lines[end].slice(lines[end].indexOf("-->", from) + 3).trimStart();
+        // What is left on that line is text, never a new block.
+        i = lines[end] && !COMMENT.test(lines[end]) ? paragraph(end) : end;
+        continue;
+      }
       if (RULE.test(line)) {
         add("hr");
         i++;
@@ -171,7 +225,7 @@
       }
       if (/^\s{0,3}>/.test(line)) {
         const quote = [];
-        for (; i < lines.length && lines[i].trim(); i++) quote.push(lines[i].replace(/^\s{0,3}>\s?/, ""));
+        for (; i < lines.length && lines[i].trim() && commentEnd(i) < 0; i++) quote.push(lines[i].replace(/^\s{0,3}>\s?/, ""));
         const node = add("blockquote");
         if (depth < 12) node.appendChild(parseMarkdownToNodes(quote, doc, onLink, depth + 1));
         else inline(node, quote.join("\n"), doc, onLink);
@@ -202,27 +256,13 @@
         const thead = doc.createElement("thead");
         thead.appendChild(row(head, "th"));
         const tbody = doc.createElement("tbody");
-        for (i += 2; i < lines.length && lines[i].includes("|") && lines[i].trim(); i++) tbody.appendChild(row(tableRow(lines[i]), "td"));
+        for (i += 2; i < lines.length && lines[i].includes("|") && lines[i].trim() && commentEnd(i) < 0; i++) tbody.appendChild(row(tableRow(lines[i]), "td"));
         table.appendChild(thead);
         table.appendChild(tbody);
         wrap.appendChild(table);
         continue;
       }
-      const text = [line.trim()];
-      let tag = "p";
-      for (i++; i < lines.length && lines[i].trim(); i++) {
-        const under = /^\s{0,3}(=+|-+)\s*$/.exec(lines[i]);
-        if (under) {
-          tag = under[1][0] === "=" ? "h1" : "h2";
-          i++;
-          break;
-        }
-        if (FENCE.test(lines[i]) || HEAD.test(lines[i]) || ITEM.test(lines[i]) || /^\s{0,3}>/.test(lines[i])) break;
-        // Two spaces or a backslash at the end ask for a new line.
-        const hard = / {2,}$|\\$/.test(lines[i - 1]);
-        text.push((hard ? "\n" : " ") + lines[i].trim());
-      }
-      add(tag, text.join("").replace(/\\\n/g, "\n"));
+      i = paragraph(i);
     }
     return frag;
   }
@@ -248,7 +288,7 @@
           if (next === undefined || /^\s*/.exec(next)[0].length <= m[1].length) break;
           inner.push("");
         } else if (item && item[1].length <= m[1].length) break;
-        else if (!item && !deep && (HEAD.test(l) || FENCE.test(l) || RULE.test(l) || inner[inner.length - 1] === "")) break;
+        else if (!item && !deep && (HEAD.test(l) || FENCE.test(l) || RULE.test(l) || COMMENT.test(l) || inner[inner.length - 1] === "")) break;
         else inner.push(l.slice(Math.min(deep, own)));
       }
       while (i < lines.length && !lines[i].trim()) i++;
