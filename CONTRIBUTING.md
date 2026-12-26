@@ -6,6 +6,7 @@ in English or Indonesian.
 ## Before you start
 
 - **Small fix?** Send the pull request straight away.
+- **Taking an open issue?** Leave a comment there before you start, so nobody else does the same work. You don't have to wait for an answer. If someone has already claimed it, please pick another one.
 - **New feature, or a change to how Zeph looks or behaves?** Open an issue first and wait until we agree on it, so your work isn't wasted.
 - **Security problem?** Don't open a public issue. Follow [SECURITY.md](SECURITY.md).
 
@@ -78,9 +79,10 @@ be ready to explain it. Never report a check you didn't run as passed.
 
 The checks must pass on Windows and Linux. macOS runs too, but can wait a long
 time for a free machine, so it only has to pass before a release: if it fails
-after the merge, fix it in a new pull request. A maintainer has to start the
-checks for your first pull request. Features and fixes are squash-merged, so the pull
-request title becomes the commit subject: write it in the format above.
+after the merge, fix it in a new pull request. The checks start on their own,
+unless your GitHub account is new: then a maintainer has to start them for your
+first pull request. Features and fixes are squash-merged, so the pull request
+title becomes the commit subject: write it in the format above.
 
 ## Credit
 
