@@ -254,6 +254,10 @@ pub fn parse_rtf(bytes: &[u8]) -> Result<DocxDocument, String> {
                 }
                 if !c.is_ascii_alphabetic() {
                     i += 1;
+                    if to_skip > 0 {
+                        to_skip -= 1;
+                        continue;
+                    }
                     match c {
                         b'~' => rtf.text(&s, "\u{a0}"),
                         b'_' => rtf.text(&s, "\u{2011}"),
@@ -276,6 +280,11 @@ pub fn parse_rtf(bytes: &[u8]) -> Result<DocxDocument, String> {
                 }
                 while bytes.get(i).is_some_and(u8::is_ascii_digit) {
                     i += 1;
+                }
+                if to_skip > 0 {
+                    // Word keeps the space after a skipped control word as text.
+                    to_skip -= 1;
+                    continue;
                 }
                 let n = std::str::from_utf8(&bytes[number..i]).unwrap_or_default();
                 let n: Option<i32> = n.parse().ok();
@@ -539,6 +548,36 @@ mod tests {
             rtf_text(br"{\rtf1 seen {\*\unknown \v0 secret\plain hidden}end}"),
             "seen end"
         );
+    }
+
+    #[test]
+    fn rtf_unicode_fallback_skips_control_words_and_symbols() {
+        assert_eq!(rtf_text(br"{\rtf1 A \u8211\endash B}"), "A – B");
+        assert_eq!(rtf_text(br"{\rtf1 A \u8211 \endash B}"), "A – B");
+        assert_eq!(rtf_text(br"{\rtf1 A\u160\~B}"), "A\u{a0}B");
+        assert_eq!(rtf_text(br"{\rtf1 A\u8209\_B}"), "A\u{2011}B");
+        assert_eq!(rtf_text(br"{\rtf1 A\u173\-B}"), "A\u{ad}B");
+        assert_eq!(rtf_text(br"{\rtf1 A\u92\\B}"), "A\\B");
+        assert_eq!(rtf_text(br"{\rtf1 A \u8211\'96 B}"), "A – B");
+        assert_eq!(rtf_text(br"{\rtf1 \uc0\u8211\endash}"), "––");
+        assert_eq!(
+            rtf_text(br"{\rtf1 {\uc0\u8211\endash}\u8211\endash B}"),
+            "––– B"
+        );
+        assert_eq!(rtf_text(br"{\rtf1 A\uc2\u8211\endash\emdash B}"), "A– B");
+        assert_eq!(
+            rtf_text(br"{\rtf1 seen \v \u8211\endash\v0 end}"),
+            "seen end"
+        );
+
+        // Word skips any control word as one fallback character and keeps its trailing space.
+        let doc = parse_rtf(br"{\rtf1 \b A\u8211\b0 B}").unwrap();
+        let DocBlock::Paragraph(p) = &doc.blocks[0] else {
+            panic!("expected paragraph");
+        };
+        let text: String = p.runs.iter().map(|r| r.text.as_str()).collect();
+        assert_eq!(text, "A– B");
+        assert!(p.runs.iter().all(|r| r.bold));
     }
 
     #[test]
