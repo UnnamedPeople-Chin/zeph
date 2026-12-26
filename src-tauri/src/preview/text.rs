@@ -310,6 +310,8 @@ pub fn parse_rtf(bytes: &[u8]) -> Result<DocxDocument, String> {
                     }
                     "line" => rtf.text(&s, "\n"),
                     "tab" | "cell" => rtf.text(&s, "\t"),
+                    "emspace" => rtf.text(&s, "\u{2003}"),
+                    "enspace" => rtf.text(&s, "\u{2002}"),
                     "emdash" => rtf.text(&s, "—"),
                     "endash" => rtf.text(&s, "–"),
                     "lquote" => rtf.text(&s, "‘"),
@@ -508,6 +510,14 @@ mod tests {
     fn rtf_literal_and_escaped_bytes_use_the_same_code_page() {
         let data = b"{\\rtf1\\ansi\\ansicpg1251 \xcf\\'f0\xe8\\'e2\xe5\\'f2}";
         assert_eq!(rtf_text(data), "Привет");
+    }
+
+    #[test]
+    fn rtf_preserves_em_and_en_spaces_between_words() {
+        assert_eq!(
+            rtf_text(br"{\rtf1 one\emspace two\enspace three}"),
+            "one\u{2003}two\u{2002}three"
+        );
     }
 
     #[test]
