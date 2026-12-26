@@ -253,6 +253,8 @@ mod win {
     }
 
     /// What Windows itself would use. Store apps have a name but no program.
+    /// Some Windows versions only give the name on a thread that has COM running,
+    /// as the main one does.
     fn association(scheme: &str, what: ASSOCSTR) -> Option<String> {
         let scheme = wide(scheme);
         let mut buf = [0u16; 1024];
@@ -362,6 +364,7 @@ mod win {
     #[cfg(test)]
     mod tests {
         use super::*;
+        use windows::Win32::System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED};
         use windows::Win32::System::Registry::{RegDeleteKeyValueW, RegDeleteTreeW};
 
         #[test]
@@ -388,6 +391,9 @@ mod win {
 
         #[test]
         fn zeph_can_be_picked_and_recognised_as_the_link_app() {
+            unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }
+                .ok()
+                .unwrap();
             let pid = std::process::id();
             let (app, scheme) = (format!("ZephTest{pid}"), format!("zeph-pick-{pid}"));
             let exe = std::env::current_exe().unwrap();
