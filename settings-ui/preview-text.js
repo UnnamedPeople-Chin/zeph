@@ -480,6 +480,8 @@
           if (c.align) td.style.textAlign = c.align === "right" ? "end" : c.align;
           if (c.bold) td.style.fontWeight = "600";
           if (c.italic) td.style.fontStyle = "italic";
+          const lines = [c.underline && "underline", c.strike && "line-through"].filter(Boolean);
+          if (lines.length) td.style.textDecoration = lines.join(" ");
           if (c.bg) {
             td.style.backgroundColor = c.bg;
             td.style.color = c.color || (root.ZephPages && root.ZephPages.isDark(c.bg) ? "#fff" : "#1a1a1a");

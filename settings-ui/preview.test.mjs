@@ -18,6 +18,8 @@ class FakeNode {
     this.listeners = {};
     this.className = "";
     this.href = "";
+    this.style = {};
+    this.dataset = {};
   }
   get childNodes() { return this.children; }
   get textContent() {
@@ -36,6 +38,7 @@ class FakeNode {
     }
     return child;
   }
+  append(...nodes) { for (const n of nodes) this.appendChild(n); }
   addEventListener(type, fn) {
     this.listeners[type] = fn;
   }
@@ -293,6 +296,21 @@ check("a CSV file gets column letters, and numbers on the right", () => {
   assert.equal(Text.csvSheet([Array(28).fill("x")]).cols[27].name, "AB");
   const [wide] = Text.columnWidths({ cols: [{ width: 20 }], rows: [{ cells: [{ t: "1.234.567.890", align: "right" }] }] });
   assert.ok(wide > 90, "a number is never cut off");
+});
+
+check("spreadsheet cells are underlined and struck through", () => {
+  const cells = [{ t: "Plain" }, { t: "Link", underline: true }, { t: "Done", strike: true }, { t: "Both", underline: true, strike: true }];
+  const had = globalThis.document;
+  globalThis.document = fakeDoc;
+  let table;
+  try {
+    table = Text.renderSheet({ cols: ["A", "B", "C", "D"].map((name) => ({ name })), rows: [{ n: 1, cells }] }, () => {}).node;
+  } finally {
+    globalThis.document = had;
+  }
+  const row = table.children.at(-1).children[0];
+  const lines = row.children.slice(1).map((td) => [td.textContent, td.style.textDecoration]);
+  assert.deepEqual(lines, [["Plain", undefined], ["Link", "underline"], ["Done", "line-through"], ["Both", "underline line-through"]]);
 });
 
 check("pages take the size of the section that ends after them", () => {
