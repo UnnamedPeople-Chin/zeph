@@ -428,6 +428,8 @@ pub fn whatsapp_link_app(
 #[tauri::command]
 pub fn open_link_settings(window: Webview, app: AppHandle) -> Result<(), String> {
     local(&window, &app)?;
+    // Another app removed since launch can take the registration with it.
+    crate::aumid::register_links();
     open_windows_settings("ms-settings:defaultapps?registeredAppUser=Zeph")
 }
 #[cfg_attr(not(windows), allow(unused_variables))]
