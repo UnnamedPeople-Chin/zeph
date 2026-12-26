@@ -37,6 +37,10 @@ pub struct SheetCell {
     #[serde(skip_serializing_if = "is_false")]
     pub italic: bool,
     #[serde(skip_serializing_if = "is_false")]
+    pub underline: bool,
+    #[serde(skip_serializing_if = "is_false")]
+    pub strike: bool,
+    #[serde(skip_serializing_if = "is_false")]
     pub wrap: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub bg: Option<String>,
@@ -109,6 +113,8 @@ fn col_name(mut col: usize) -> String {
 struct Font {
     bold: bool,
     italic: bool,
+    underline: bool,
+    strike: bool,
     color: Option<String>,
 }
 
@@ -167,6 +173,9 @@ fn read_styles(xml: &[u8], palette: &Palette, locale: &Locale) -> Vec<CellStyle>
         .map(|n| Font {
             bold: n.on("b").unwrap_or(false),
             italic: n.on("i").unwrap_or(false),
+            // `u` names the kind of line (`double`, `none`); every kind is drawn as one.
+            underline: n.on("u").unwrap_or(false),
+            strike: n.on("strike").unwrap_or(false),
             // The normal text colour is left to the window's own theme.
             color: color(n.kid("color"), palette).filter(|c| c != "#000000"),
         })
@@ -250,6 +259,8 @@ impl Book {
             out.align = s.align;
             out.bold = s.font.bold;
             out.italic = s.font.italic;
+            out.underline = s.font.underline;
+            out.strike = s.font.strike;
             out.color = s.font.color.clone();
             out.bg = s.fill.clone();
             out.wrap = s.wrap;
@@ -601,7 +612,7 @@ mod tests {
         let wb = br#"<workbook xmlns:r="x"><sheets><sheet name="Anggaran" r:id="rId1"/><sheet name="Rahasia" state="hidden" r:id="rId1"/></sheets></workbook>"#;
         let rels = br#"<Relationships><Relationship Id="rId1" Type="x/worksheet" Target="worksheets/sheet1.xml"/></Relationships>"#;
         let ss = br#"<sst><si><t>Item</t></si><si><r><t>To</t></r><r><t>tal</t></r><rPh><t>x</t></rPh></si></sst>"#;
-        let styles = br#"<styleSheet><numFmts><numFmt numFmtId="164" formatCode="yyyy-mm-dd"/></numFmts><fonts><font/><font><b/><color rgb="FFFF0000"/></font></fonts><fills><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="solid"><fgColor indexed="13"/></patternFill></fill></fills><cellXfs><xf/><xf numFmtId="164"/><xf numFmtId="9" fontId="1" fillId="1"><alignment horizontal="center"/></xf></cellXfs></styleSheet>"#;
+        let styles = br#"<styleSheet><numFmts><numFmt numFmtId="164" formatCode="yyyy-mm-dd"/></numFmts><fonts><font/><font><b/><color rgb="FFFF0000"/></font><font><u/><strike/></font></fonts><fills><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="solid"><fgColor indexed="13"/></patternFill></fill></fills><cellXfs><xf/><xf numFmtId="164"/><xf numFmtId="9" fontId="1" fillId="1"><alignment horizontal="center"/></xf><xf fontId="2"/></cellXfs></styleSheet>"#;
         let path = std::env::temp_dir().join(format!(
             "zeph-sheet-{}-{:?}.xlsx",
             std::process::id(),
@@ -650,6 +661,33 @@ mod tests {
         assert!(half.bold && half.align == Some("center"));
         assert_eq!(half.color.as_deref(), Some("#FF0000"));
         assert_eq!(half.bg.as_deref(), Some("#FFFF00"));
+    }
+
+    #[test]
+    fn underlined_and_struck_through_cells_keep_their_lines() {
+        let styles = br#"<styleSheet><fonts><font/><font><u/></font><font><u val="double"/></font><font><u val="none"/></font><font><strike/></font><font><strike val="0"/></font><font><strike/><u/></font></fonts><cellXfs><xf/><xf fontId="1"/><xf fontId="2"/><xf fontId="3"/><xf fontId="4"/><xf fontId="5"/><xf fontId="6"/></cellXfs></styleSheet>"#;
+        let lines: Vec<(bool, bool)> = read_styles(styles, &Palette::default(), &Locale::system())
+            .iter()
+            .map(|s| (s.font.underline, s.font.strike))
+            .collect();
+        assert_eq!(
+            lines,
+            [
+                (false, false),
+                (true, false),
+                (true, false),
+                (false, false),
+                (false, true),
+                (false, false),
+                (true, true)
+            ]
+        );
+        let sheets = book(
+            r#"<worksheet><sheetData><row r="1"><c r="A1"><v>1</v></c><c r="B1" s="3"><v>2</v></c></row></sheetData></worksheet>"#,
+        );
+        let cells = &sheets[0].rows[0].cells;
+        assert!(!cells[0].underline && !cells[0].strike);
+        assert!(cells[1].underline && cells[1].strike);
     }
 
     #[test]
