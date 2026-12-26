@@ -61,6 +61,8 @@ pub fn builtin(id: u32, locale: &Locale) -> String {
         9 => "0%",
         10 => "0.00%",
         11 => "0.00E+00",
+        12 => "# ?/?",
+        13 => "# ??/??",
         14 => return locale.short_date.clone(),
         15 => "d-mmm-yy",
         16 => "d-mmm",
@@ -101,6 +103,8 @@ enum Tok {
 #[derive(Default)]
 struct Section {
     toks: Vec<Tok>,
+    /// Where `toks` holds a `/` that was neither quoted nor escaped.
+    slashes: Vec<usize>,
     color: Option<&'static str>,
     condition: Option<(String, f64)>,
     lang: Option<Lang>,
@@ -210,7 +214,12 @@ fn parse(code: &str) -> Vec<Section> {
                 }
                 s.toks.push(Tok::Date(c.to_ascii_lowercase(), n));
             }
-            _ => s.toks.push(Tok::Lit(c.to_string())),
+            _ => {
+                if c == '/' {
+                    s.slashes.push(s.toks.len());
+                }
+                s.toks.push(Tok::Lit(c.to_string()));
+            }
         }
     }
     out
@@ -493,6 +502,136 @@ fn number(v: f64, s: &Section, locale: &Locale, signed: bool) -> String {
     out
 }
 
+/// `x` as a fraction whose denominator is at most `max`. Like Excel, it takes the
+/// last step of the continued fraction that fits, which is not always the nearest.
+fn nearest_fraction(x: f64, max: f64) -> (f64, f64) {
+    let (mut before, mut last) = ((0.0, 1.0), (1.0, 0.0));
+    let mut rest = x;
+    loop {
+        let whole = rest.floor();
+        let next = (before.0 + whole * last.0, before.1 + whole * last.1);
+        if next.1 > max {
+            return last;
+        }
+        (before, last) = (last, next);
+        if rest == whole {
+            return last;
+        }
+        rest = 1.0 / (rest - whole);
+    }
+}
+
+/// `v` in a format such as `# ?/?` or `# ?/8`, or `None` when it is not one.
+fn fraction(v: f64, s: &Section, locale: &Locale, signed: bool) -> Option<String> {
+    let toks = &s.toks;
+    let [slash] = s.slashes[..] else { return None };
+    if toks.iter().any(|t| matches!(t, Tok::Dot | Tok::Exp(_))) {
+        return None;
+    }
+    let is_digit = |t: &Tok| matches!(t, Tok::Digit(_));
+    let zeros = |t: &[Tok]| t.iter().filter(|t| **t == Tok::Digit('0')).count();
+    // Spaces around the slash are allowed.
+    let is_space = |t: &&Tok| matches!(t, Tok::Lit(l) if l == " ");
+    let top_end = slash - toks[..slash].iter().rev().take_while(is_space).count();
+    let top = top_end
+        - toks[..top_end]
+            .iter()
+            .rev()
+            .take_while(|t| is_digit(t))
+            .count();
+    let bottom = slash + 1 + toks[slash + 1..].iter().take_while(is_space).count();
+    // The denominator is either places (`??`) or a number (`8`, `100`).
+    let mut fixed = String::new();
+    for t in &toks[bottom..] {
+        match t {
+            Tok::Digit(c) => fixed.push(*c),
+            Tok::Lit(l) if l.len() == 1 && l.as_bytes()[0].is_ascii_digit() => fixed.push_str(l),
+            _ => break,
+        }
+    }
+    let end = bottom + fixed.len();
+    if top == top_end || end == bottom {
+        return None;
+    }
+    let only_places = toks[bottom..end].iter().all(is_digit);
+    let fixed: Option<f64> = match only_places {
+        true => None,
+        false => Some(fixed.parse().ok()?),
+    };
+
+    let percents = toks.iter().filter(|t| **t == Tok::Percent).count();
+    let size = v.abs() * 100f64.powi(percents as i32);
+    let whole_end = toks[..top].iter().rposition(is_digit).map(|i| i + 1);
+    let mut whole = if whole_end.is_some() {
+        size.floor()
+    } else {
+        0.0
+    };
+    let rest = size - whole;
+    let (mut num, den) = match fixed {
+        Some(den) => ((rest * den).round(), den),
+        None => {
+            let places = (end - bottom).min(7) as i32;
+            nearest_fraction(rest, 10f64.powi(places) - 1.0)
+        }
+    };
+    if whole_end.is_some() && num >= den {
+        whole += 1.0;
+        num = 0.0;
+    }
+
+    let mut out = String::new();
+    let literals = |out: &mut String, range: &[Tok]| {
+        for t in range {
+            match t {
+                Tok::Lit(l) => out.push_str(l),
+                Tok::Percent => out.push('%'),
+                _ => {}
+            }
+        }
+    };
+    // Places without a `0` stay empty for nothing, but a plain 0 is still shown.
+    let with_fraction = whole_end.is_none() || num > 0.0 || zeros(&toks[top..top_end]) > 0;
+    let mut start = 0;
+    if let Some(whole_end) = whole_end {
+        let part = &toks[..whole_end];
+        if whole > 0.0 || zeros(part) > 0 {
+            let part = Section {
+                toks: part
+                    .iter()
+                    .filter(|t| **t != Tok::Percent)
+                    .cloned()
+                    .collect(),
+                ..Section::default()
+            };
+            out.push_str(&number(whole, &part, locale, false));
+            if with_fraction {
+                literals(&mut out, &toks[whole_end..top]);
+            }
+        } else {
+            literals(&mut out, part);
+            if !with_fraction {
+                out.push('0');
+            }
+        }
+        start = top;
+    }
+    if with_fraction {
+        literals(&mut out, &toks[start..top]);
+        let (top, bottom) = (zeros(&toks[top..top_end]), zeros(&toks[bottom..end]));
+        out.push_str(&format!("{num:0top$}/"));
+        match fixed {
+            Some(den) => out.push_str(&den.to_string()),
+            None => out.push_str(&format!("{den:0bottom$}")),
+        }
+    }
+    literals(&mut out, &toks[end..]);
+    if signed && v < 0.0 && (whole > 0.0 || num > 0.0) {
+        out.insert(0, '-');
+    }
+    Some(out)
+}
+
 /// What the sheet shows for `v`, and the colour the format asks for.
 pub fn format(
     v: f64,
@@ -541,7 +680,7 @@ pub fn format(
     } else if s.toks.is_empty() && code.trim().is_empty() {
         general(v, locale)
     } else {
-        number(v, &s, locale, signed)
+        fraction(v, &s, locale, signed).unwrap_or_else(|| number(v, &s, locale, signed))
     };
     (text.trim().to_string(), s.color)
 }
@@ -595,6 +734,75 @@ mod tests {
             (1234567.0, "#,##0.0,,\" jt\"", "1,2 jt"),
             (150.0, "[<100]\"kurang\";\"cukup\"", "cukup"),
             (5.0, "[$Rp-421]\\ #,##0", "Rp 5"),
+        ];
+        for (v, code, want) in cases {
+            assert_eq!(show(v, code), want, "{v} as {code}");
+        }
+    }
+
+    #[test]
+    fn fractions_are_shown_as_fractions() {
+        let cases = [
+            (2.5, "# ?/?", "2 1/2"),
+            (0.25, "# ??/??", "1/4"),
+            (2.5, "# ???/???", "2 1/2"),
+            (0.25, "# ?/8", "2/8"),
+            (1.75, "?/?", "7/4"),
+            // The same fractions as Excel, with no more places than asked for.
+            (12.3, "# ?/?", "12 1/3"),
+            (12.3, "# ? / ?", "12 1/3"),
+            (-123.456, "# ?/?", "-123 1/2"),
+            (-1234.5678, "# ??/??", "-1234 46/81"),
+            (12345.6789, "# ???/???", "12345 74/109"),
+            (0.3, "# ??/??", "3/10"),
+            (std::f64::consts::PI, "# ?/?", "3 1/7"),
+            (std::f64::consts::PI, "# ??/??", "3 1/7"),
+            (std::f64::consts::PI, "# ???/???", "3 16/113"),
+            (1.0 / 3.0, "# ?????????/?????????", "1/3"),
+            // Nothing left over, or enough for one more.
+            (5.0, "# ?/?", "5"),
+            (0.0, "# ?/?", "0"),
+            (2.99, "# ?/?", "3"),
+            (0.99, "# ?/8", "1"),
+            (0.001, "# ?/?", "0"),
+            (0.0, "?/?", "0/1"),
+            (5.0, "# 0/0", "5 0/1"),
+            (0.25, "0 ?/?", "0 1/4"),
+            (0.25, "# 00/00", "01/04"),
+            // A fixed denominator is not reduced.
+            (1.5, "# ??/16", "1 8/16"),
+            (0.12, "# ??/100", "12/100"),
+            (1.5, "?/2", "3/2"),
+            // Signs and the text around it.
+            (-0.25, "# ?/?", "-1/4"),
+            (-2.5, "# ?/?", "-2 1/2"),
+            (-0.001, "# ?/?", "0"),
+            (-2.5, "# ?/?;(# ?/?)", "(2 1/2)"),
+            (1234.5, "#,##0 ?/?", "1.234 1/2"),
+            (2.5, "# ?/?\" kg\"", "2 1/2 kg"),
+            (2.0, "# ?/?\" kg\"", "2 kg"),
+            (0.5, "\"ca. \"# ?/?", "ca. 1/2"),
+        ];
+        for (v, code, want) in cases {
+            assert_eq!(show(v, code), want, "{v} as {code}");
+        }
+        for (id, want) in [(12, "2 1/3"), (13, "2 32/99")] {
+            let locale = Locale::system();
+            let code = builtin(id, &locale);
+            assert_eq!(format(2.3232, &code, &locale, false).0, want, "{id}");
+        }
+    }
+
+    #[test]
+    fn a_slash_that_is_not_a_fraction_stays_text() {
+        let cases = [
+            (46377.0, "dd/mm/yyyy", "21/12/2026"),
+            (46377.0, "d/m", "21/12"),
+            (5.0, "0\"/8\"", "5/8"),
+            (5.0, "0\\/0", "0/5"),
+            (12.0, "0\" km/h\"", "12 km/h"),
+            (12.0, "0/", "12/"),
+            (12.0, "/0", "/12"),
         ];
         for (v, code, want) in cases {
             assert_eq!(show(v, code), want, "{v} as {code}");
