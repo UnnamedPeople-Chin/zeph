@@ -217,7 +217,7 @@ pub fn parse_rtf(bytes: &[u8]) -> Result<DocxDocument, String> {
     let mut stack: Vec<State> = Vec::new();
     let mut table = ""; // "font" or "color" while in one of those tables
     let mut table_depth = 0;
-    let mut to_skip = 0;
+    let mut to_skip = 0usize;
     let mut high = None;
     let mut i = 0;
     while i < bytes.len() {
@@ -229,8 +229,11 @@ pub fn parse_rtf(bytes: &[u8]) -> Result<DocxDocument, String> {
                     return Err("RTF nested too deeply".into());
                 }
                 stack.push(s.clone());
+                // A brace ends the replacement text, even when it is short.
+                to_skip = 0;
             }
             b'}' => {
+                to_skip = 0;
                 if let Some(outer) = stack.pop() {
                     s = outer;
                 }
@@ -281,7 +284,8 @@ pub fn parse_rtf(bytes: &[u8]) -> Result<DocxDocument, String> {
                 while bytes.get(i).is_some_and(u8::is_ascii_digit) {
                     i += 1;
                 }
-                if to_skip > 0 {
+                // \bin takes its data along, and another \u is the next character.
+                if to_skip > 0 && word != "bin" && word != "u" {
                     // Word keeps the space after a skipped control word as text.
                     to_skip -= 1;
                     continue;
@@ -300,7 +304,10 @@ pub fn parse_rtf(bytes: &[u8]) -> Result<DocxDocument, String> {
                         table_depth = stack.len();
                         s.skip = true;
                     }
-                    "bin" => i = i.saturating_add(index),
+                    "bin" => {
+                        i = i.saturating_add(index);
+                        to_skip = to_skip.saturating_sub(1);
+                    }
                     _ if HIDDEN.contains(&word) => s.skip = true,
                     "red" | "green" | "blue" if table == "color" => {
                         let at = ["red", "green", "blue"].iter().position(|w| *w == word);
@@ -588,6 +595,30 @@ mod tests {
         let text: String = p.runs.iter().map(|r| r.text.as_str()).collect();
         assert_eq!(text, "A– B");
         assert!(p.runs.iter().all(|r| r.bold));
+    }
+
+    #[test]
+    fn rtf_unicode_fallback_ends_at_a_brace() {
+        let doc = parse_rtf(br"{\rtf1 A{\b\u8211}\par B}").unwrap();
+        let paragraphs = doc
+            .blocks
+            .iter()
+            .filter(|b| matches!(b, DocBlock::Paragraph(_)));
+        assert_eq!(paragraphs.count(), 2, "the line break is kept");
+        assert_eq!(rtf_text(br"{\rtf1 {A\u8211}\endash B}"), "A––B");
+        assert_eq!(rtf_text(br"{\rtf1 A\u8211{\endash B}}"), "A––B");
+    }
+
+    #[test]
+    fn rtf_unicode_fallback_skips_bin_data_as_one_character() {
+        assert_eq!(rtf_text(br"{\rtf1 A\u8211\bin3 }{\B}"), "A–B");
+        assert_eq!(rtf_text(br"{\rtf1 A\uc2\u8211\bin3 }{\?B}"), "A–B");
+    }
+
+    #[test]
+    fn rtf_unicode_emoji_without_a_fallback_stays_whole() {
+        assert_eq!(rtf_text(br"{\rtf1 A\u-10179\u-8704?B}"), "A😀B");
+        assert_eq!(rtf_text(br"{\rtf1 A\u-10179\u-8704}"), "A😀");
     }
 
     #[test]
