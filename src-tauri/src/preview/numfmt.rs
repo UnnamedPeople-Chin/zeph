@@ -105,7 +105,7 @@ struct Section {
     toks: Vec<Tok>,
     /// Where `toks` holds a `/` that was neither quoted nor escaped.
     slashes: Vec<usize>,
-    color: Option<&'static str>,
+    color: Option<String>,
     condition: Option<(String, f64)>,
     lang: Option<Lang>,
 }
@@ -131,12 +131,26 @@ fn bracket(body: &str, s: &mut Section) {
         return;
     }
     let lower = body.to_ascii_lowercase();
-    s.color = match lower.as_str() {
-        "red" => Some("#E5484D"),
-        "blue" => Some("#3E63DD"),
-        "green" => Some("#30A46C"),
-        _ => s.color,
+    let color = match lower.as_str() {
+        "red" => Some("#E5484D".to_string()),
+        "blue" => Some("#3E63DD".to_string()),
+        "green" => Some("#30A46C".to_string()),
+        "magenta" => Some("#FF00FF".to_string()),
+        "cyan" => Some("#00FFFF".to_string()),
+        "yellow" => Some("#FFFF00".to_string()),
+        // Color1 and Color2 stay theme-aware, like Black and White.
+        _ => lower
+            .strip_prefix("color")
+            .and_then(|n| n.parse::<usize>().ok())
+            .filter(|n| (3..=56).contains(n))
+            .map(|n| {
+                let start = (n + 7) * 6;
+                format!("#{}", &super::sheet::INDEXED[start..start + 6])
+            }),
     };
+    if color.is_some() {
+        s.color = color;
+    }
     let first = lower.chars().next().unwrap_or(' ');
     if matches!(first, 'h' | 'm' | 's') && lower.chars().all(|c| c == first) {
         s.toks.push(Tok::Elapsed(first, lower.len()));
@@ -637,12 +651,7 @@ fn fraction(v: f64, s: &Section, locale: &Locale, signed: bool) -> Option<String
 }
 
 /// What the sheet shows for `v`, and the colour the format asks for.
-pub fn format(
-    v: f64,
-    code: &str,
-    locale: &Locale,
-    from_1904: bool,
-) -> (String, Option<&'static str>) {
+pub fn format(v: f64, code: &str, locale: &Locale, from_1904: bool) -> (String, Option<String>) {
     let mut sections = parse(code);
     let numeric = sections.len().min(3);
     let fits = |s: &Section| {
@@ -701,6 +710,35 @@ mod tests {
             lang: Lang::Id,
         };
         format(v, code, &locale, false).0
+    }
+
+    #[test]
+    fn number_format_colours_follow_the_selected_section() {
+        let locale = Locale {
+            decimal: ".".into(),
+            group: ",".into(),
+            short_date: "dd/mm/yyyy".into(),
+            lang: Lang::En,
+        };
+        for (code, expected) in [
+            ("[Magenta]0", "#FF00FF"),
+            ("[cYaN]0", "#00FFFF"),
+            ("[Yellow]0", "#FFFF00"),
+            ("[color10]0.0", "#008000"),
+            ("[Color46]0", "#FF6600"),
+            ("[Color56]0", "#333333"),
+            ("[Red]0;[Color10]0", "#E5484D"),
+        ] {
+            assert_eq!(
+                format(1.0, code, &locale, false).1.as_deref(),
+                Some(expected),
+                "{code}"
+            );
+        }
+        for n in [0, 1, 2, 57, usize::MAX] {
+            let code = format!("[Color{n}]0");
+            assert_eq!(format(1.0, &code, &locale, false), ("1".into(), None));
+        }
     }
 
     #[test]
