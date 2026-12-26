@@ -122,7 +122,7 @@ struct CellStyle {
 }
 
 /// The colours older files refer to by number.
-const INDEXED: &str = "000000FFFFFFFF000000FF000000FFFFFF00FF00FF00FFFF\
+pub(super) const INDEXED: &str = "000000FFFFFFFF000000FF000000FFFFFF00FF00FF00FFFF\
 000000FFFFFFFF000000FF000000FFFFFF00FF00FF00FFFF\
 800000008000000080808000800080008080C0C0C0808080\
 9999FF993366FFFFCCCCFFFF660066FF80800066CCCCCCFF\
@@ -283,7 +283,7 @@ impl Book {
                 if let Ok(v) = raw.parse::<f64>() {
                     let (text, color) = numfmt::format(v, code, &self.locale, self.from_1904);
                     out.text = text;
-                    out.color = color.map(str::to_string).or(out.color);
+                    out.color = color.or(out.color);
                 } else {
                     out.text = raw.to_string();
                 }
