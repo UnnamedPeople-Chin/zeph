@@ -561,6 +561,10 @@ fn fraction(v: f64, s: &Section, locale: &Locale, signed: bool) -> Option<String
 
     let percents = toks.iter().filter(|t| **t == Tok::Percent).count();
     let size = v.abs() * 100f64.powi(percents as i32);
+    // NaN and infinity have no nearest fraction, and a percentage can overflow.
+    if !size.is_finite() {
+        return None;
+    }
     let whole_end = toks[..top].iter().rposition(is_digit).map(|i| i + 1);
     let mut whole = if whole_end.is_some() {
         size.floor()
@@ -791,6 +795,23 @@ mod tests {
             let code = builtin(id, &locale);
             assert_eq!(format(2.3232, &code, &locale, false).0, want, "{id}");
         }
+    }
+
+    #[test]
+    fn values_without_a_fraction_do_not_hang() {
+        for (v, code) in [
+            (f64::NAN, "# ??/??"),
+            (f64::INFINITY, "# ??/??"),
+            (f64::NEG_INFINITY, "# ?/8"),
+            (1e308, "# ??/??%"),
+        ] {
+            let (s, locale) = (parse(code), Locale::system());
+            assert_eq!(fraction(v, &s[0], &locale, true), None, "{v} as {code}");
+            show(v, code);
+        }
+        // The largest finite value still goes through.
+        show(f64::MAX, "# ??/??");
+        show(f64::MAX, "??/??");
     }
 
     #[test]
