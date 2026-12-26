@@ -16,7 +16,7 @@
   const ADDRESS = "(?:[^()\\s<>]|\\([^()\\s<>]*\\))+";
   const INLINE = new RegExp(
     [
-      "\\\\([\\\\`*_{}\\[\\]()#+\\-.!~|>])", // 1 escaped sign
+      "\\\\([\\\\`*_{}\\[\\]()#+\\-.!~|>&])", // 1 escaped sign
       "(`+)([\\s\\S]*?[^`])\\2(?!`)", // 2, 3 code
       "!\\[([^\\]]*)\\]\\(([^)\\s]+)[^)]*\\)", // 4, 5 image
       "\\[((?:[^\\[\\]]|\\[[^\\]]*\\])+)\\]\\(\\s*<?(" + ADDRESS + ")>?(?:\\s+[\"'(][^)]*)?\\)", // 6, 7 link
@@ -30,8 +30,43 @@
     "g",
   );
 
+  // The usual names. Any other name stays as it is written.
+  const ENTITIES = new Map(
+    Object.entries({
+      amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: "\u00a0", ensp: "\u2002", emsp: "\u2003", thinsp: "\u2009", shy: "\u00ad",
+      copy: "©", reg: "®", trade: "™", sect: "§", para: "¶", deg: "°", micro: "µ", middot: "·", bull: "•", hellip: "…",
+      ndash: "–", mdash: "—", lsquo: "‘", rsquo: "’", sbquo: "‚", ldquo: "“", rdquo: "”", bdquo: "„", laquo: "«", raquo: "»",
+      cent: "¢", pound: "£", yen: "¥", euro: "€", times: "×", divide: "÷", plusmn: "±", minus: "−", ne: "≠", le: "≤", ge: "≥",
+      asymp: "≈", infin: "∞", frac12: "½", frac14: "¼", frac34: "¾", sup2: "²", sup3: "³",
+      larr: "←", uarr: "↑", rarr: "→", darr: "↓", harr: "↔", check: "✓",
+    }),
+  );
+  const ENTITY = /&(?:#(\d{1,7})|#[xX]([\da-fA-F]{1,6})|([a-z]{2,6}\d{0,2}));/g;
+
+  /** The characters behind `&amp;`, `&#38;` and `&#x26;`. */
+  function decodeEntities(text) {
+    return text.replace(ENTITY, (whole, dec, hex, name) => {
+      if (name) return ENTITIES.get(name) ?? whole;
+      const code = dec ? parseInt(dec, 10) : parseInt(hex, 16);
+      const valid = code > 0 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff);
+      return valid ? String.fromCodePoint(code) : "\ufffd";
+    });
+  }
+
+  /** Where a bare address ends. As in GitHub, characters right behind it are text: `&lt;https://example.com&gt;`. */
+  function addressEnd(text, to) {
+    if (text[to] !== ";") return to;
+    for (let end = to + 1; ; ) {
+      const m = /&#?\w+;$/.exec(text.slice(Math.max(0, end - 10), end));
+      if (!m || decodeEntities(m[0]) === m[0]) return Math.min(end, to);
+      end -= m[0].length;
+    }
+  }
+
   function inline(parent, text, doc, onLink) {
     let cursor = 0;
+    // Decoded only here, so a decoded sign is text and never Markdown.
+    const addText = (raw) => parent.appendChild(doc.createTextNode(decodeEntities(raw)));
     const add = (tag, inner, plain) => {
       const node = doc.createElement(tag);
       if (plain) node.textContent = inner;
@@ -40,12 +75,14 @@
       return node;
     };
     const link = (label, raw, whole) => {
-      const href = safeHref(raw);
+      // A decoded blank must not end the address.
+      const address = decodeEntities(raw).replace(/[\s\x00-\x1f]/g, encodeURIComponent);
+      const href = safeHref(address);
       if (!href) {
-        parent.appendChild(doc.createTextNode(whole));
+        addText(whole);
         return;
       }
-      const a = add("a", label, label === raw);
+      const a = label === raw ? add("a", address, true) : add("a", label);
       a.href = href;
       a.title = href;
       a.addEventListener("click", (e) => {
@@ -55,7 +92,7 @@
     };
     for (const m of text.matchAll(INLINE)) {
       if (m.index < cursor) continue;
-      if (m.index > cursor) parent.appendChild(doc.createTextNode(text.slice(cursor, m.index)));
+      if (m.index > cursor) addText(text.slice(cursor, m.index));
       cursor = m.index + m[0].length;
       const bold = m[8] ?? m[9];
       const italic = m[11] ?? m[12];
@@ -67,9 +104,14 @@
       else if (bold !== undefined) add("strong", bold);
       else if (m[10] !== undefined) add("del", m[10]);
       else if (italic !== undefined) add("em", italic);
-      else link(m[13], m[13], m[0]);
+      else {
+        const from = m.index + m[0].indexOf(m[13]);
+        cursor = addressEnd(text, cursor);
+        const address = text.slice(from, Math.min(cursor, from + m[13].length));
+        link(address, address, text.slice(m.index, cursor));
+      }
     }
-    if (cursor < text.length) parent.appendChild(doc.createTextNode(text.slice(cursor)));
+    if (cursor < text.length) addText(text.slice(cursor));
   }
 
   function tableRow(line) {
