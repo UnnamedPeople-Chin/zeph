@@ -137,6 +137,26 @@ check("Markdown links and bare addresses keep balanced parentheses", () => {
   assert.equal(frag.children[0].children[0].href, long);
 });
 
+check("Markdown pictures keep balanced parentheses in the address", () => {
+  const url = "https://example.com/a_(b).png";
+  for (const [md, text, href] of [
+    [`![p](${url}) after`, "p after", url],
+    [`![p](${url} "Title") after`, "p after", url],
+    [`(![p](${url}))`, "(p)", url],
+    [`![](${url})`, url, url],
+    [`![p](<${url}>) after`, "p after", url],
+    ["![p](https://example.com/a.png =100x20) after", "p after", "https://example.com/a.png"],
+  ]) {
+    const p = Text.parseMarkdownToNodes(md, fakeDoc).children[0];
+    const links = p.children.filter((c) => c.tagName === "A");
+    assert.deepEqual(links.map((a) => a.href), [href], md);
+    assert.equal(p.textContent, text, md);
+  }
+  const long = "https://example.com/" + "(ab)".repeat(10000);
+  const frag = Text.parseMarkdownToNodes(`![many](${long})`, fakeDoc);
+  assert.equal(frag.children[0].children[0].href, long);
+});
+
 check("HTML entities in Markdown are shown as their characters", () => {
   const shape = (node) => (node.tagName === "#TEXT" ? node.text : node.tagName + "(" + node.children.map(shape).join("") + ")");
   const show = (md) => Text.parseMarkdownToNodes(md, fakeDoc).children.map(shape).join("");
