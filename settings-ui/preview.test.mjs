@@ -137,12 +137,62 @@ check("Markdown links and bare addresses keep balanced parentheses", () => {
   assert.equal(frag.children[0].children[0].href, long);
 });
 
+check("HTML entities in Markdown are shown as their characters", () => {
+  const shape = (node) => (node.tagName === "#TEXT" ? node.text : node.tagName + "(" + node.children.map(shape).join("") + ")");
+  const show = (md) => Text.parseMarkdownToNodes(md, fakeDoc).children.map(shape).join("");
+  for (const [md, want] of [
+    ["Tom &amp; Jerry", "P(Tom & Jerry)"],
+    ["&copy; 2026 &#8211; &#x2014; &#X1F600;", "P(© 2026 – — 😀)"],
+    ["# Q&amp;A", "H1(Q&A)"],
+    ["- 5 &lt; 6", "UL(LI(5 < 6))"],
+    ["**R&amp;D** and *&frac12;*", "P(STRONG(R&D) and EM(½))"],
+    // Code shows what the file says.
+    ["`a &amp; b`", "P(CODE(a &amp; b))"],
+    ["```\na &amp; b\n```", "PRE(CODE(a &amp; b))"],
+    // Not an entity, or not one on the list.
+    ["&nope; &amp &constructor; AT&T; &;", "P(&nope; &amp &constructor; AT&T; &;)"],
+    ["\\&amp; &amp;lt;", "P(&amp; &lt;)"],
+    ["&#0; &#xD800; &#9999999;", "P(\ufffd \ufffd \ufffd)"],
+    // A decoded character is only text.
+    ["&#42;not em&#42; &#96;x&#96;", "P(*not em* `x`)"],
+    ["&lt;b&gt;x&lt;/b&gt;", "P(<b>x</b>)"],
+    ["&#91;a](https://example.com)", "P([a](A(https://example.com)))"],
+    ["&#35; no heading", "P(# no heading)"],
+    ["| a &#124; b |\n| --- |\n| &lt; |", "DIV(TABLE(THEAD(TR(TH(a | b)))TBODY(TR(TD(<)))))"],
+  ]) assert.equal(show(md), want, md);
+});
+
+check("HTML entities in Markdown addresses are decoded before the address is checked", () => {
+  const open = "https://example.com/?a=1&b=2";
+  for (const [md, text, href] of [
+    ["[a &amp; b](https://example.com/?a=1&amp;b=2)", "a & b", open],
+    ["![chart](https://example.com/?a=1&amp;b=2)", "chart", open],
+    ["https://example.com/?a=1&amp;b=2.", open + ".", open],
+    ["<https://example.com/?a=1&amp;b=2>", open, open],
+    ["&lt;https://example.com/a&gt;", "<https://example.com/a>", "https://example.com/a"],
+    ["&quot;https://example.com/a&quot;&gt;;", '"https://example.com/a">;', "https://example.com/a"],
+    ["https://example.com/a;", "https://example.com/a;", "https://example.com/a"],
+    ["[x](https://example.com/a&#10;b&#32;c)", "x", "https://example.com/a%0Ab%20c"],
+    ["[x](javascript&#58;alert)", "[x](javascript:alert)", null],
+    ["[x](&#106;avascript:alert)", "[x](javascript:alert)", null],
+  ]) {
+    const clicked = [];
+    const p = Text.parseMarkdownToNodes(md, fakeDoc, (u) => clicked.push(u)).children[0];
+    const links = p.children.filter((c) => c.tagName === "A");
+    assert.equal(p.textContent, text, md);
+    assert.deepEqual(links.map((a) => a.href), href ? [href] : [], md);
+    for (const a of links) a.listeners.click({ preventDefault() {} });
+    assert.deepEqual(clicked, href ? [href] : [], md);
+  }
+});
+
 check("odd Markdown ends and loses no text", () => {
   for (const md of ["- ", "-", ">", "> > > x", "```\nopen", "| a |", "a\n---", "1) x\n- y", "**", "[a](b", "#", "- a\n\n\n      deep"]) Text.parseMarkdownToNodes(md, fakeDoc);
   const long = "> ".repeat(200) + "x";
   assert.ok(Text.parseMarkdownToNodes(long, fakeDoc).textContent.endsWith("x"));
   const started = Date.now();
   Text.parseMarkdownToNodes("*a ".repeat(4000) + "\n\n" + "[".repeat(4000) + "\n\n" + "`".repeat(4000), fakeDoc);
+  Text.parseMarkdownToNodes("&".repeat(20000) + "&amp;".repeat(20000) + "\n\nhttps://example.com/" + "&gt;".repeat(20000), fakeDoc);
   assert.ok(Date.now() - started < 3000, "slow: " + (Date.now() - started) + " ms");
 });
 
