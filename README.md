@@ -122,7 +122,7 @@ Zeph tells you when there is an update. To check a download yourself, compare it
 ### 🖥️ Deep OS Integration
 - **Quick Replies:** Save texts you send often in *Settings → System*, type `/` in an empty message and pick one. Zeph fills in the text; sending stays with you.
 - **Translate and Summarize:** Point at a received message and press **Translate** (or `Alt+T`), or **Summarize from here** (`Alt+S`) for that message and everything after it. Before you send your own text, **Translate into** (`Alt+Shift+T`) puts it in another language. Runs on Ollama on your own computer, or on Gemini, OpenAI, Groq, OpenRouter and similar services with your API key. Google Translate is there too, without a key, for translating only. Off until you set it up.
-- **Full `whatsapp://` Deep Links:** Open click-to-chat (`wa.me`, `whatsapp://send`), group invites (`chat.whatsapp.com`), and **WhatsApp Channels** (`whatsapp://channel/...`, `whatsapp.com/channel/...`) directly inside Zeph.
+- **Full `whatsapp://` Deep Links:** Open click-to-chat (`wa.me`, `whatsapp://send`), group invites (`chat.whatsapp.com`), and **WhatsApp Channels** (`whatsapp://channel/...`, `whatsapp.com/channel/...`) directly inside Zeph. On Windows, **Settings → System → WhatsApp links** shows which app opens them and lets you choose Zeph.
 - **Reliable Calls & Persistent Storage:** Clean call pop-out window lifecycle (prevents zombie windows and UI hangs on close/reopen) and pre-granted WebView2 `PersistentStorage` so WhatsApp Web IndexedDB sessions stay logged in even under low disk space.
 - **5 Built-in Languages:** English, Indonesian (`id`), Portuguese (`pt-BR`), Spanish (`es`), and Arabic (`ar` with full RTL layout).
 

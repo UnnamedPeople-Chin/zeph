@@ -413,16 +413,35 @@ pub fn test_notification(window: Webview, app: AppHandle) -> Result<String, Stri
 #[tauri::command]
 pub fn open_notification_settings(window: Webview, app: AppHandle) -> Result<(), String> {
     local(&window, &app)?;
+    open_windows_settings("ms-settings:notifications")
+}
+/// The app that opens `whatsapp://` links; `None` where Settings has no row for it.
+#[tauri::command]
+pub fn whatsapp_link_app(
+    window: Webview,
+    app: AppHandle,
+) -> Result<Option<crate::aumid::LinkApp>, String> {
+    local(&window, &app)?;
+    Ok(crate::aumid::link_app())
+}
+/// Only the user can change a default app, so this opens Windows' page for it.
+#[tauri::command]
+pub fn open_link_settings(window: Webview, app: AppHandle) -> Result<(), String> {
+    local(&window, &app)?;
+    open_windows_settings("ms-settings:defaultapps?registeredAppUser=Zeph")
+}
+#[cfg_attr(not(windows), allow(unused_variables))]
+fn open_windows_settings(page: &str) -> Result<(), String> {
     #[cfg(windows)]
     {
-        use windows::core::w;
+        use windows::core::{w, HSTRING};
         use windows::Win32::UI::Shell::ShellExecuteW;
         use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
         let result = unsafe {
             ShellExecuteW(
                 None,
                 w!("open"),
-                w!("ms-settings:notifications"),
+                &HSTRING::from(page),
                 None,
                 None,
                 SW_SHOWNORMAL,
