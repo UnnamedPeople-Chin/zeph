@@ -8,18 +8,22 @@
   var LANGS = ["pt-BR", "en", "es", "ar", "id"];
   var WORDS = {
     title: ["Respostas rápidas", "Quick replies", "Respuestas rápidas", "ردود سريعة", "Balasan cepat"],
-    hint: ["Enter preenche a mensagem, Esc deixa só o texto digitado.", "Enter fills in the message, Esc keeps just what you typed.", "Enter rellena el mensaje, Esc deja solo lo que escribiste.", "يملأ Enter الرسالة، ويُبقي Esc ما كتبته فقط.", "Enter mengisi pesan, Esc memakai yang Anda ketik saja."]
+    search: ["Buscar respostas rápidas", "Search quick replies", "Buscar respuestas rápidas", "ابحث في الردود السريعة", "Cari balasan cepat"],
+    esc: ["Manter o que digitei", "Keep as typed", "Dejar lo escrito", "إبقاء ما كتبته", "Biarkan apa adanya"]
   };
   var CSS =
     ":host{color-scheme:var(--zeph-scheme,light dark)}" +
-    ".panel{position:fixed;z-index:2147483646;box-sizing:border-box;display:flex;flex-direction:column;padding:8px;border:1px solid var(--zeph-line,light-dark(#c9d5e6,#24344e));border-radius:var(--zeph-radius,14px);background:#fff;background:var(--zeph-panel,var(--zeph-card,light-dark(#fff,#131e31)));backdrop-filter:var(--zeph-blur,none);color:#0f1b2d;color:var(--zeph-fg,light-dark(#0f1b2d,#e8eef8));font:400 14px/1.4 system-ui,-apple-system,\"Segoe UI\",Roboto,sans-serif;text-align:start;box-shadow:0 8px 28px #0005}" +
-    "input{box-sizing:border-box;width:100%;min-height:36px;padding:6px 12px;border:1px solid var(--zeph-dim,#71829b);border-radius:calc(var(--zeph-radius,14px) - 8px);background:transparent;color:inherit;font:inherit}" +
-    "input:focus-visible{outline:2px solid var(--zeph-ink,#0891b2);outline-offset:1px}" +
-    "ul{flex:1;min-height:0;margin:6px 0 0;padding:0;overflow-y:auto;overscroll-behavior:contain;list-style:none;scrollbar-width:thin}" +
-    "li{padding:8px 12px;border-radius:calc(var(--zeph-radius,14px) - 8px);cursor:pointer}" +
-    "li[aria-selected=true]{background:#e2eaf5;background:var(--zeph-hover,light-dark(#e2eaf5,#1b2940));box-shadow:inset 3px 0 var(--zeph-ink,#0891b2)}[dir=rtl] li[aria-selected=true]{box-shadow:inset -3px 0 var(--zeph-ink,#0891b2)}" +
-    "b,small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}b{font-weight:600}small,p{color:#51617a;color:var(--zeph-dim,light-dark(#51617a,#a3b3cb));font-size:12px}" +
-    "p{margin:0;padding:8px 12px 4px}";
+    ".panel{position:fixed;z-index:2147483646;box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--zeph-line,light-dark(#c9d5e6,#24344e));border-radius:var(--zeph-radius,14px);background:#fff;background:var(--zeph-panel,var(--zeph-card,light-dark(#fff,#131e31)));backdrop-filter:var(--zeph-blur,none);color:#0f1b2d;color:var(--zeph-fg,light-dark(#0f1b2d,#e8eef8));font:400 14px/1.4 system-ui,-apple-system,\"Segoe UI\",Roboto,sans-serif;text-align:left;box-shadow:0 8px 28px #0005}.panel[dir=rtl]{text-align:right}" +
+    "ul{flex:1;min-height:0;margin:0;padding:8px;scroll-padding:8px;overflow-y:auto;overscroll-behavior:contain;list-style:none;scrollbar-width:thin}" +
+    "li{display:flex;align-items:center;gap:12px;padding:8px 12px;border-radius:calc(var(--zeph-radius,14px) - 8px);cursor:pointer}li div{flex:1;min-width:0}" +
+    "b,small{overflow:hidden}b{display:block;font-weight:600;text-overflow:ellipsis;white-space:nowrap}" +
+    "small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere;font-size:13px}" +
+    "small,.esc,input::placeholder{color:#51617a;color:var(--zeph-dim,light-dark(#51617a,#a3b3cb));opacity:1}" +
+    "kbd{display:inline-block;box-sizing:border-box;min-width:20px;padding:0 5px;border:1px solid;border-radius:calc(var(--zeph-radius,14px) - 10px);font:600 11px/18px system-ui,-apple-system,\"Segoe UI\",Roboto,sans-serif;text-align:center}li kbd{padding:0;font-size:14px;visibility:hidden}" +
+    "li[aria-selected=true]{background:color-mix(in srgb,var(--zeph-ink,#0891b2) 16%,transparent)}li[aria-selected=true] small{color:inherit}li[aria-selected=true] kbd{visibility:visible}" +
+    ".search{flex:none;display:flex;align-items:center;gap:8px;padding:0 20px;border-top:1px solid var(--zeph-line,light-dark(#c9d5e6,#24344e))}.slash{color:var(--zeph-ink,#0891b2);font-weight:600}" +
+    "input{flex:1;min-width:0;height:44px;padding:0;border:0;outline:0;background:transparent;color:inherit;font:inherit;caret-color:var(--zeph-ink,#0891b2)}.esc{font-size:12px;white-space:nowrap}" +
+    "@media(forced-colors:active){li[aria-selected=true]{forced-color-adjust:none;background:Highlight;color:HighlightText}}";
   var list = [], ui = null;
 
   function L(word) { return WORDS[word][Math.max(0, LANGS.indexOf(window.__WR_LANG || "pt-BR"))]; }
@@ -36,6 +40,15 @@
     // A name that starts with the letters typed comes first; the rest keep their order.
     return hits.filter(function (r) { return fold(r.title).indexOf(q) === 0; })
       .concat(hits.filter(function (r) { return fold(r.title).indexOf(q) !== 0; }));
+  }
+  // What the text adds to the name. A reply saved without a name is named after its
+  // first line, cut at 60 characters: this goes on from the last whole word.
+  function rest(name, text) {
+    name = name.replace(/\s+/g, " ").trim();
+    text = text.replace(/\s+/g, " ").trim();
+    if (text.indexOf(name) !== 0) return text;
+    if (/^[\s\p{P}]*$/u.test(text.slice(name.length))) return "";
+    return text.slice(text.lastIndexOf(" ", name.length) + 1);
   }
   function empty(box) { return !(box.textContent || "").replace(/[\u200b\ufeff]/g, "").trim() && !box.querySelector("img"); }
 
@@ -84,14 +97,15 @@
     if (!ui.hits.length || /^\s/.test(ui.input.value)) return leave();
     ui.ul.replaceChildren();
     ui.hits.forEach(function (r, i) {
-      var li = el("li", { role: "option", id: "r" + i });
-      li.append(el("b", { dir: "auto" }, r.title), el("small", { dir: "auto" }, r.text.replace(/\s+/g, " ")));
+      var li = el("li", { role: "option", id: "r" + i }), words = el("div"), more = rest(r.title, r.text);
+      words.append(el("b", { dir: "auto" }, r.title));
+      if (more) words.append(el("small", { dir: "auto" }, more));
+      li.append(words, el("kbd", { "aria-hidden": "true" }, "↵"));
       // Not "click": pressing would take the focus from the search first.
       li.addEventListener("mousedown", function (e) { e.preventDefault(); if (!e.button) pick(r); });
       li.addEventListener("mousemove", function () { if (ui && ui.at !== i) select(i); });
       ui.ul.append(li);
     });
-    ui.hint.textContent = L("hint");
     select(0);
   }
   function key(e) {
@@ -109,11 +123,14 @@
   }
   function open(box) {
     var host = el("div", { "data-zeph": "quick-replies" }), root = host.attachShadow({ mode: "open" });
-    var panel = el("div", { "class": "panel", dir: window.__WR_LANG === "ar" ? "rtl" : "ltr" });
-    var input = el("input", { type: "text", role: "combobox", "aria-expanded": "true", "aria-controls": "list", "aria-autocomplete": "list", "aria-label": L("title"), placeholder: L("title"), autocomplete: "off", spellcheck: "false" });
-    var ul = el("ul", { id: "list", role: "listbox", "aria-label": L("title") }), hint = el("p", { role: "status" });
-    ui = { host: host, box: box, input: input, ul: ul, hint: hint, hits: [], at: 0 };
-    panel.append(input, ul, hint);
+    var rtl = window.__WR_LANG === "ar", panel = el("div", { "class": "panel", dir: rtl ? "rtl" : "ltr" });
+    var input = el("input", { type: "text", role: "combobox", "aria-expanded": "true", "aria-controls": "list", "aria-autocomplete": "list", "aria-label": L("search"), "aria-describedby": "esc", placeholder: L("search"), autocomplete: "off", spellcheck: "false" });
+    var ul = el("ul", { id: "list", role: "listbox", "aria-label": L("title") });
+    var search = el("div", { "class": "search" }), esc = el("span", { "class": "esc", id: "esc" });
+    ui = { host: host, box: box, input: input, ul: ul, hits: [], at: 0 };
+    esc.append(el("kbd", {}, "Esc"), " " + L("esc"));
+    search.append(el("span", { "class": "slash", "aria-hidden": "true" }, "/"), input, esc);
+    panel.append(ul, search);
     root.append(el("style", {}, CSS), panel);
     ["keydown", "keyup", "keypress", "paste", "input", "beforeinput"].forEach(function (type) {
       host.addEventListener(type, type.indexOf("key") === 0 ? function (e) { if (ui) key(e); else e.stopPropagation(); } : function (e) { e.stopPropagation(); });
@@ -121,10 +138,17 @@
     // Not halfway through a character that takes several keys.
     input.addEventListener("input", function (e) { if (!e.isComposing) render(); });
     input.addEventListener("compositionend", function () { if (ui) render(); });
+    // A press next to the field must not take the focus from it.
+    search.addEventListener("mousedown", function (e) { if (e.target !== input) e.preventDefault(); });
     host.addEventListener("focusout", close);
-    var at = (box.closest("footer") || box).getBoundingClientRect(), width = Math.min(420, at.width - 24);
-    panel.style.width = width + "px";
-    panel.style.left = Math.max(12, Math.min(box.getBoundingClientRect().left, window.innerWidth - width - 12)) + "px";
+    var at = (box.closest("footer") || box).getBoundingClientRect(), line = box.querySelector("p") || box;
+    var edge = line.getBoundingClientRect(), pad = getComputedStyle(line), wide = window.innerWidth;
+    var text = rtl ? wide - edge.right + parseFloat(pad.paddingRight) : edge.left + parseFloat(pad.paddingLeft);
+    // The names start 21px into the panel, right above the text of the message. In a
+    // narrow window the panel gets narrower first, then moves over.
+    var side = Math.max(12, Math.min(text - 21, wide - 12 - 320));
+    panel.style[rtl ? "right" : "left"] = side + "px";
+    panel.style.width = Math.min(480, wide - 12 - side) + "px";
     panel.style.bottom = window.innerHeight - at.top + 8 + "px";
     panel.style.maxHeight = Math.max(160, Math.min(360, at.top - 16)) + "px";
     document.documentElement.append(host);
@@ -146,5 +170,5 @@
     open(box);
   }, true);
 
-  window.__zephReplies = { find: find };
+  window.__zephReplies = { find: find, rest: rest };
 })();

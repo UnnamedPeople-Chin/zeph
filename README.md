@@ -101,7 +101,7 @@ Zeph tells you when there is an update. To check a download yourself, compare it
 
 ### 🗂️ Multi-Account & Workspace Ergonomics
 - **Isolated Multi-Account Sessions:** Run multiple WhatsApp numbers simultaneously with separate storage/cookies, per-account unread badges, custom account avatars, and `Ctrl+1`–`Ctrl+9` (`Cmd` on macOS) quick switching.
-- **A Color per Account:** Pick one of six colors per account. The avatar, the window border and the window title all show it, so you always know which number is open.
+- **A Color per Account:** Pick one of six colors per account. The avatar, the window border and the title bar all show it, so you always know which number is open.
 - **Focus, Work & Personal Modes:** One click in the account bar or the tray. *Focus* silences every account, *Work* lets only accounts marked as work notify and turns on the privacy blur and lock-on-hide, *Personal* keeps work accounts quiet.
 - **Backgrounds & Accents:** Midnight, Abyss, Graphite (true black for OLED), Pixel or Glass (see-through, with adjustable strength), with one of four accent colors, across Zeph and WhatsApp's own page.
 - **3 Instant Navigation Styles:** Switch live without restarting between **Minimal** (header controls), **Top Tabs**, and **Left Avatar Rail** in *Settings → Look*. Drag accounts into the order you want in the tabs and the sidebar.
@@ -122,7 +122,7 @@ Zeph tells you when there is an update. To check a download yourself, compare it
 ### 🖥️ Deep OS Integration
 - **Quick Replies:** Save texts you send often in *Settings → System*, type `/` in an empty message and pick one. Zeph fills in the text; sending stays with you.
 - **Translate and Summarize:** Point at a received message and press **Translate** (or `Alt+T`), or **Summarize from here** (`Alt+S`) for that message and everything after it. Before you send your own text, **Translate into** (`Alt+Shift+T`) puts it in another language. Runs on Ollama on your own computer, or on Gemini, OpenAI, Groq, OpenRouter and similar services with your API key. Google Translate is there too, without a key, for translating only. Off until you set it up.
-- **Full `whatsapp://` Deep Links:** Open click-to-chat (`wa.me`, `whatsapp://send`), group invites (`chat.whatsapp.com`), and **WhatsApp Channels** (`whatsapp://channel/...`, `whatsapp.com/channel/...`) directly inside Zeph.
+- **Full `whatsapp://` Deep Links:** Open click-to-chat (`wa.me`, `whatsapp://send`), group invites (`chat.whatsapp.com`), and **WhatsApp Channels** (`whatsapp://channel/...`, `whatsapp.com/channel/...`) directly inside Zeph. On Windows, **Settings → System → WhatsApp links** shows which app opens them and lets you choose Zeph.
 - **Reliable Calls & Persistent Storage:** Clean call pop-out window lifecycle (prevents zombie windows and UI hangs on close/reopen) and pre-granted WebView2 `PersistentStorage` so WhatsApp Web IndexedDB sessions stay logged in even under low disk space.
 - **5 Built-in Languages:** English, Indonesian (`id`), Portuguese (`pt-BR`), Spanish (`es`), and Arabic (`ar` with full RTL layout).
 

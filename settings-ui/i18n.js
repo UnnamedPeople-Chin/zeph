@@ -610,6 +610,10 @@
     "O que desfocar": "What to blur",
     "Escolha o que fica desfocado no WhatsApp, a intensidade e quando.": "Choose what gets blurred in WhatsApp, how strongly and when.",
     "Escolher…": "Choose…",
+    "Links do WhatsApp": "WhatsApp links",
+    "Links de sites e e-mails abrem no Zeph.": "Links from websites and emails open in Zeph.",
+    "Links de sites e e-mails abrem em {0}. Escolha o Zeph para abri-los aqui.": "Links from websites and emails open in {0}. Choose Zeph to open them here.",
+    "Escolha o Zeph para abrir aqui os links de sites e e-mails.": "Choose Zeph to open links from websites and emails here.",
   };
 
 
@@ -1198,6 +1202,10 @@
     "O que desfocar": "Qué desenfocar",
     "Escolha o que fica desfocado no WhatsApp, a intensidade e quando.": "Elige qué se desenfoca en WhatsApp, con qué intensidad y cuándo.",
     "Escolher…": "Elegir…",
+    "Links do WhatsApp": "Enlaces de WhatsApp",
+    "Links de sites e e-mails abrem no Zeph.": "Los enlaces de sitios web y correos se abren en Zeph.",
+    "Links de sites e e-mails abrem em {0}. Escolha o Zeph para abri-los aqui.": "Los enlaces de sitios web y correos se abren en {0}. Elige Zeph para abrirlos aquí.",
+    "Escolha o Zeph para abrir aqui os links de sites e e-mails.": "Elige Zeph para abrir aquí los enlaces de sitios web y correos.",
   };
 
   // Arabic and Indonesian; a key missing here falls back to English.
@@ -1784,6 +1792,10 @@
     "O que desfocar": "ما الذي يُموَّه",
     "Escolha o que fica desfocado no WhatsApp, a intensidade e quando.": "اختر ما يُموَّه في واتساب وشدته ومتى.",
     "Escolher…": "اختيار…",
+    "Links do WhatsApp": "روابط واتساب",
+    "Links de sites e e-mails abrem no Zeph.": "تُفتح روابط المواقع والبريد في Zeph.",
+    "Links de sites e e-mails abrem em {0}. Escolha o Zeph para abri-los aqui.": "تُفتح روابط المواقع والبريد في {0}. اختر Zeph لفتحها هنا.",
+    "Escolha o Zeph para abrir aqui os links de sites e e-mails.": "اختر Zeph لفتح روابط المواقع والبريد هنا.",
   };
 
   var ID = {
@@ -2369,6 +2381,10 @@
     "O que desfocar": "Yang diburamkan",
     "Escolha o que fica desfocado no WhatsApp, a intensidade e quando.": "Pilih apa yang diburamkan di WhatsApp, seberapa kuat, dan kapan.",
     "Escolher…": "Pilih…",
+    "Links do WhatsApp": "Tautan WhatsApp",
+    "Links de sites e e-mails abrem no Zeph.": "Tautan dari situs web dan email terbuka di Zeph.",
+    "Links de sites e e-mails abrem em {0}. Escolha o Zeph para abri-los aqui.": "Tautan dari situs web dan email terbuka di {0}. Pilih Zeph untuk membukanya di sini.",
+    "Escolha o Zeph para abrir aqui os links de sites e e-mails.": "Pilih Zeph untuk membuka tautan dari situs web dan email di sini.",
   };
 
   var TABLES = { en: EN, es: ES, ar: AR, id: ID };

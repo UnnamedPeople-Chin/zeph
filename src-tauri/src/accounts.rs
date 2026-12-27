@@ -497,6 +497,16 @@ pub fn account_title_prefix(file: &AccountsFile, id: &str) -> &'static str {
     title_prefix(colour, file.accounts.len())
 }
 
+/// The marker for a real window's title. None on Windows, whose title bar draws
+/// emoji without colour: there the colour is on the icon (see [`crate::appicon`]).
+pub fn window_title_prefix(file: &AccountsFile, id: &str) -> &'static str {
+    if cfg!(windows) {
+        ""
+    } else {
+        account_title_prefix(file, id)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -758,6 +768,14 @@ mod tests {
         let f = AccountsFile::default();
         assert_eq!(account_title_prefix(&f, "default"), "");
         assert_eq!(account_title_prefix(&f, "missing"), "");
+    }
+
+    #[test]
+    fn window_titles_have_no_marker_on_windows_only() {
+        let mut f = AccountsFile::default();
+        add(&mut f, "Work");
+        let marker = if cfg!(windows) { "" } else { "🟢 " };
+        assert_eq!(window_title_prefix(&f, "default"), marker);
     }
 
     #[test]

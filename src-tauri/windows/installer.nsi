@@ -882,6 +882,17 @@ Section Uninstall
     DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${PRODUCTNAME}"
   ${EndIf}
 
+  ; Take ${PRODUCTNAME} out of Windows' Default apps list. The app adds itself on
+  ; launch (src/aumid.rs). Kept on updates, so the user's choice stays valid.
+  ReadRegStr $R7 HKCU "Software\Classes\${PRODUCTNAME}.whatsapp\shell\open\command" ""
+  ${If} $UpdateMode <> 1
+  ${AndIf} $R7 == "$\"$INSTDIR\${MAINBINARYNAME}.exe$\" $\"%1$\""
+    DeleteRegKey HKCU "Software\Classes\${PRODUCTNAME}.whatsapp"
+    DeleteRegKey HKCU "Software\${PRODUCTNAME}\Capabilities"
+    DeleteRegKey /ifempty HKCU "Software\${PRODUCTNAME}"
+    DeleteRegValue HKCU "Software\RegisteredApplications" "${PRODUCTNAME}"
+  ${EndIf}
+
   ; Delete app data if the checkbox is selected
   ; and if not updating
   ${If} $DeleteAppDataCheckboxState = 1

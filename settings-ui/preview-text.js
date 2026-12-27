@@ -11,38 +11,95 @@
 
   // ------------------------------------------------------------ Markdown
 
+  // The two alternatives start with disjoint characters. Consume one
+  // balanced pair as a unit so a closing delimiter stays outside the URL.
+  const ADDRESS = "(?:[^()\\s<>]|\\([^()\\s<>]*\\))+";
+  const LABEL = "[^\\[\\]\\\\]|\\\\[\\s\\S]";
   const INLINE = new RegExp(
     [
-      "\\\\([\\\\`*_{}\\[\\]()#+\\-.!~|>])", // 1 escaped sign
+      "\\\\([\\\\`*_{}\\[\\]()#+\\-.!~|<>&])", // 1 escaped sign
       "(`+)([\\s\\S]*?[^`])\\2(?!`)", // 2, 3 code
-      "!\\[([^\\]]*)\\]\\(([^)\\s]+)[^)]*\\)", // 4, 5 image
-      "\\[((?:[^\\[\\]]|\\[[^\\]]*\\])+)\\]\\(\\s*<?([^)\\s>]+)>?(?:\\s+[\"'(][^)]*)?\\)", // 6, 7 link
+      "!\\[([^\\]]*)\\]\\(\\s*<?(" + ADDRESS + ")>?(?:\\s+[^)]*)?\\)", // 4, 5 image
+      "\\[((?:[^\\[\\]]|\\[[^\\]]*\\])+)\\]\\(\\s*<?(" + ADDRESS + ")>?(?:\\s+[\"'(][^)]*)?\\)", // 6, 7 link
       "\\*\\*(?=\\S)([\\s\\S]*?\\S)\\*\\*(?!\\*)", // 8 bold
       "(?<![\\w_])__(?=\\S)([\\s\\S]*?\\S)__(?!\\w)", // 9 bold
       "~~(?=\\S)([\\s\\S]*?\\S)~~", // 10 struck
       "\\*(?=[^\\s*])([\\s\\S]*?[^\\s*])\\*(?!\\*)", // 11 italic
       "(?<![\\w_])_(?=[^\\s_])([\\s\\S]*?[^\\s_])_(?!\\w)", // 12 italic
-      "<?(https?:\\/\\/[^\\s<>]+[^\\s<>.,:;!?\"')\\]])>?", // 13 address
+      "<?(https?://" + ADDRESS + "(?<![.,:;!?\"'\\]]))>?", // 13 address
+      "(<!--)", // 14 comment, inline() finds its end
+      "(!?)\\[((?:" + LABEL + "|\\[(?:" + LABEL + ")*\\])*)\\](?:\\[((?:" + LABEL + ")*)\\])?", // 15, 16, 17 picture or link that names its address
     ].join("|"),
     "g",
   );
 
-  function inline(parent, text, doc, onLink) {
+  // The usual names. Any other name stays as it is written.
+  const ENTITIES = new Map(
+    Object.entries({
+      amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: "\u00a0", ensp: "\u2002", emsp: "\u2003", thinsp: "\u2009", shy: "\u00ad",
+      copy: "©", reg: "®", trade: "™", sect: "§", para: "¶", deg: "°", micro: "µ", middot: "·", bull: "•", hellip: "…",
+      ndash: "–", mdash: "—", lsquo: "‘", rsquo: "’", sbquo: "‚", ldquo: "“", rdquo: "”", bdquo: "„", laquo: "«", raquo: "»",
+      cent: "¢", pound: "£", yen: "¥", euro: "€", times: "×", divide: "÷", plusmn: "±", minus: "−", ne: "≠", le: "≤", ge: "≥",
+      asymp: "≈", infin: "∞", frac12: "½", frac14: "¼", frac34: "¾", sup2: "²", sup3: "³",
+      larr: "←", uarr: "↑", rarr: "→", darr: "↓", harr: "↔", check: "✓",
+    }),
+  );
+  const ENTITY = /&(?:#(\d{1,7})|#[xX]([\da-fA-F]{1,6})|([a-z]{2,6}\d{0,2}));/g;
+
+  /** The characters behind `&amp;`, `&#38;` and `&#x26;`. */
+  function decodeEntities(text) {
+    return text.replace(ENTITY, (whole, dec, hex, name) => {
+      if (name) return ENTITIES.get(name) ?? whole;
+      const code = dec ? parseInt(dec, 10) : parseInt(hex, 16);
+      const valid = code > 0 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff);
+      return valid ? String.fromCodePoint(code) : "\ufffd";
+    });
+  }
+
+  /** Where a bare address ends. As in GitHub, characters right behind it are text: `&lt;https://example.com&gt;`. */
+  function addressEnd(text, to) {
+    if (text[to] !== ";") return to;
+    for (let end = to + 1; ; ) {
+      const m = /&#?\w+;$/.exec(text.slice(Math.max(0, end - 10), end));
+      if (!m || decodeEntities(m[0]) === m[0]) return Math.min(end, to);
+      end -= m[0].length;
+    }
+  }
+
+  // A decoded blank must not end the address.
+  const cleanAddress = (raw) => decodeEntities(raw).replace(/[\s\x00-\x1f]/g, encodeURIComponent);
+
+  // `[name]: address "title"`, on up to three lines. `[^name]` is a footnote.
+  const GAP = "(?:[ \\t]+(?:\\n[ \\t]*)?|\\n[ \\t]*)";
+  const DEFINITION = new RegExp(
+    "^ {0,3}\\[(?!\\^)((?:" + LABEL + ")+)\\]:" + GAP + "?(?:<([^<>\\n]*)>|([^\\s<]\\S*))" +
+      "(?:" + GAP + "(?:\"(?:[^\"\\\\]|\\\\.)*\"|'(?:[^'\\\\]|\\\\.)*'|\\((?:[^()\\\\]|\\\\.)*\\)))?[ \\t]*$",
+  );
+  // The same name in another case or with other blanks is the same name.
+  const nameKey = (name) => name.trim().replace(/\s+/g, " ").toLowerCase().toUpperCase();
+
+  /** `refs.names` has the addresses that `[text][name]` can name. */
+  function inline(parent, text, doc, onLink, refs) {
+    if (refs.collect) return;
     let cursor = 0;
+    let open = false;
+    // Decoded only here, so a decoded sign is text and never Markdown.
+    const addText = (raw) => parent.appendChild(doc.createTextNode(decodeEntities(raw)));
     const add = (tag, inner, plain) => {
       const node = doc.createElement(tag);
       if (plain) node.textContent = inner;
-      else inline(node, inner, doc, onLink);
+      else inline(node, inner, doc, onLink, tag === "a" ? { names: refs.names, inLink: true } : refs);
       parent.appendChild(node);
       return node;
     };
     const link = (label, raw, whole) => {
-      const href = safeHref(raw);
+      const address = cleanAddress(raw);
+      const href = safeHref(address);
       if (!href) {
-        parent.appendChild(doc.createTextNode(whole));
+        addText(whole);
         return;
       }
-      const a = add("a", label, label === raw);
+      const a = label === raw ? add("a", address, true) : add("a", label);
       a.href = href;
       a.title = href;
       a.addEventListener("click", (e) => {
@@ -50,9 +107,33 @@
         if (typeof onLink === "function") onLink(href);
       });
     };
-    for (const m of text.matchAll(INLINE)) {
+    // Its own copy: inline() calls itself, and the calls must not share a position.
+    const signs = new RegExp(INLINE);
+    for (let m; (m = signs.exec(text)); ) {
       if (m.index < cursor) continue;
-      if (m.index > cursor) parent.appendChild(doc.createTextNode(text.slice(cursor, m.index)));
+      if (m[14]) {
+        // `<!-->` is a whole comment too. Without an end it is text.
+        const end = open ? -1 : text.indexOf("-->", m.index + 2);
+        if (end < 0) {
+          open = true;
+          continue;
+        }
+        if (m.index > cursor) addText(text.slice(cursor, m.index));
+        cursor = signs.lastIndex = end + 3;
+        continue;
+      }
+      let named;
+      if (m[16] !== undefined) {
+        // `[name](` has an address of its own, even if it is not one to open.
+        const own = m[17] === undefined && text[signs.lastIndex] === "(";
+        if (!own && (m[15] || (m[16] && !refs.inLink))) named = refs.names.get(nameKey(m[17] || m[16]));
+        if (!named) {
+          // Only the bracket is text, there can be Markdown behind it.
+          signs.lastIndex = m.index + 1;
+          continue;
+        }
+      }
+      if (m.index > cursor) addText(text.slice(cursor, m.index));
       cursor = m.index + m[0].length;
       const bold = m[8] ?? m[9];
       const italic = m[11] ?? m[12];
@@ -61,12 +142,19 @@
       // Pictures are not in the file and fetching them would tell their server.
       else if (m[5] !== undefined) link(m[4] || m[5], m[5], m[0]);
       else if (m[7] !== undefined) link(m[6], m[7], m[0]);
+      else if (named && refs.inLink) m[16] ? inline(parent, m[16], doc, onLink, refs) : addText(named);
+      else if (named) link(m[16] || named, named, m[0]);
       else if (bold !== undefined) add("strong", bold);
       else if (m[10] !== undefined) add("del", m[10]);
       else if (italic !== undefined) add("em", italic);
-      else link(m[13], m[13], m[0]);
+      else {
+        const from = m.index + m[0].indexOf(m[13]);
+        cursor = addressEnd(text, cursor);
+        const address = text.slice(from, Math.min(cursor, from + m[13].length));
+        link(address, address, text.slice(m.index, cursor));
+      }
     }
-    if (cursor < text.length) parent.appendChild(doc.createTextNode(text.slice(cursor)));
+    if (cursor < text.length) addText(text.slice(cursor));
   }
 
   function tableRow(line) {
@@ -74,20 +162,91 @@
     return inner.split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, "|"));
   }
 
+  const CODE_INDENT = /^(?: {4}| {0,3}\t)/;
   const FENCE = /^\s{0,3}(`{3,}|~{3,})\s*([^`]*)$/;
   const RULE = /^\s{0,3}([-*_])\s*(?:\1\s*){2,}$/;
   const HEAD = /^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/;
   const ITEM = /^(\s*)([-*+]|\d{1,9}[.)])\s+(.*)$/;
+  const COMMENT = /^ {0,3}<!--/;
+  const UNDER = /^\s{0,3}(=+|-+)\s*$/;
   const DIVIDER = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
 
-  function parseMarkdownToNodes(md, doc, onLink, depth = 0) {
+  function parseMarkdownToNodes(md, doc, onLink) {
+    const lines = String(md || "").replace(/\r\n?/g, "\n").split("\n");
+    const refs = { names: new Map(), collect: true };
+    // A link can come before its address, and in another block. So the first
+    // round only collects the addresses.
+    if (lines.some((l) => l.includes("]:"))) blocks(lines, doc, onLink, 0, refs);
+    refs.collect = false;
+    return blocks(lines, doc, onLink, 0, refs);
+  }
+
+  function blocks(source, doc, onLink, depth, refs) {
     const frag = doc.createDocumentFragment();
-    const lines = (Array.isArray(md) ? md : String(md || "").replace(/\r\n?/g, "\n").split("\n")).slice();
+    const lines = source.slice();
     const add = (tag, text) => {
       const node = doc.createElement(tag);
-      if (text !== undefined) inline(node, text, doc, onLink);
+      if (text !== undefined) inline(node, text, doc, onLink, refs);
       frag.appendChild(node);
       return node;
+    };
+    const addCode = (code) => {
+      const node = doc.createElement("code");
+      node.textContent = code.join("\n");
+      add("pre").appendChild(node);
+    };
+    // The line that ends the comment at the start of line `n`, or -1. Such a
+    // comment may have empty lines in it.
+    let open = false;
+    const commentEnd = (n) => {
+      if (open || !COMMENT.test(lines[n])) return -1;
+      if (lines[n].indexOf("-->", lines[n].indexOf("<!--") + 2) >= 0) return n;
+      for (let end = n + 1; end < lines.length; end++) if (lines[end].includes("-->")) return end;
+      open = true;
+      return -1;
+    };
+    const startsBlock = (n) => FENCE.test(lines[n]) || HEAD.test(lines[n]) || ITEM.test(lines[n]) || /^\s{0,3}>/.test(lines[n]) || commentEnd(n) >= 0;
+    // The line behind the address that line `n` gives a name, or `n`. An
+    // address that is not opened stays in the text, where it can be read.
+    const definition = (n) => {
+      if (!/^ {0,3}\[[^^]/.test(lines[n])) return n;
+      let found = n;
+      let text = lines[n];
+      for (let end = n + 1; ; end++) {
+        const m = DEFINITION.exec(text);
+        const address = m && (m[2] ?? m[3]);
+        if (m && safeHref(cleanAddress(address))) {
+          const key = nameKey(m[1]);
+          if (key && !refs.names.has(key)) refs.names.set(key, address);
+          if (key) found = end;
+        }
+        if (end > n + 2 || end >= lines.length || !lines[end].trim() || (!CODE_INDENT.test(lines[end]) && (UNDER.test(lines[end]) || startsBlock(end)))) return found;
+        text += "\n" + lines[end];
+      }
+    };
+    // The paragraph from line `i` on. Returns the line behind it.
+    const paragraph = (i) => {
+      const text = [lines[i].trim()];
+      let tag = "p";
+      for (i++; i < lines.length && lines[i].trim(); i++) {
+        // An indented line cannot interrupt a paragraph, even if it starts with a list marker.
+        if (!CODE_INDENT.test(lines[i])) {
+          const under = UNDER.exec(lines[i]);
+          if (under) {
+            tag = under[1][0] === "=" ? "h1" : "h2";
+            i++;
+            break;
+          }
+          if (startsBlock(i)) break;
+          // Behind an address that is not opened there can be more of them.
+          if (DEFINITION.test(lines[i - 1]) && definition(i) > i) break;
+        }
+        // Two spaces or a backslash at the end ask for a new line.
+        const hard = / {2,}$|\\$/.test(lines[i - 1]);
+        text.push((hard ? "\n" : " ") + lines[i].trim());
+      }
+      add(tag, text.join("").replace(/\\\n/g, "\n"));
+      return i;
     };
     let i = 0;
     // A block of settings in front of the text, as note apps write it.
@@ -101,16 +260,34 @@
         i++;
         continue;
       }
+      if (CODE_INDENT.test(line)) {
+        const code = [];
+        for (; i < lines.length; i++) {
+          const indent = CODE_INDENT.exec(lines[i]);
+          if (indent) code.push(lines[i].slice(indent[0].length));
+          else if (!lines[i].trim()) code.push("");
+          else break;
+        }
+        // Blank lines count only between lines of code.
+        while (code.length && !code[code.length - 1].trim()) code.pop();
+        addCode(code);
+        continue;
+      }
       let m = FENCE.exec(line);
       if (m) {
         const code = [];
         const mark = m[1];
         for (i++; i < lines.length && !(lines[i].trim().startsWith(mark) && /^[`~]+$/.test(lines[i].trim())); i++) code.push(lines[i]);
         i++;
-        const pre = add("pre");
-        const node = doc.createElement("code");
-        node.textContent = code.join("\n");
-        pre.appendChild(node);
+        addCode(code);
+        continue;
+      }
+      const end = commentEnd(i);
+      if (end >= 0) {
+        const from = end === i ? line.indexOf("<!--") + 2 : 0;
+        lines[end] = lines[end].slice(lines[end].indexOf("-->", from) + 3).trimStart();
+        // What is left on that line is text, never a new block.
+        i = lines[end] && !COMMENT.test(lines[end]) ? paragraph(end) : end;
         continue;
       }
       if (RULE.test(line)) {
@@ -126,15 +303,20 @@
       }
       if (/^\s{0,3}>/.test(line)) {
         const quote = [];
-        for (; i < lines.length && lines[i].trim(); i++) quote.push(lines[i].replace(/^\s{0,3}>\s?/, ""));
+        for (; i < lines.length && lines[i].trim() && commentEnd(i) < 0; i++) quote.push(lines[i].replace(/^\s{0,3}>\s?/, ""));
         const node = add("blockquote");
-        if (depth < 12) node.appendChild(parseMarkdownToNodes(quote, doc, onLink, depth + 1));
-        else inline(node, quote.join("\n"), doc, onLink);
+        if (depth < 12) node.appendChild(blocks(quote, doc, onLink, depth + 1, refs));
+        else inline(node, quote.join("\n"), doc, onLink, refs);
         continue;
       }
       m = ITEM.exec(line);
       if (m && depth < 12) {
-        i = list(frag, lines, i, doc, onLink, depth);
+        i = list(frag, lines, i, doc, onLink, depth, refs);
+        continue;
+      }
+      const after = definition(i);
+      if (after > i) {
+        i = after;
         continue;
       }
       if (line.includes("|") && i + 1 < lines.length && lines[i + 1].includes("-") && DIVIDER.test(lines[i + 1])) {
@@ -149,7 +331,7 @@
           head.forEach((_, c) => {
             const cell = doc.createElement(tag);
             if (align[c]) cell.className = "is-" + align[c];
-            inline(cell, cells[c] || "", doc, onLink);
+            inline(cell, cells[c] || "", doc, onLink, refs);
             tr.appendChild(cell);
           });
           return tr;
@@ -157,32 +339,18 @@
         const thead = doc.createElement("thead");
         thead.appendChild(row(head, "th"));
         const tbody = doc.createElement("tbody");
-        for (i += 2; i < lines.length && lines[i].includes("|") && lines[i].trim(); i++) tbody.appendChild(row(tableRow(lines[i]), "td"));
+        for (i += 2; i < lines.length && lines[i].includes("|") && lines[i].trim() && commentEnd(i) < 0; i++) tbody.appendChild(row(tableRow(lines[i]), "td"));
         table.appendChild(thead);
         table.appendChild(tbody);
         wrap.appendChild(table);
         continue;
       }
-      const text = [line.trim()];
-      let tag = "p";
-      for (i++; i < lines.length && lines[i].trim(); i++) {
-        const under = /^\s{0,3}(=+|-+)\s*$/.exec(lines[i]);
-        if (under) {
-          tag = under[1][0] === "=" ? "h1" : "h2";
-          i++;
-          break;
-        }
-        if (FENCE.test(lines[i]) || HEAD.test(lines[i]) || ITEM.test(lines[i]) || /^\s{0,3}>/.test(lines[i])) break;
-        // Two spaces or a backslash at the end ask for a new line.
-        const hard = / {2,}$|\\$/.test(lines[i - 1]);
-        text.push((hard ? "\n" : " ") + lines[i].trim());
-      }
-      add(tag, text.join("").replace(/\\\n/g, "\n"));
+      i = paragraph(i);
     }
     return frag;
   }
 
-  function list(parent, lines, i, doc, onLink, depth) {
+  function list(parent, lines, i, doc, onLink, depth, refs) {
     const first = ITEM.exec(lines[i]);
     const indent = first[1].length;
     const ordered = /\d/.test(first[2]);
@@ -203,7 +371,7 @@
           if (next === undefined || /^\s*/.exec(next)[0].length <= m[1].length) break;
           inner.push("");
         } else if (item && item[1].length <= m[1].length) break;
-        else if (!item && !deep && (HEAD.test(l) || FENCE.test(l) || RULE.test(l) || inner[inner.length - 1] === "")) break;
+        else if (!item && !deep && (HEAD.test(l) || FENCE.test(l) || RULE.test(l) || COMMENT.test(l) || inner[inner.length - 1] === "")) break;
         else inner.push(l.slice(Math.min(deep, own)));
       }
       while (i < lines.length && !lines[i].trim()) i++;
@@ -218,7 +386,7 @@
         li.className = "is-task";
         li.appendChild(box);
       }
-      const content = parseMarkdownToNodes(inner, doc, onLink, depth + 1);
+      const content = blocks(inner, doc, onLink, depth + 1, refs);
       const kids = [...content.childNodes];
       // A short item is its text, not a paragraph with its own space.
       if (kids.length && kids[0].tagName === "P" && kids.filter((k) => k.tagName === "P").length === 1) {
@@ -252,7 +420,8 @@
     const hash = ["python", "shell", "yaml", "ini"].includes(language);
     const slash = ["clike", "javascript", "typescript", "rust", "go", "css"].includes(language);
     const comment = [
-      hash && "(?<![\\w$&])#[^\\n]*",
+      // Shell comments start a word, after a blank or a shell operator.
+      hash && (language === "shell" ? "(?<![^ \\t\\n;|&()<>])#[^\\n]*" : "(?<![\\w$&])#[^\\n]*"),
       language === "ini" && "^\\s*;[^\\n]*",
       slash && "\\/\\*[\\s\\S]*?\\*\\/",
       slash && language !== "css" && "(?<!:)\\/\\/[^\\n]*",
@@ -394,6 +563,8 @@
           if (c.align) td.style.textAlign = c.align === "right" ? "end" : c.align;
           if (c.bold) td.style.fontWeight = "600";
           if (c.italic) td.style.fontStyle = "italic";
+          const lines = [c.underline && "underline", c.strike && "line-through"].filter(Boolean);
+          if (lines.length) td.style.textDecoration = lines.join(" ");
           if (c.bg) {
             td.style.backgroundColor = c.bg;
             td.style.color = c.color || (root.ZephPages && root.ZephPages.isDark(c.bg) ? "#fff" : "#1a1a1a");

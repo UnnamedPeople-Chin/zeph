@@ -35,6 +35,19 @@ test('names that start with the letters come first, accents and case do not matt
   assert.equal(find(list, 'zzz').length, 0);
 });
 
+test('the text under a name does not repeat it', () => {
+  const { rest } = page().window.__zephReplies;
+  assert.equal(rest('Price', 'Rp10.000\nper piece'), 'Rp10.000 per piece');
+  assert.equal(rest('See you soon!', 'See you soon!'), '');
+  assert.equal(rest('Opening hours', 'Opening hours\nMonday to Friday'), 'Monday to Friday');
+  // Without a name of its own, a reply is named after 60 characters of its first line.
+  const cut = (text) => rest(text.slice(0, 60), text);
+  assert.equal(cut('Thanks for your order! We will send a photo when it is ready.'), '', 'only the full stop is left');
+  assert.equal(cut('Thanks for your order! We will send you a message when it is ready.'), 'ready.');
+  assert.equal(cut('Thanks for your order! We will send you a photo when it is ready to collect.'), 'ready to collect.', 'a word cut in two is shown whole');
+  assert.equal(rest('Price', 'Prices start at 5'), 'Prices start at 5', 'a longer word is not the name');
+});
+
 test('"/" is left alone without replies, in a started message and with modifiers', async () => {
   const p = page();
   const early = slash(box(''));

@@ -254,6 +254,8 @@ pub fn run() {
             integration::set_activity_recording,
             integration::clear_activity_log,
             integration::open_notification_settings,
+            integration::whatsapp_link_app,
+            integration::open_link_settings,
             commands::notify,
             commands::notification_icon,
             commands::set_unread,

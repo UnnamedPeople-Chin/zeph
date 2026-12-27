@@ -16,6 +16,34 @@ fn cp1252(b: u8) -> char {
     }
 }
 
+// High bytes from the WHATWG windows-1251 and windows-1256 encoding indexes.
+const CP1251: [u16; 128] = [
+    0x0402, 0x0403, 0x201a, 0x0453, 0x201e, 0x2026, 0x2020, 0x2021, 0x20ac, 0x2030, 0x0409, 0x2039,
+    0x040a, 0x040c, 0x040b, 0x040f, 0x0452, 0x2018, 0x2019, 0x201c, 0x201d, 0x2022, 0x2013, 0x2014,
+    0x0098, 0x2122, 0x0459, 0x203a, 0x045a, 0x045c, 0x045b, 0x045f, 0x00a0, 0x040e, 0x045e, 0x0408,
+    0x00a4, 0x0490, 0x00a6, 0x00a7, 0x0401, 0x00a9, 0x0404, 0x00ab, 0x00ac, 0x00ad, 0x00ae, 0x0407,
+    0x00b0, 0x00b1, 0x0406, 0x0456, 0x0491, 0x00b5, 0x00b6, 0x00b7, 0x0451, 0x2116, 0x0454, 0x00bb,
+    0x0458, 0x0405, 0x0455, 0x0457, 0x0410, 0x0411, 0x0412, 0x0413, 0x0414, 0x0415, 0x0416, 0x0417,
+    0x0418, 0x0419, 0x041a, 0x041b, 0x041c, 0x041d, 0x041e, 0x041f, 0x0420, 0x0421, 0x0422, 0x0423,
+    0x0424, 0x0425, 0x0426, 0x0427, 0x0428, 0x0429, 0x042a, 0x042b, 0x042c, 0x042d, 0x042e, 0x042f,
+    0x0430, 0x0431, 0x0432, 0x0433, 0x0434, 0x0435, 0x0436, 0x0437, 0x0438, 0x0439, 0x043a, 0x043b,
+    0x043c, 0x043d, 0x043e, 0x043f, 0x0440, 0x0441, 0x0442, 0x0443, 0x0444, 0x0445, 0x0446, 0x0447,
+    0x0448, 0x0449, 0x044a, 0x044b, 0x044c, 0x044d, 0x044e, 0x044f,
+];
+const CP1256: [u16; 128] = [
+    0x20ac, 0x067e, 0x201a, 0x0192, 0x201e, 0x2026, 0x2020, 0x2021, 0x02c6, 0x2030, 0x0679, 0x2039,
+    0x0152, 0x0686, 0x0698, 0x0688, 0x06af, 0x2018, 0x2019, 0x201c, 0x201d, 0x2022, 0x2013, 0x2014,
+    0x06a9, 0x2122, 0x0691, 0x203a, 0x0153, 0x200c, 0x200d, 0x06ba, 0x00a0, 0x060c, 0x00a2, 0x00a3,
+    0x00a4, 0x00a5, 0x00a6, 0x00a7, 0x00a8, 0x00a9, 0x06be, 0x00ab, 0x00ac, 0x00ad, 0x00ae, 0x00af,
+    0x00b0, 0x00b1, 0x00b2, 0x00b3, 0x00b4, 0x00b5, 0x00b6, 0x00b7, 0x00b8, 0x00b9, 0x061b, 0x00bb,
+    0x00bc, 0x00bd, 0x00be, 0x061f, 0x06c1, 0x0621, 0x0622, 0x0623, 0x0624, 0x0625, 0x0626, 0x0627,
+    0x0628, 0x0629, 0x062a, 0x062b, 0x062c, 0x062d, 0x062e, 0x062f, 0x0630, 0x0631, 0x0632, 0x0633,
+    0x0634, 0x0635, 0x0636, 0x00d7, 0x0637, 0x0638, 0x0639, 0x063a, 0x0640, 0x0641, 0x0642, 0x0643,
+    0x00e0, 0x0644, 0x00e2, 0x0645, 0x0646, 0x0647, 0x0648, 0x00e7, 0x00e8, 0x00e9, 0x00ea, 0x00eb,
+    0x0649, 0x064a, 0x00ee, 0x00ef, 0x064b, 0x064c, 0x064d, 0x064e, 0x00f4, 0x064f, 0x0650, 0x00f7,
+    0x0651, 0x00f9, 0x0652, 0x00fb, 0x00fc, 0x200e, 0x200f, 0x06d2,
+];
+
 fn utf16(bytes: &[u8], big: bool) -> String {
     let units = bytes.as_chunks::<2>().0.iter().map(|p| {
         if big {
@@ -77,28 +105,61 @@ struct State {
     /// Inside a group whose text is not part of the page.
     skip: bool,
     hidden: bool,
+    /// Whether `\caps` and `\scaps` are on.
+    caps: [bool; 2],
+    /// Whether `\strike` and `\striked` are on.
+    strike: [bool; 2],
     /// Characters after `\u` that stand in for readers without Unicode.
     fallback: usize,
+}
+
+struct RtfFont {
+    index: usize,
+    name: String,
+    code_page: Option<usize>,
 }
 
 #[derive(Default)]
 struct Rtf {
     blocks: Vec<DocBlock>,
     runs: Vec<DocRun>,
-    fonts: Vec<(usize, String)>,
+    fonts: Vec<RtfFont>,
+    default_font: Option<usize>,
+    code_page: usize,
     colors: Vec<String>,
     rgb: [u8; 3],
     page: [f32; 6],
 }
 
 impl Rtf {
+    fn decode_byte(&self, state: &State, byte: u8) -> char {
+        if byte.is_ascii() {
+            return char::from(byte);
+        }
+        let code_page = state
+            .font
+            .or(self.default_font)
+            .and_then(|n| self.fonts.iter().find(|font| font.index == n))
+            .and_then(|font| font.code_page)
+            .unwrap_or(self.code_page);
+        let index = usize::from(byte - 0x80);
+        let code = match code_page {
+            1251 => CP1251[index],
+            1256 => CP1256[index],
+            _ => return cp1252(byte),
+        };
+        char::from_u32(u32::from(code)).unwrap_or(char::REPLACEMENT_CHARACTER)
+    }
+
     fn text(&mut self, s: &State, text: &str) {
         if s.skip || s.hidden || text.is_empty() {
             return;
         }
         let mut run = s.run.clone();
-        let font = s.font.and_then(|n| self.fonts.iter().find(|f| f.0 == n));
-        run.font = font.and_then(|f| font_name(&f.1));
+        let font = s
+            .font
+            .and_then(|n| self.fonts.iter().find(|f| f.index == n));
+        run.font = font.and_then(|f| font_name(&f.name));
         run.font_family = run.font.as_deref().map(font_family);
         run.text = text.to_string();
         match self.runs.last_mut() {
@@ -119,6 +180,28 @@ impl Rtf {
         self.blocks.push(DocBlock::Paragraph(p));
     }
 }
+
+/// Every kind of underline, all shown as a plain line. `\ulnone` ends it and `\ulc`
+/// only sets its colour.
+const UNDERLINES: [&str; 17] = [
+    "ul",
+    "uld",
+    "uldash",
+    "uldashd",
+    "uldashdd",
+    "uldb",
+    "ulhwave",
+    "ulldash",
+    "ulth",
+    "ulthd",
+    "ulthdash",
+    "ulthdashd",
+    "ulthdashdd",
+    "ulthldash",
+    "ululdbwave",
+    "ulw",
+    "ulwave",
+];
 
 /// Groups that describe the document instead of being in it.
 const HIDDEN: [&str; 18] = [
@@ -148,6 +231,7 @@ pub fn parse_rtf(bytes: &[u8]) -> Result<DocxDocument, String> {
         return Err("not RTF".into());
     }
     let mut rtf = Rtf {
+        code_page: 1252,
         page: [612.0, 792.0, 72.0, 90.0, 72.0, 90.0],
         ..Default::default()
     };
@@ -159,7 +243,7 @@ pub fn parse_rtf(bytes: &[u8]) -> Result<DocxDocument, String> {
     let mut stack: Vec<State> = Vec::new();
     let mut table = ""; // "font" or "color" while in one of those tables
     let mut table_depth = 0;
-    let mut to_skip = 0;
+    let mut to_skip = 0usize;
     let mut high = None;
     let mut i = 0;
     while i < bytes.len() {
@@ -171,8 +255,11 @@ pub fn parse_rtf(bytes: &[u8]) -> Result<DocxDocument, String> {
                     return Err("RTF nested too deeply".into());
                 }
                 stack.push(s.clone());
+                // A brace ends the replacement text, even when it is short.
+                to_skip = 0;
             }
             b'}' => {
+                to_skip = 0;
                 if let Some(outer) = stack.pop() {
                     s = outer;
                 }
@@ -190,12 +277,16 @@ pub fn parse_rtf(bytes: &[u8]) -> Result<DocxDocument, String> {
                     if to_skip > 0 {
                         to_skip -= 1;
                     } else if let Some(v) = code.and_then(|h| u8::from_str_radix(h, 16).ok()) {
-                        rtf.text(&s, &cp1252(v).to_string());
+                        rtf.text(&s, &rtf.decode_byte(&s, v).to_string());
                     }
                     continue;
                 }
                 if !c.is_ascii_alphabetic() {
                     i += 1;
+                    if to_skip > 0 {
+                        to_skip -= 1;
+                        continue;
+                    }
                     match c {
                         b'~' => rtf.text(&s, "\u{a0}"),
                         b'_' => rtf.text(&s, "\u{2011}"),
@@ -219,6 +310,12 @@ pub fn parse_rtf(bytes: &[u8]) -> Result<DocxDocument, String> {
                 while bytes.get(i).is_some_and(u8::is_ascii_digit) {
                     i += 1;
                 }
+                // \bin takes its data along, and another \u is the next character.
+                if to_skip > 0 && word != "bin" && word != "u" {
+                    // Word keeps the space after a skipped control word as text.
+                    to_skip -= 1;
+                    continue;
+                }
                 let n = std::str::from_utf8(&bytes[number..i]).unwrap_or_default();
                 let n: Option<i32> = n.parse().ok();
                 if bytes.get(i) == Some(&b' ') {
@@ -233,7 +330,10 @@ pub fn parse_rtf(bytes: &[u8]) -> Result<DocxDocument, String> {
                         table_depth = stack.len();
                         s.skip = true;
                     }
-                    "bin" => i = i.saturating_add(index),
+                    "bin" => {
+                        i = i.saturating_add(index);
+                        to_skip = to_skip.saturating_sub(1);
+                    }
                     _ if HIDDEN.contains(&word) => s.skip = true,
                     "red" | "green" | "blue" if table == "color" => {
                         let at = ["red", "green", "blue"].iter().position(|w| *w == word);
@@ -252,6 +352,8 @@ pub fn parse_rtf(bytes: &[u8]) -> Result<DocxDocument, String> {
                     }
                     "line" => rtf.text(&s, "\n"),
                     "tab" | "cell" => rtf.text(&s, "\t"),
+                    "emspace" => rtf.text(&s, "\u{2003}"),
+                    "enspace" => rtf.text(&s, "\u{2002}"),
                     "emdash" => rtf.text(&s, "—"),
                     "endash" => rtf.text(&s, "–"),
                     "lquote" => rtf.text(&s, "‘"),
@@ -281,14 +383,43 @@ pub fn parse_rtf(bytes: &[u8]) -> Result<DocxDocument, String> {
                     "v" => s.hidden = on,
                     "b" => s.run.bold = on,
                     "i" => s.run.italic = on,
-                    "ul" => s.run.underline = on,
+                    _ if UNDERLINES.contains(&word) => s.run.underline = on,
                     "ulnone" => s.run.underline = false,
-                    "strike" => s.run.strike = on,
+                    "strike" | "striked" => {
+                        // Single and double lines each have their own switch.
+                        s.strike[usize::from(word == "striked")] = on;
+                        s.run.strike = s.strike.contains(&true);
+                    }
+                    "caps" | "scaps" => {
+                        // Each has its own switch, and all caps win over small ones.
+                        s.caps[usize::from(word == "scaps")] = on;
+                        s.run.caps = match s.caps {
+                            [true, _] => Some("all"),
+                            [_, true] => Some("small"),
+                            _ => None,
+                        };
+                    }
                     "super" => s.run.vert = Some("super"),
                     "sub" => s.run.vert = Some("sub"),
                     "nosupersub" => s.run.vert = None,
                     "fs" => s.run.size_pt = Some((index as f32 / 2.0).clamp(1.0, 200.0)),
-                    "f" if table == "font" => rtf.fonts.push((index, String::new())),
+                    "ansicpg" if !s.skip => rtf.code_page = index,
+                    "deff" if !s.skip => rtf.default_font = Some(index),
+                    "f" if table == "font" => rtf.fonts.push(RtfFont {
+                        index,
+                        name: String::new(),
+                        code_page: None,
+                    }),
+                    "fcharset" if table == "font" => {
+                        if let Some(font) = rtf.fonts.last_mut() {
+                            font.code_page = match n {
+                                Some(0) => Some(1252),
+                                Some(178) => Some(1256),
+                                Some(204) => Some(1251),
+                                _ => None,
+                            };
+                        }
+                    }
                     "f" => s.font = Some(index),
                     "cf" => {
                         let color = rtf.colors.get(index).cloned();
@@ -305,6 +436,8 @@ pub fn parse_rtf(bytes: &[u8]) -> Result<DocxDocument, String> {
                         };
                         s.font = None;
                         s.hidden = false;
+                        s.caps = [false; 2];
+                        s.strike = [false; 2];
                     }
                     "pard" => {
                         s.align = None;
@@ -338,10 +471,10 @@ pub fn parse_rtf(bytes: &[u8]) -> Result<DocxDocument, String> {
             }
             _ if table == "font" => {
                 if let Some(f) = rtf.fonts.last_mut().filter(|_| b != b';') {
-                    f.1.push(cp1252(b));
+                    f.name.push(cp1252(b));
                 }
             }
-            _ => rtf.text(&s, &cp1252(b).to_string()),
+            _ => rtf.text(&s, &rtf.decode_byte(&s, b).to_string()),
         }
     }
     if !rtf.runs.is_empty() {
@@ -406,6 +539,45 @@ mod tests {
     }
 
     #[test]
+    fn rtf_arabic_and_cyrillic_document_code_pages() {
+        assert_eq!(
+            rtf_text(br"{\rtf1\ansi\ansicpg1256{\fonttbl{\f0\fcharset178 Arial;}}\f0 \'e3\'d1\'cd\'c8\'c7}"),
+            "مرحبا"
+        );
+        assert_eq!(
+            rtf_text(br"{\rtf1\ansi\ansicpg1251 \'cf\'f0\'e8\'e2\'e5\'f2}"),
+            "Привет"
+        );
+    }
+
+    #[test]
+    fn rtf_font_charset_overrides_the_document_within_its_group() {
+        let data = br"{\rtf1\ansi\ansicpg1252{\fonttbl{\f1\fcharset178 Arial;}{\f2\fcharset204 Arial;}}\'cf{\f2\'cf{\f1\'e3}\'cf}\'cf}";
+        assert_eq!(rtf_text(data), "ÏПمПÏ");
+    }
+
+    #[test]
+    fn rtf_default_font_is_restored_by_plain_and_unicode_fallback_is_skipped() {
+        let data = br"{\rtf1\ansi\ansicpg1252\deff1{\fonttbl{\f1\fcharset204 Arial;}{\f2\fcharset178 Arial;}}\'cf\f2\'e3\plain\u1055\'cf\'f0}";
+        assert_eq!(rtf_text(data), "ПمПр");
+        assert_eq!(rtf_text(br"{\rtf1\ansi\ansicpg9999 \'80}"), "€");
+    }
+
+    #[test]
+    fn rtf_literal_and_escaped_bytes_use_the_same_code_page() {
+        let data = b"{\\rtf1\\ansi\\ansicpg1251 \xcf\\'f0\xe8\\'e2\xe5\\'f2}";
+        assert_eq!(rtf_text(data), "Привет");
+    }
+
+    #[test]
+    fn rtf_preserves_em_and_en_spaces_between_words() {
+        assert_eq!(
+            rtf_text(br"{\rtf1 one\emspace two\enspace three}"),
+            "one\u{2003}two\u{2002}three"
+        );
+    }
+
+    #[test]
     fn rtf_hidden_group_restores_visibility() {
         assert_eq!(rtf_text(br"{\rtf1 seen {\v secret} end}"), "seen  end");
         assert_eq!(
@@ -433,6 +605,157 @@ mod tests {
         assert_eq!(
             rtf_text(br"{\rtf1 seen {\*\unknown \v0 secret\plain hidden}end}"),
             "seen end"
+        );
+    }
+
+    #[test]
+    fn rtf_unicode_fallback_skips_control_words_and_symbols() {
+        assert_eq!(rtf_text(br"{\rtf1 A \u8211\endash B}"), "A – B");
+        assert_eq!(rtf_text(br"{\rtf1 A \u8211 \endash B}"), "A – B");
+        assert_eq!(rtf_text(br"{\rtf1 A\u160\~B}"), "A\u{a0}B");
+        assert_eq!(rtf_text(br"{\rtf1 A\u8209\_B}"), "A\u{2011}B");
+        assert_eq!(rtf_text(br"{\rtf1 A\u173\-B}"), "A\u{ad}B");
+        assert_eq!(rtf_text(br"{\rtf1 A\u92\\B}"), "A\\B");
+        assert_eq!(rtf_text(br"{\rtf1 A \u8211\'96 B}"), "A – B");
+        assert_eq!(rtf_text(br"{\rtf1 \uc0\u8211\endash}"), "––");
+        assert_eq!(
+            rtf_text(br"{\rtf1 {\uc0\u8211\endash}\u8211\endash B}"),
+            "––– B"
+        );
+        assert_eq!(rtf_text(br"{\rtf1 A\uc2\u8211\endash\emdash B}"), "A– B");
+        assert_eq!(
+            rtf_text(br"{\rtf1 seen \v \u8211\endash\v0 end}"),
+            "seen end"
+        );
+
+        // Word skips any control word as one fallback character and keeps its trailing space.
+        let doc = parse_rtf(br"{\rtf1 \b A\u8211\b0 B}").unwrap();
+        let DocBlock::Paragraph(p) = &doc.blocks[0] else {
+            panic!("expected paragraph");
+        };
+        let text: String = p.runs.iter().map(|r| r.text.as_str()).collect();
+        assert_eq!(text, "A– B");
+        assert!(p.runs.iter().all(|r| r.bold));
+    }
+
+    #[test]
+    fn rtf_unicode_fallback_ends_at_a_brace() {
+        let doc = parse_rtf(br"{\rtf1 A{\b\u8211}\par B}").unwrap();
+        let paragraphs = doc
+            .blocks
+            .iter()
+            .filter(|b| matches!(b, DocBlock::Paragraph(_)));
+        assert_eq!(paragraphs.count(), 2, "the line break is kept");
+        assert_eq!(rtf_text(br"{\rtf1 {A\u8211}\endash B}"), "A––B");
+        assert_eq!(rtf_text(br"{\rtf1 A\u8211{\endash B}}"), "A––B");
+    }
+
+    #[test]
+    fn rtf_unicode_fallback_skips_bin_data_as_one_character() {
+        assert_eq!(rtf_text(br"{\rtf1 A\u8211\bin3 }{\B}"), "A–B");
+        assert_eq!(rtf_text(br"{\rtf1 A\uc2\u8211\bin3 }{\?B}"), "A–B");
+    }
+
+    #[test]
+    fn rtf_unicode_emoji_without_a_fallback_stays_whole() {
+        assert_eq!(rtf_text(br"{\rtf1 A\u-10179\u-8704?B}"), "A😀B");
+        assert_eq!(rtf_text(br"{\rtf1 A\u-10179\u-8704}"), "A😀");
+    }
+
+    /// The text and capitals of each run, without the line ends.
+    fn rtf_caps(bytes: &[u8]) -> Vec<(String, Option<&'static str>)> {
+        let doc = parse_rtf(bytes).unwrap();
+        let mut runs = Vec::new();
+        for block in &doc.blocks {
+            if let DocBlock::Paragraph(p) = block {
+                runs.extend(p.runs.iter().map(|r| (r.text.clone(), r.caps)));
+            }
+        }
+        runs
+    }
+
+    #[test]
+    fn rtf_all_caps_and_small_caps_are_marked() {
+        let run = |text: &str, caps| (text.to_string(), caps);
+        assert_eq!(
+            rtf_caps(br"{\rtf1 {\caps all caps}{\scaps small caps} none}"),
+            [
+                run("all caps", Some("all")),
+                run("small caps", Some("small")),
+                run(" none", None),
+            ],
+            "the letters stay as written, and the group ends it"
+        );
+        assert_eq!(
+            rtf_caps(br"{\rtf1 \caps on \caps0 off \scaps on \scaps0 off \caps1 on\plain  off}"),
+            [
+                run("on ", Some("all")),
+                run("off ", None),
+                run("on ", Some("small")),
+                run("off ", None),
+                run("on", Some("all")),
+                run(" off", None),
+            ]
+        );
+        assert_eq!(
+            rtf_caps(br"{\rtf1 \scaps\caps both \caps0 small \caps\scaps0 all\plain\scaps0  none}"),
+            [
+                run("both ", Some("all")),
+                run("small ", Some("small")),
+                run("all", Some("all")),
+                run(" none", None),
+            ],
+            "each kind has its own switch"
+        );
+    }
+
+    #[test]
+    fn rtf_every_kind_of_underline_and_strikethrough_is_shown() {
+        // The text, underline and strikethrough of each run of the first paragraph.
+        let runs = |rtf: &str| -> Vec<(String, bool, bool)> {
+            let doc = parse_rtf(rtf.as_bytes()).unwrap();
+            let DocBlock::Paragraph(p) = &doc.blocks[0] else {
+                panic!("the text is a paragraph");
+            };
+            let look = |r: &DocRun| (r.text.clone(), r.underline, r.strike);
+            p.runs.iter().map(look).collect()
+        };
+        let run = |text: &str, underline, strike| (text.to_string(), underline, strike);
+        for word in UNDERLINES {
+            assert_eq!(
+                runs(&format!(
+                    r"{{\rtf1 {{\{word} group}} \{word} on\{word}0  off \{word} on\ulnone  off \{word} on\plain  off}}"
+                )),
+                [
+                    run("group", true, false),
+                    run(" ", false, false),
+                    run("on", true, false),
+                    run(" off ", false, false),
+                    run("on", true, false),
+                    run(" off ", false, false),
+                    run("on", true, false),
+                    run(" off", false, false),
+                ],
+                "{word}"
+            );
+        }
+        assert_eq!(
+            runs(r"{\rtf1 \striked1 struck\striked0  not \strike one\strike0  not}"),
+            [
+                run("struck", false, true),
+                run(" not ", false, false),
+                run("one", false, true),
+                run(" not", false, false),
+            ]
+        );
+        assert_eq!(
+            runs(r"{\rtf1 \strike\striked0 one\strike0\striked  two\plain\strike0  not}"),
+            [run("one two", false, true), run(" not", false, false)],
+            "one kind does not end the other"
+        );
+        assert_eq!(
+            runs(r"{\rtf1 \ulc2 only a colour}"),
+            [run("only a colour", false, false)]
         );
     }
 

@@ -1,0 +1,63 @@
+workflows:
+  macos-pr-check:
+    name: macOS check (M2)
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    triggering:
+      events:
+        - pull_request
+      branch_patterns:
+        - pattern: "*"
+          include: true
+          source: true
+      cancel_previous_builds: true
+    cache:
+      cache_paths:
+        - $HOME/.cargo/registry/cache
+        - $HOME/.cargo/registry/index
+        - $HOME/.cargo/git/db
+        - $CM_BUILD_DIR/src-tauri/target
+    environment:
+      node: 20
+    scripts:
+      - name: Install Rust stable toolchain
+        script: |
+          if ! command -v cargo >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --component clippy
+          fi
+          export PATH="$HOME/.cargo/bin:$PATH"
+          rustup component add clippy
+          rustc --version
+          cargo --version
+      - name: cargo clippy, build and test
+        script: |
+          export PATH="$HOME/.cargo/bin:$PATH"
+          cd src-tauri
+          cargo clippy --locked -- -D warnings
+          cargo build --locked
+          cargo test --locked
+      - name: JS tests
+        script: |
+          node src-tauri/resources/bridge.test.mjs
+          node settings-ui/comboToAccelerator.test.mjs
+          node settings-ui/dialog.test.mjs
+          node settings-ui/i18n.test.mjs
+          node settings-ui/accent.test.mjs
+          node settings-ui/icons.test.mjs
+          node --test settings-ui/commands.test.mjs
+          node settings-ui/modes.test.mjs
+          node settings-ui/motion.test.mjs
+          node settings-ui/panel.test.mjs
+          node src-tauri/resources/notifications.test.mjs
+          node --test src-tauri/resources/translate.test.mjs
+          node --test src-tauri/resources/privacy.test.mjs
+          node --test src-tauri/resources/quick-replies.test.mjs
+          node --test src-tauri/resources/upsell.test.mjs
+          node --test src-tauri/resources/look.test.mjs
+          node src-tauri/resources/media.test.mjs
+          node --test src-tauri/resources/media-audio.test.mjs
+          node settings-ui/notes.test.mjs
+          node --test tests/suppress-web-notification-sounds.test.js
+          node settings-ui/profiles.test.mjs
+          node settings-ui/preview.test.mjs
+          node settings-ui/search.test.mjs

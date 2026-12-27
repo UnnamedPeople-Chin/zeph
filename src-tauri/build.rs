@@ -30,6 +30,8 @@ fn main() {
             "set_activity_recording",
             "clear_activity_log",
             "open_notification_settings",
+            "whatsapp_link_app",
+            "open_link_settings",
             "notify",
             "notification_icon",
             "set_unread",
