@@ -450,6 +450,7 @@ pub async fn import_backup(
     app.run_on_main_thread(move || {
         crate::settings::apply(&ui, &settings);
         crate::tray::rebuild_menu(&ui);
+        crate::sessions::refresh_titles(&ui);
     })
     .map_err(|e| e.to_string())?;
     Ok(Some(added))
@@ -1017,6 +1018,9 @@ pub async fn add_account(
         return Err(e.to_string());
     }
     crate::tray::rebuild_menu(&app);
+    // The other windows show their account's colour only while there are several.
+    let ui = app.clone();
+    let _ = app.run_on_main_thread(move || crate::sessions::refresh_titles(&ui));
     crate::integration::broadcast(&app);
     // Opens the new account as a panel: also how the user reaches its QR login.
     #[cfg(target_os = "macos")]
@@ -1101,6 +1105,9 @@ pub async fn remove_account(
     };
     crate::tray::update_badge(&app, total);
     crate::tray::rebuild_menu(&app);
+    // The other windows show their account's colour only while there are several.
+    let ui = app.clone();
+    let _ = app.run_on_main_thread(move || crate::sessions::refresh_titles(&ui));
     crate::integration::broadcast(&app);
     Ok(())
 }

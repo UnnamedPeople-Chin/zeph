@@ -657,7 +657,7 @@ pub(crate) fn build_account_window(
     let url = "https://web.whatsapp.com/".parse().expect("valid url");
     let icon = crate::appicon::for_account(app, &account.id);
 
-    let prefix = accounts::account_title_prefix(&accounts::load(app), &account.id);
+    let prefix = accounts::window_title_prefix(&accounts::load(app), &account.id);
     let builder = WebviewWindowBuilder::new(app, &label, WebviewUrl::External(url))
         .title(format!("{prefix}Zeph — {}", account.name))
         .inner_size(1100.0, 800.0)
