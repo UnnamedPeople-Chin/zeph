@@ -107,6 +107,8 @@ struct State {
     hidden: bool,
     /// Whether `\caps` and `\scaps` are on.
     caps: [bool; 2],
+    /// Whether `\strike` and `\striked` are on.
+    strike: [bool; 2],
     /// Characters after `\u` that stand in for readers without Unicode.
     fallback: usize,
 }
@@ -178,6 +180,28 @@ impl Rtf {
         self.blocks.push(DocBlock::Paragraph(p));
     }
 }
+
+/// Every kind of underline, all shown as a plain line. `\ulnone` ends it and `\ulc`
+/// only sets its colour.
+const UNDERLINES: [&str; 17] = [
+    "ul",
+    "uld",
+    "uldash",
+    "uldashd",
+    "uldashdd",
+    "uldb",
+    "ulhwave",
+    "ulldash",
+    "ulth",
+    "ulthd",
+    "ulthdash",
+    "ulthdashd",
+    "ulthdashdd",
+    "ulthldash",
+    "ululdbwave",
+    "ulw",
+    "ulwave",
+];
 
 /// Groups that describe the document instead of being in it.
 const HIDDEN: [&str; 18] = [
@@ -359,9 +383,13 @@ pub fn parse_rtf(bytes: &[u8]) -> Result<DocxDocument, String> {
                     "v" => s.hidden = on,
                     "b" => s.run.bold = on,
                     "i" => s.run.italic = on,
-                    "ul" => s.run.underline = on,
+                    _ if UNDERLINES.contains(&word) => s.run.underline = on,
                     "ulnone" => s.run.underline = false,
-                    "strike" => s.run.strike = on,
+                    "strike" | "striked" => {
+                        // Single and double lines each have their own switch.
+                        s.strike[usize::from(word == "striked")] = on;
+                        s.run.strike = s.strike.contains(&true);
+                    }
                     "caps" | "scaps" => {
                         // Each has its own switch, and all caps win over small ones.
                         s.caps[usize::from(word == "scaps")] = on;
@@ -409,6 +437,7 @@ pub fn parse_rtf(bytes: &[u8]) -> Result<DocxDocument, String> {
                         s.font = None;
                         s.hidden = false;
                         s.caps = [false; 2];
+                        s.strike = [false; 2];
                     }
                     "pard" => {
                         s.align = None;
@@ -677,6 +706,56 @@ mod tests {
                 run(" none", None),
             ],
             "each kind has its own switch"
+        );
+    }
+
+    #[test]
+    fn rtf_every_kind_of_underline_and_strikethrough_is_shown() {
+        // The text, underline and strikethrough of each run of the first paragraph.
+        let runs = |rtf: &str| -> Vec<(String, bool, bool)> {
+            let doc = parse_rtf(rtf.as_bytes()).unwrap();
+            let DocBlock::Paragraph(p) = &doc.blocks[0] else {
+                panic!("the text is a paragraph");
+            };
+            let look = |r: &DocRun| (r.text.clone(), r.underline, r.strike);
+            p.runs.iter().map(look).collect()
+        };
+        let run = |text: &str, underline, strike| (text.to_string(), underline, strike);
+        for word in UNDERLINES {
+            assert_eq!(
+                runs(&format!(
+                    r"{{\rtf1 {{\{word} group}} \{word} on\{word}0  off \{word} on\ulnone  off \{word} on\plain  off}}"
+                )),
+                [
+                    run("group", true, false),
+                    run(" ", false, false),
+                    run("on", true, false),
+                    run(" off ", false, false),
+                    run("on", true, false),
+                    run(" off ", false, false),
+                    run("on", true, false),
+                    run(" off", false, false),
+                ],
+                "{word}"
+            );
+        }
+        assert_eq!(
+            runs(r"{\rtf1 \striked1 struck\striked0  not \strike one\strike0  not}"),
+            [
+                run("struck", false, true),
+                run(" not ", false, false),
+                run("one", false, true),
+                run(" not", false, false),
+            ]
+        );
+        assert_eq!(
+            runs(r"{\rtf1 \strike\striked0 one\strike0\striked  two\plain\strike0  not}"),
+            [run("one two", false, true), run(" not", false, false)],
+            "one kind does not end the other"
+        );
+        assert_eq!(
+            runs(r"{\rtf1 \ulc2 only a colour}"),
+            [run("only a colour", false, false)]
         );
     }
 
