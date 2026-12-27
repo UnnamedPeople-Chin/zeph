@@ -938,7 +938,7 @@ async function toggleAi() {
 // The maintainer, and people with five merged pull requests (CONTRIBUTING.md). Everyone is credited in the changelog,
 // and whatRust's authors in the note below the list. Links open in the browser through the backend, which builds the
 // github.com address itself.
-const CONTRIBUTORS = ["UnnamedPeople-Chin"];
+const CONTRIBUTORS = ["UnnamedPeople-Chin", "Kartikey22196", "laylatechie"];
 function renderContributors() {
   const list = document.getElementById("contributors");
   if (!list) return;

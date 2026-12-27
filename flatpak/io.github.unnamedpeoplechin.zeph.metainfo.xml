@@ -70,6 +70,12 @@
   </screenshots>
 
   <releases>
+    <release type="stable" version="1.4.1" date="2026-12-27">
+      <url type="details">https://github.com/UnnamedPeople-Chin/zeph/releases/tag/v1.4.1</url>
+      <description>
+        <p>Calmer quick replies popup, coloured account dot on the Windows title-bar icon, WhatsApp link setup in Settings on Windows, and preview fixes from 12 contributors.</p>
+      </description>
+    </release>
     <release type="stable" version="1.4.0" date="2026-12-25">
       <url type="details">https://github.com/UnnamedPeople-Chin/zeph/releases/tag/v1.4.0</url>
       <description>

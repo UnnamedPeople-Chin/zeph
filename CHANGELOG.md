@@ -6,6 +6,62 @@ Zeph shows them in **Settings → System → About Zeph** when an update is read
 
 ## Unreleased
 
+## 1.4.1 — 2026-12-27
+
+### Added
+
+- **WhatsApp links in Settings on Windows.** **Settings → System** now has a
+  row to register Zeph for `whatsapp://` links and open Windows Default Apps
+  when another app owns them.
+- **About Zeph contributors list.** [Kartikey22196](https://github.com/Kartikey22196)
+  and [laylatechie](https://github.com/laylatechie) join the contributors list
+  in **Settings → System → About Zeph** after passing five merged pull requests.
+
+### Changed
+
+- **Calmer quick replies popup.** Typing `/` keeps the search field in place
+  instead of jumping, trims the popup down to what you need, and aligns cleanly
+  in right-to-left chats. Thanks to [laylatechie](https://github.com/laylatechie).
+- **Account colour dot on Windows title bars.** Windows draws title-bar emoji
+  without colour, so multi-account windows now show the account's colour as a
+  dot on the small title-bar icon instead of a monochrome circle in the title
+  text, while leaving the taskbar icon and macOS/Linux titles unchanged. Adding,
+  removing or restoring accounts also refreshes open windows. Thanks to
+  [laylatechie](https://github.com/laylatechie).
+
+### Fixed
+
+- **Spreadsheet previews:** underlined and struck-through cells now show their
+  lines (only when all text in the cell has the line), named and indexed number
+  format colours display properly, fraction formats render as fractions, and
+  single-letter `A/P` time formats match Excel. Thanks to
+  [Kartikey22196](https://github.com/Kartikey22196),
+  [piyushkumarr16](https://github.com/piyushkumarr16),
+  [PatrikPavlin](https://github.com/PatrikPavlin) and
+  [OussamaBouali88](https://github.com/OussamaBouali88).
+- **Markdown previews:** reference-style links open as links, indented code
+  blocks render as code, HTML entities show as their characters, HTML comments
+  stay hidden, and balanced parentheses in link targets and image addresses are
+  kept intact. Thanks to [Kartikey22196](https://github.com/Kartikey22196),
+  [osirisnasbre](https://github.com/osirisnasbre),
+  [PatrikPavlin](https://github.com/PatrikPavlin),
+  [Tejaa11](https://github.com/Tejaa11) and
+  [Malekabokhatwa](https://github.com/Malekabokhatwa).
+- **Rich Text (RTF) previews:** Arabic and Cyrillic documents decode using
+  their declared charset, all caps, small caps, double strikethrough and every
+  RTF underline style render properly, em and en spaces stay intact, and Unicode
+  fallbacks (`\u` and `\bin`) no longer swallow text or leak control words.
+  Thanks to [shiwng](https://github.com/shiwng),
+  [Kartikey22196](https://github.com/Kartikey22196),
+  [Sonike](https://github.com/Sonike) and
+  [loaff123](https://github.com/loaff123).
+- **Office and code previews:** named Office preset colours render in Quick-Peek,
+  shell `${#name}` is no longer coloured as a comment, and shell comments start
+  only at word boundaries. Thanks to
+  [priyanshukumawat33374-oss](https://github.com/priyanshukumawat33374-oss),
+  [OussamaBouali88](https://github.com/OussamaBouali88) and
+  [shiwng](https://github.com/shiwng).
+
 ## 1.4.0 — 2026-12-25
 
 ### Added
