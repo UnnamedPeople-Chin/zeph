@@ -64,7 +64,7 @@
     }
   }
 
-  function inline(parent, text, doc, onLink, keepComments) {
+  function inline(parent, text, doc, onLink) {
     let cursor = 0;
     let open = false;
     // Decoded only here, so a decoded sign is text and never Markdown.
@@ -72,7 +72,7 @@
     const add = (tag, inner, plain) => {
       const node = doc.createElement(tag);
       if (plain) node.textContent = inner;
-      else inline(node, inner, doc, onLink, keepComments);
+      else inline(node, inner, doc, onLink);
       parent.appendChild(node);
       return node;
     };
@@ -98,7 +98,7 @@
       if (m.index < cursor) continue;
       if (m[14]) {
         // `<!-->` is a whole comment too. Without an end it is text.
-        const end = open || keepComments ? -1 : text.indexOf("-->", m.index + 2);
+        const end = open ? -1 : text.indexOf("-->", m.index + 2);
         if (end < 0) {
           open = true;
           continue;
@@ -134,6 +134,7 @@
     return inner.split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, "|"));
   }
 
+  const CODE_INDENT = /^(?: {4}| {0,3}\t)/;
   const FENCE = /^\s{0,3}(`{3,}|~{3,})\s*([^`]*)$/;
   const RULE = /^\s{0,3}([-*_])\s*(?:\1\s*){2,}$/;
   const HEAD = /^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/;
@@ -150,6 +151,11 @@
       frag.appendChild(node);
       return node;
     };
+    const addCode = (code) => {
+      const node = doc.createElement("code");
+      node.textContent = code.join("\n");
+      add("pre").appendChild(node);
+    };
     // The line that ends the comment at the start of line `n`, or -1. Such a
     // comment may have empty lines in it.
     let open = false;
@@ -163,21 +169,23 @@
     // The paragraph from line `i` on. Returns the line behind it.
     const paragraph = (i) => {
       const text = [lines[i].trim()];
-      const code = /^(?: {4}|\t)/.test(lines[i]);
       let tag = "p";
       for (i++; i < lines.length && lines[i].trim(); i++) {
-        const under = /^\s{0,3}(=+|-+)\s*$/.exec(lines[i]);
-        if (under) {
-          tag = under[1][0] === "=" ? "h1" : "h2";
-          i++;
-          break;
+        // An indented line cannot interrupt a paragraph, even if it starts with a list marker.
+        if (!CODE_INDENT.test(lines[i])) {
+          const under = /^\s{0,3}(=+|-+)\s*$/.exec(lines[i]);
+          if (under) {
+            tag = under[1][0] === "=" ? "h1" : "h2";
+            i++;
+            break;
+          }
+          if (FENCE.test(lines[i]) || HEAD.test(lines[i]) || ITEM.test(lines[i]) || /^\s{0,3}>/.test(lines[i]) || commentEnd(i) >= 0) break;
         }
-        if (FENCE.test(lines[i]) || HEAD.test(lines[i]) || ITEM.test(lines[i]) || /^\s{0,3}>/.test(lines[i]) || commentEnd(i) >= 0) break;
         // Two spaces or a backslash at the end ask for a new line.
         const hard = / {2,}$|\\$/.test(lines[i - 1]);
         text.push((hard ? "\n" : " ") + lines[i].trim());
       }
-      inline(add(tag), text.join("").replace(/\\\n/g, "\n"), doc, onLink, code);
+      add(tag, text.join("").replace(/\\\n/g, "\n"));
       return i;
     };
     let i = 0;
@@ -192,16 +200,26 @@
         i++;
         continue;
       }
+      if (CODE_INDENT.test(line)) {
+        const code = [];
+        for (; i < lines.length; i++) {
+          const indent = CODE_INDENT.exec(lines[i]);
+          if (indent) code.push(lines[i].slice(indent[0].length));
+          else if (!lines[i].trim()) code.push("");
+          else break;
+        }
+        // Blank lines count only between lines of code.
+        while (code.length && !code[code.length - 1].trim()) code.pop();
+        addCode(code);
+        continue;
+      }
       let m = FENCE.exec(line);
       if (m) {
         const code = [];
         const mark = m[1];
         for (i++; i < lines.length && !(lines[i].trim().startsWith(mark) && /^[`~]+$/.test(lines[i].trim())); i++) code.push(lines[i]);
         i++;
-        const pre = add("pre");
-        const node = doc.createElement("code");
-        node.textContent = code.join("\n");
-        pre.appendChild(node);
+        addCode(code);
         continue;
       }
       const end = commentEnd(i);

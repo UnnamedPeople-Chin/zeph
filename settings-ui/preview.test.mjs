@@ -163,6 +163,19 @@ check("Markdown pictures keep balanced parentheses in the address", () => {
 const shape = (node) => (node.tagName === "#TEXT" ? node.text : node.tagName + "(" + node.children.map(shape).join("") + ")");
 const show = (md) => Text.parseMarkdownToNodes(md, fakeDoc).children.map(shape).join("");
 
+check("indented Markdown code keeps line breaks and literal text", () => {
+  for (const [md, want] of [
+    ["Run:\n\n    npm install\n    npm test\n\nDone", "P(Run:)PRE(CODE(npm install\nnpm test))P(Done)"],
+    ["    # not a title\n    - no list", "PRE(CODE(# not a title\n- no list))"],
+    ["\t**bold** &amp;\n\t\t[x](https://example.com)\nDone", "PRE(CODE(**bold** &amp;\n\t[x](https://example.com)))P(Done)"],
+    ["    first  \n\n      next\n    \n", "PRE(CODE(first  \n\n  next))"],
+    ["  \t# a\n\t~~~", "PRE(CODE(# a\n~~~))"],
+    ["   text\n    more\n    - still text\n\t# here", "P(text more - still text # here)"],
+    ["- a\n\n  more", "UL(LI(P(a)P(more)))"],
+    ["- a\n\n      code", "UL(LI(aPRE(CODE(code))))"],
+  ]) assert.equal(show(md), want, md);
+});
+
 check("HTML entities in Markdown are shown as their characters", () => {
   for (const [md, want] of [
     ["Tom &amp; Jerry", "P(Tom & Jerry)"],
@@ -238,8 +251,8 @@ check("HTML comments are hidden, except in code", () => {
     ["`<!--` a `-->`", "P(CODE(<!--) a CODE(-->))"],
     ["```\n<!-- x -->\n```", "PRE(CODE(<!-- x -->))"],
     ["- a\n\n  ```\n  <!-- x -->\n  ```", "UL(LI(aPRE(CODE(<!-- x -->))))"],
-    ["    a <!-- x -->", "P(a <!-- x -->)"],
-    ["a\n\n\t<!-- x -->\n\tcode", "P(a)P(<!-- x --> code)"],
+    ["    a <!-- x -->", "PRE(CODE(a <!-- x -->))"],
+    ["a\n\n\t<!-- x -->\n\tcode", "P(a)PRE(CODE(<!-- x -->\ncode))"],
     // Without an end it is text, and so is one that an empty line cuts off.
     ["<!-- a\n\nb", "P(<!-- a)P(b)"],
     ["a\n<!-- b\nc", "P(a <!-- b c)"],
