@@ -618,7 +618,7 @@ pub fn window_title(app: &AppHandle, label: &str) -> String {
         .filter(|a| Some(a.id.as_str()) != shown)
         .collect();
     others.sort_by_key(|a| a.order);
-    let prefix = shown.map_or("", |id| accounts::account_title_prefix(&f, id));
+    let prefix = shown.map_or("", |id| accounts::window_title_prefix(&f, id));
     let mut title = format!("{prefix}Zeph — {name}");
     for a in others {
         if let Some(n) = unread
@@ -632,7 +632,7 @@ pub fn window_title(app: &AppHandle, label: &str) -> String {
     title
 }
 
-/// Title and (Windows 11) border colour of a window showing `label`.
+/// Title and (Windows) account colour of a window showing `label`.
 pub fn refresh_title(app: &AppHandle, window: &Window, label: &str) {
     let _ = window.set_title(&window_title(app, label));
     #[cfg(windows)]

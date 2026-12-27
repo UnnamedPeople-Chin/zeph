@@ -221,6 +221,44 @@ fn at_metric(
     shrink(image, size.max(0) as u32)
 }
 
+/// `image` with a filled `dot` in its bottom-right corner. The white ring keeps the
+/// dot apart from the icon, and from a dark title bar. Unchanged without a dot.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn with_dot(image: &Image<'_>, dot: Option<[u8; 3]>) -> Image<'static> {
+    let (w, h, mut rgba) = (image.width(), image.height(), image.rgba().to_vec());
+    if let Some(dot) = dot {
+        let size = w.min(h) as f32;
+        let radius = size * 0.28;
+        let (cx, cy) = (w as f32 - radius, h as f32 - radius);
+        for (i, px) in rgba.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+            let (x, y) = (i as u32 % w, i as u32 / w);
+            let away = (x as f32 + 0.5 - cx).hypot(y as f32 + 0.5 - cy);
+            for (colour, radius) in [([255; 3], radius), (dot, radius - size / 16.0)] {
+                // How much of the pixel the circle covers, for a smooth edge.
+                let over = (radius - away + 0.5).clamp(0.0, 1.0);
+                if over == 0.0 {
+                    continue;
+                }
+                let under = f32::from(px[3]) / 255.0 * (1.0 - over);
+                for (c, new) in px.iter_mut().zip(colour) {
+                    let mixed = f32::from(new) * over + f32::from(*c) * under;
+                    *c = (mixed / (over + under)).round() as u8;
+                }
+                px[3] = ((over + under) * 255.0).round() as u8;
+            }
+        }
+    }
+    Image::new_owned(rgba, w, h)
+}
+
+/// The shown account's colour as a dot on the title-bar icon, `None` for no dot.
+/// It stays when the icon changes. The taskbar's icon never has one.
+#[cfg(windows)]
+pub fn set_dot(window: &tauri::Window, dot: Option<[u8; 3]>) {
+    let target = window.clone();
+    let _ = window.run_on_main_thread(move || win_icon::set_dot(&target, dot));
+}
+
 /// Windows (issue #117): the taskbar button shows a window's ICON_BIG, but
 /// tauri's `icon()` / `set_icon()` go to tao's `set_window_icon`, which sets
 /// ICON_SMALL only. With no big icon and no class icon the taskbar falls back
@@ -237,7 +275,7 @@ pub fn set_taskbar_icon(window: &tauri::Window, icon: &AppIcon) {
         let target = window.clone();
         let _ = window.run_on_main_thread(move || {
             win_icon::set(&target, &big, win_icon::BIG);
-            win_icon::set(&target, &small, win_icon::SMALL);
+            win_icon::set_small(&target, small);
         });
     }
     #[cfg(not(windows))]
@@ -247,6 +285,7 @@ pub fn set_taskbar_icon(window: &tauri::Window, icon: &AppIcon) {
 /// The WM_SETICON half of [`set_taskbar_icon`].
 #[cfg(windows)]
 mod win_icon {
+    use std::collections::BTreeMap;
     use std::sync::Mutex;
     use tauri::image::Image;
     use windows::Win32::Foundation::{LPARAM, WPARAM};
@@ -255,11 +294,47 @@ mod win_icon {
     };
 
     pub const BIG: u32 = ICON_BIG;
-    pub const SMALL: u32 = ICON_SMALL;
 
     /// The icons we last gave each window ((HWND, kind), HICON), freed once
     /// replaced. A few entries: two per window that ever had an icon set.
     static OURS: Mutex<Vec<((isize, u32), isize)>> = Mutex::new(Vec::new());
+
+    /// What a window's title-bar icon is drawn from.
+    struct TitleBar {
+        icon: Image<'static>,
+        dot: Option<[u8; 3]>,
+    }
+
+    /// By window label.
+    static TITLE_BARS: Mutex<BTreeMap<String, TitleBar>> = Mutex::new(BTreeMap::new());
+
+    /// A new title-bar icon, with the dot the window already has. Main thread only.
+    pub fn set_small(window: &tauri::Window, icon: Image<'static>) {
+        let image = {
+            let mut bars = TITLE_BARS.lock().unwrap_or_else(|e| e.into_inner());
+            let dot = bars.get(window.label()).and_then(|bar| bar.dot);
+            let image = super::with_dot(&icon, dot);
+            bars.insert(window.label().to_string(), TitleBar { icon, dot });
+            image
+        };
+        set(window, &image, ICON_SMALL);
+    }
+
+    /// Does nothing when the dot stays the same: titles are refreshed with every
+    /// unread count. Main thread only.
+    pub fn set_dot(window: &tauri::Window, dot: Option<[u8; 3]>) {
+        let image = {
+            let mut bars = TITLE_BARS.lock().unwrap_or_else(|e| e.into_inner());
+            match bars.get_mut(window.label()) {
+                Some(bar) if bar.dot != dot => {
+                    bar.dot = dot;
+                    super::with_dot(&bar.icon, dot)
+                }
+                _ => return,
+            }
+        };
+        set(window, &image, ICON_SMALL);
+    }
 
     /// Main thread only.
     pub fn set(window: &tauri::Window, image: &Image<'_>, kind: u32) {
@@ -478,6 +553,40 @@ mod tests {
         assert_eq!(shrink(&src, 3).rgba()[..4], [255, 0, 0, 255]);
         assert_eq!(shrink(&src, 16).width(), 4);
         assert_eq!(shrink(&src, 0).width(), 4);
+    }
+
+    #[test]
+    fn the_dot_sits_in_the_corner_in_the_account_colour() {
+        let green = [0x1D, 0xAA, 0x61];
+        for size in [16, 20, 32] {
+            let icon = Image::new_owned([0, 0, 0, 255].repeat((size * size) as usize), size, size);
+            let out = with_dot(&icon, Some(green));
+            assert_eq!((out.width(), out.height()), (size, size));
+            let at = |x: u32, y: u32| &out.rgba()[((y * size + x) * 4) as usize..][..4];
+            let middle = (size as f32 * 0.72) as u32;
+            assert_eq!(at(middle, middle), [0x1D, 0xAA, 0x61, 255], "{size} px");
+            // The ring is lighter than both the dot and the icon.
+            let ring = at(middle, size - 1);
+            assert!(ring[..3].iter().all(|c| *c > 0xAA), "{size} px: {ring:?}");
+            // The rest of the icon is as it was.
+            let half = size / 2 - 2;
+            for (x, y) in [(0, 0), (half, half), (size - 1, 0), (0, size - 1)] {
+                assert_eq!(at(x, y), [0, 0, 0, 255], "{size} px at {x},{y}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_dot_is_solid_on_a_see_through_icon_and_absent_without_a_colour() {
+        let icon = Image::new_owned(vec![0; 16 * 16 * 4], 16, 16);
+        let out = with_dot(&icon, Some([0xEF, 0x44, 0x44]));
+        assert_eq!(
+            out.rgba()[(11 * 16 + 11) * 4..][..4],
+            [0xEF, 0x44, 0x44, 255]
+        );
+        assert_eq!(out.rgba()[..4], [0; 4]);
+        let icon = Image::from_bytes(DEFAULT_ICON).unwrap();
+        assert_eq!(with_dot(&icon, None).rgba(), icon.rgba());
     }
 
     #[test]
