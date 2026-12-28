@@ -60,7 +60,7 @@ pub struct DisplayAccount {
 }
 pub fn display_accounts(app: &AppHandle) -> Vec<DisplayAccount> {
     let f = accounts::load(app);
-    let counts = app.state::<accounts::UnreadMap>().lock().unwrap().clone();
+    let counts = crate::lock::guard(&app.state::<accounts::UnreadMap>()).clone();
     let startup = accounts::startup_account(&f).map(|a| a.id.clone());
     let mut list = f.accounts.clone();
     list.sort_by_key(|a| a.order);
@@ -166,20 +166,12 @@ pub fn report_integration(
 ) -> Result<(), String> {
     let loaded = loaded.unwrap_or(false);
     remote(&window)?;
-    app.state::<Integration>()
-        .0
-        .lock()
-        .unwrap()
-        .entry(window.label().into())
-        .or_default()
-        .clone_from(&Adapter {
-            mounted,
-            detector,
-            loaded,
-            theme: theme.filter(|t| matches!(t.as_str(), "dark" | "light")),
-            last_signal: None,
-            signals: 0,
-        });
+    {
+        let state = app.state::<Integration>();
+        let mut m = crate::lock::guard(&state.0);
+        let a = m.entry(window.label().into()).or_default();
+        update_adapter(a, mounted, detector, loaded, theme);
+    }
     // Fallback chrome only when the chat list loaded but our controls could not
     // attach; while WhatsApp is still loading the window keeps a single title bar.
     crate::sessions::integration_changed(&app, window.label(), mounted || !loaded);
@@ -221,7 +213,7 @@ pub fn report_message_signal(
         return Err("invalid signal".into());
     }
     let state = app.state::<Integration>();
-    let mut m = state.0.lock().unwrap();
+    let mut m = crate::lock::guard(&state.0);
     let a = m.entry(window.label().into()).or_default();
     // Bound abusive/faulty adapters independently of the JavaScript limiter.
     if a.last_signal
@@ -406,7 +398,7 @@ pub fn notification_diagnostics(window: Webview, app: AppHandle) -> Result<Diagn
     Ok(Diagnostics {
         version: app.package_info().version.to_string(),
         accounts,
-        adapters: app.state::<Integration>().0.lock().unwrap().clone(),
+        adapters: crate::lock::guard(&app.state::<Integration>().0).clone(),
         native,
         recent: app.state::<notify::Recent>().records(),
         recording: app.state::<notify::Recent>().recording(),
@@ -418,11 +410,7 @@ pub fn test_notification(window: Webview, app: AppHandle) -> Result<String, Stri
     if !crate::settings::load(&app).notifications {
         return Err(tr("Ative as notificações antes do teste.").into());
     }
-    let label = app
-        .state::<accounts::ActiveAccount>()
-        .lock()
-        .unwrap()
-        .clone();
+    let label = crate::lock::guard(&app.state::<accounts::ActiveAccount>()).clone();
     notify::from_account(
         &app,
         &label,
@@ -478,9 +466,31 @@ fn open_windows_settings(page: &str) -> Result<(), String> {
     }
     Ok(())
 }
+fn update_adapter(a: &mut Adapter, mounted: bool, detector: bool, loaded: bool, theme: Option<String>) {
+    a.mounted = mounted;
+    a.detector = detector;
+    a.loaded = loaded;
+    a.theme = theme.filter(|t| matches!(t.as_str(), "dark" | "light"));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn updating_adapter_metadata_preserves_rate_limit() {
+        let now = Instant::now();
+        let mut a = Adapter {
+            last_signal: Some(now),
+            signals: 420,
+            ..Default::default()
+        };
+        update_adapter(&mut a, true, true, true, Some("dark".into()));
+        assert!(a.mounted && a.detector && a.loaded);
+        assert_eq!(a.theme.as_deref(), Some("dark"));
+        assert_eq!(a.signals, 420);
+        assert_eq!(a.last_signal, Some(now));
+    }
     #[test]
     fn local_origin_allowlist_is_exact() {
         for u in [
