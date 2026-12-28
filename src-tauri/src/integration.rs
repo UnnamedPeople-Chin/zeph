@@ -97,11 +97,7 @@ fn bridge_state_with(
     unlocked: bool,
 ) -> BridgeState {
     BridgeState {
-        accounts: if unlocked {
-            accounts.to_vec()
-        } else {
-            vec![]
-        },
+        accounts: if unlocked { accounts.to_vec() } else { vec![] },
         current_id: accounts::id_from_label(label).unwrap_or("").into(),
         // Route page Notification() through commands::notify -> windows_toast
         // (with click dispatch) so WebView2's built-in popup cannot leak;
@@ -466,7 +462,13 @@ fn open_windows_settings(page: &str) -> Result<(), String> {
     }
     Ok(())
 }
-fn update_adapter(a: &mut Adapter, mounted: bool, detector: bool, loaded: bool, theme: Option<String>) {
+fn update_adapter(
+    a: &mut Adapter,
+    mounted: bool,
+    detector: bool,
+    loaded: bool,
+    theme: Option<String>,
+) {
     a.mounted = mounted;
     a.detector = detector;
     a.loaded = loaded;

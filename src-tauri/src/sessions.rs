@@ -1086,6 +1086,7 @@ fn attach_inner(app: &AppHandle, id: &str, activate_returned_account: bool) -> R
     if let Some(panel) = app.get_webview("settings") {
         if panel.window().label() == old.label() {
             set_view_visible(app, &panel, false);
+            *crate::lock::guard(&state(app).panel_parent) = None;
             reparent_on_ui(
                 app,
                 &panel,
@@ -1180,11 +1181,19 @@ fn choose_remaining(app: &AppHandle, exclude: Option<&str>) {
 }
 
 pub fn remove_view(app: &AppHandle, id: &str) -> tauri::Result<()> {
-    if let Some(v) = app.get_webview(&accounts::window_label(id)) {
+    let label = accounts::window_label(id);
+    if let Some(v) = app.get_webview(&label) {
         let owner = v.window();
+        let owner_label = owner.label().to_string();
         v.close()?;
-        crate::lock::guard(&state(app).view_visibility).remove(v.label());
-        if owner.label().starts_with("detached-") {
+        forget_view(app, &label);
+        if owner_label.starts_with("detached-") {
+            let st = state(app);
+            let mut panel = crate::lock::guard(&st.panel_parent);
+            if panel.as_deref() == Some(owner_label.as_str()) {
+                *panel = None;
+            }
+            drop(panel);
             let _ = owner.destroy();
         }
     }
@@ -1233,11 +1242,7 @@ fn forget_view(app: &AppHandle, label: &str) {
     crate::lock::guard(&state(app).fallback).remove(label);
     // A controls report still settling for this view is now moot.
     crate::lock::guard(&state(app).controls_seq).remove(label);
-    app.state::<crate::integration::Integration>()
-        .0
-        .lock()
-        .unwrap()
-        .remove(label);
+    crate::lock::guard(&app.state::<crate::integration::Integration>().0).remove(label);
 }
 
 /// How long to wait before bringing back a page that stopped `times` in a row.

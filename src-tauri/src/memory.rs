@@ -48,7 +48,8 @@ impl Tracker {
                 }
             }
         }
-        self.applied.retain(|label, _| alive.contains(label.as_str()));
+        self.applied
+            .retain(|label, _| alive.contains(label.as_str()));
         updates
     }
 }
