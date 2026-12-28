@@ -428,3 +428,5 @@ button.result:focus-visible { outline-offset: -3px; }
   body { display: block; overflow-y: auto; }
   .prefs { overflow: visible; padding-inline-end: var(--side); }
 }
+
+.reply-count { font-size: 12px; font-weight: 600; color: var(--dim); font-variant-numeric: tabular-nums; }
