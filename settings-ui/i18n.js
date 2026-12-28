@@ -622,9 +622,11 @@
     "Crie uma resposta rápida para reenviar um texto pronto em qualquer conversa.": "Create a quick reply to send a ready-made text in any chat.",
     "Nenhuma extensão adicionada": "No extensions added",
     "Adicione a pasta de uma extensão já extraída para usá-la nas contas.": "Add the folder of an extension you already unzipped to use it in your accounts.",
-    "Traduzir a conversa aberta": "Translate the open chat",
-    "Resumir a conversa aberta": "Summarize the open chat",
-    "Traduzir e resumir a conversa aberta": "Translate and summarize the open chat",
+    "Traduzir a mensagem em foco ou a última recebida": "Translate the message in focus or the last one received",
+    "Resumir a mensagem em foco ou a última recebida": "Summarize the message in focus or the last one received",
+    "Traduzir o rascunho em edição": "Translate the draft you are writing",
+    "Funciona quando o serviço configurado oferece resumos.": "Works when the configured service offers summaries.",
+    "No Windows e no Linux, com um serviço de tradução por IA configurado.": "On Windows and Linux, with an AI translation service set up.",
     "Funciona quando um serviço de tradução por IA está configurado.": "Works when an AI translation service is set up.",
   };
 
@@ -1226,9 +1228,11 @@
     "Crie uma resposta rápida para reenviar um texto pronto em qualquer conversa.": "Crea una respuesta rápida para enviar un texto listo en cualquier chat.",
     "Nenhuma extensão adicionada": "Ninguna extensión añadida",
     "Adicione a pasta de uma extensão já extraída para usá-la nas contas.": "Añade la carpeta de una extensión ya descomprimida para usarla en tus cuentas.",
-    "Traduzir a conversa aberta": "Traducir el chat abierto",
-    "Resumir a conversa aberta": "Resumir el chat abierto",
-    "Traduzir e resumir a conversa aberta": "Traducir y resumir el chat abierto",
+    "Traduzir a mensagem em foco ou a última recebida": "Traducir el mensaje en foco o el último recibido",
+    "Resumir a mensagem em foco ou a última recebida": "Resumir el mensaje en foco o el último recibido",
+    "Traduzir o rascunho em edição": "Traducir el borrador que estás escribiendo",
+    "Funciona quando o serviço configurado oferece resumos.": "Funciona cuando el servicio configurado ofrece resúmenes.",
+    "No Windows e no Linux, com um serviço de tradução por IA configurado.": "En Windows y Linux, con un servicio de traducción con IA configurado.",
     "Funciona quando um serviço de tradução por IA está configurado.": "Funciona cuando hay un servicio de traducción con IA configurado.",
   };
 
@@ -1828,9 +1832,11 @@
     "Crie uma resposta rápida para reenviar um texto pronto em qualquer conversa.": "أنشئ ردًا سريعًا لإرسال نص جاهز في أي محادثة.",
     "Nenhuma extensão adicionada": "لم تُضف أي إضافة",
     "Adicione a pasta de uma extensão já extraída para usá-la nas contas.": "أضف مجلد إضافة فككت ضغطها بالفعل لاستخدامها في حساباتك.",
-    "Traduzir a conversa aberta": "ترجمة المحادثة المفتوحة",
-    "Resumir a conversa aberta": "تلخيص المحادثة المفتوحة",
-    "Traduzir e resumir a conversa aberta": "ترجمة المحادثة المفتوحة وتلخيصها",
+    "Traduzir a mensagem em foco ou a última recebida": "ترجمة الرسالة التي عليها التركيز أو آخر رسالة وردت",
+    "Resumir a mensagem em foco ou a última recebida": "تلخيص الرسالة التي عليها التركيز أو آخر رسالة وردت",
+    "Traduzir o rascunho em edição": "ترجمة المسودة التي تكتبها",
+    "Funciona quando o serviço configurado oferece resumos.": "يعمل عندما توفر الخدمة المهيأة خدمة التلخيص.",
+    "No Windows e no Linux, com um serviço de tradução por IA configurado.": "على Windows وLinux، مع إعداد خدمة ترجمة بالذكاء الاصطناعي.",
     "Funciona quando um serviço de tradução por IA está configurado.": "يعمل عند إعداد خدمة ترجمة بالذكاء الاصطناعي.",
   };
 
@@ -2429,9 +2435,11 @@
     "Crie uma resposta rápida para reenviar um texto pronto em qualquer conversa.": "Buat balasan cepat untuk mengirim teks siap pakai di percakapan mana pun.",
     "Nenhuma extensão adicionada": "Belum ada ekstensi",
     "Adicione a pasta de uma extensão já extraída para usá-la nas contas.": "Tambahkan folder ekstensi yang sudah diekstrak untuk memakainya di akun Anda.",
-    "Traduzir a conversa aberta": "Terjemahkan percakapan yang terbuka",
-    "Resumir a conversa aberta": "Ringkas percakapan yang terbuka",
-    "Traduzir e resumir a conversa aberta": "Terjemahkan dan ringkas percakapan yang terbuka",
+    "Traduzir a mensagem em foco ou a última recebida": "Terjemahkan pesan yang difokuskan atau yang terakhir diterima",
+    "Resumir a mensagem em foco ou a última recebida": "Ringkas pesan yang difokuskan atau yang terakhir diterima",
+    "Traduzir o rascunho em edição": "Terjemahkan draf yang sedang Anda tulis",
+    "Funciona quando o serviço configurado oferece resumos.": "Berfungsi saat layanan yang diatur menyediakan ringkasan.",
+    "No Windows e no Linux, com um serviço de tradução por IA configurado.": "Di Windows dan Linux, dengan layanan terjemahan AI yang sudah diatur.",
     "Funciona quando um serviço de tradução por IA está configurado.": "Berfungsi saat layanan terjemahan AI sudah diatur.",
   };
 
