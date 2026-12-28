@@ -1310,6 +1310,7 @@
     }
 
     function scanPreviewButtons() {
+      if (document.hidden) return;
       var main = typeof document.getElementById === "function" ? document.getElementById("main") : null;
       if (!main || typeof main.querySelectorAll !== "function") return;
 
@@ -1431,9 +1432,24 @@
     window.__zephScanPreviewButtons = scanPreviewButtons;
     function startPreviewObserver() {
       if (!document.body) return;
-      new MutationObserver(function (records) {
-        if (!onlyOwnPreviewMutations(records)) schedulePreviewScan();
-      }).observe(document.body, { childList: true, subtree: true });
+      var pvObserver = new MutationObserver(function (records) {
+        if (!document.hidden && !onlyOwnPreviewMutations(records)) schedulePreviewScan();
+      });
+      pvObserver.observe(document.body, { childList: true, subtree: true });
+      function onPvVisibility() {
+        if (!document.hidden) scanPreviewButtons();
+      }
+      if (typeof document.addEventListener === "function") {
+        document.addEventListener("visibilitychange", onPvVisibility);
+      }
+      if (typeof window.addEventListener === "function") {
+        window.addEventListener("pagehide", function () {
+          pvObserver.disconnect();
+          if (typeof document.removeEventListener === "function") {
+            document.removeEventListener("visibilitychange", onPvVisibility);
+          }
+        });
+      }
       scanPreviewButtons();
     }
     if (document.body) startPreviewObserver();

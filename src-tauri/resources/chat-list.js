@@ -147,6 +147,7 @@
     if (column) paint();
   };
   window.__zephList((window.__zephLookFirst || {}).chat_list);
-  setInterval(mount, 1000);
+  var mountTimer = setInterval(function () { if (!document.hidden) mount(); }, 1000);
   addEventListener("resize", describe);
+  addEventListener("pagehide", function () { clearInterval(mountTimer); removeEventListener("resize", describe); });
 })();

@@ -151,7 +151,7 @@
     if(observer)observer.takeRecords();
   }
   function schedule(){if(scheduled)return;scheduled=setTimeout(function(){scheduled=0;mount();},200);}
-  function onVisibility(){if(!document.hidden){misses=0;mount();}}
+  function onVisibility(){if(!document.hidden){misses=0;call("integration_state").then(window.__zephState);mount();}}
   window.__zephRemount=function(){misses=0;lastReport="";mount();};
   // Adapter contract: only mounted message IDs/direction and explicit mute state.
   // No React internals, message text, chat names, or contacts are read.
@@ -200,8 +200,8 @@
     window.addEventListener("resize",mount);
     document.addEventListener("visibilitychange",onVisibility);
     mount();call("integration_state").then(window.__zephState);
-    setInterval(function(){call("integration_state").then(window.__zephState);mount();},10000);
-    window.addEventListener("pagehide",function(){observer.disconnect();if(resizeObserver)resizeObserver.disconnect();themeObserver.disconnect();window.removeEventListener("resize",mount);document.removeEventListener("visibilitychange",onVisibility);});
+    var pollTimer=setInterval(function(){if(document.hidden)return;call("integration_state").then(window.__zephState);mount();},10000);
+    window.addEventListener("pagehide",function(){clearInterval(pollTimer);if(scheduled){clearTimeout(scheduled);scheduled=0;}observer.disconnect();if(resizeObserver)resizeObserver.disconnect();themeObserver.disconnect();window.removeEventListener("resize",mount);document.removeEventListener("visibilitychange",onVisibility);});
   }
   if(document.body)start();else document.addEventListener("DOMContentLoaded",start,{once:true});
 })();
