@@ -717,18 +717,19 @@
       var style = document.createElement("style");
       style.textContent = [
         ":host{all:initial}",
-        ".stack{position:fixed;left:16px;bottom:16px;z-index:2147483647;display:flex;flex-direction:column;gap:8px;max-height:calc(100vh - 32px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(134,150,160,.45) transparent;",
+        ".stack{position:fixed;inset-inline-start:16px;bottom:16px;z-index:2147483647;display:flex;flex-direction:column;gap:8px;max-height:calc(100vh - 32px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(134,150,160,.45) transparent;",
         "font:14px/1.35 system-ui,-apple-system,'Segoe UI',Roboto,Ubuntu,sans-serif;max-width:min(380px,calc(100vw - 32px))}",
         ".stack::-webkit-scrollbar{width:8px}.stack::-webkit-scrollbar-track{background:transparent}.stack::-webkit-scrollbar-thumb{background-color:rgba(134,150,160,.45);border:2px solid transparent;border-radius:4px;background-clip:padding-box}",
-        ".toast{display:flex;align-items:center;gap:12px;padding:10px 10px 10px 14px;border-radius:10px;",
+        ".toast{display:flex;align-items:center;gap:12px;padding-block:10px;padding-inline:14px 10px;border-radius:10px;",
         "background:#233138;color:#e9edef;box-shadow:0 4px 18px rgba(0,0,0,.35)}",
         ".text{flex:1;min-width:0}",
         ".title{font-weight:600}",
         ".name{opacity:.85;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
-        "button{all:unset;cursor:pointer;padding:6px 8px;border-radius:6px;color:var(--zeph-accent,#06b6d4);font-weight:600;white-space:nowrap}",
+        "button{all:unset;cursor:pointer;padding:6px 8px;border-radius:6px;color:var(--zeph-accent,#22d3ee);font-weight:600;white-space:nowrap}",
         "button:hover,button:focus-visible{background:rgba(255,255,255,.08)}",
+        "button:focus-visible{outline:2px solid var(--zeph-accent,#22d3ee);outline-offset:1px}",
         "button.close{color:#aebac1;font-weight:400;padding:6px 9px}",
-        ".failed .title{color:#f15c6d}",
+        ".failed .title{color:#ff8a8f}",
       ].join("");
       var stack = document.createElement("div");
       stack.className = "stack";
@@ -752,6 +753,7 @@
       if (!d || !dl.mount()) return false;
       var toast = document.createElement("div");
       toast.className = d.ok ? "toast" : "toast failed";
+      if (!d.ok) toast.setAttribute("role", "alert");
       var text = document.createElement("div");
       text.className = "text";
       var title = document.createElement("div");
@@ -969,7 +971,7 @@
         '[data-zeph="preview-btn"]:hover:not(:disabled){background:color-mix(in srgb,var(--zeph-accent,#06b6d4) 22%,transparent);border-color:color-mix(in srgb,var(--zeph-accent,#06b6d4) 65%,transparent);transform:scale(var(--zeph-grow,1.06))}',
         '[data-zeph="preview-btn"][data-pos^="under-fwd"]:hover:not(:disabled){background:color-mix(in srgb,var(--zeph-accent,#06b6d4) 88%,transparent);border-color:var(--zeph-accent,#06b6d4);color:#0b141a;transform:scale(var(--zeph-grow,1.06))}',
         '[data-zeph="preview-btn"][data-pos^="card-abs"]:hover:not(:disabled){transform:translateY(-50%) scale(var(--zeph-grow,1.06))}',
-        '[data-zeph="preview-btn"]:focus-visible{outline:2px solid var(--zeph-accent,#06b6d4);outline-offset:2px}',
+        '[data-zeph="preview-btn"]:focus-visible{outline:2px solid var(--zeph-focus,var(--zeph-accent,#06b6d4));outline-offset:2px}',
         '[data-zeph="preview-btn"][data-loading="true"]{border-color:color-mix(in srgb,var(--zeph-accent,#06b6d4) 80%,transparent);color:var(--zeph-accent,#06b6d4);cursor:wait;animation:__wr_pv_pulse var(--zeph-pulse,1s) ease-in-out infinite}',
         '[data-zeph="preview-btn"]:disabled{opacity:.65;cursor:wait}',
         '@media(prefers-reduced-motion:reduce){[data-zeph="preview-btn"]{transition:none;animation:none!important}[data-zeph="preview-btn"]:hover:not(:disabled),[data-zeph="preview-btn"][data-pos^="under-fwd"]:hover:not(:disabled){transform:none}[data-zeph="preview-btn"][data-pos^="card-abs"]:hover:not(:disabled){transform:translateY(-50%)}}'

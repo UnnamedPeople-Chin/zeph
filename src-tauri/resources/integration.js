@@ -37,9 +37,12 @@
   // Settings -> Look. One tone per accent, readable on WhatsApp's light and dark
   // pages. Shadow roots inherit it; bridge.js uses it too.
   var ACCENTS={breeze:"#06b6d4",ember:"#f2805c",iris:"#a08bf5",moss:"#8dbf3a"};
-  function paintAccent(name){
+  var ACCENTS_LIGHT={breeze:"#0b6580",ember:"#a33a17",iris:"#5a3fc0",moss:"#476712"};
+  function paintAccent(name,theme){
     var style=document.documentElement.style,colour=ACCENTS[name]||ACCENTS.breeze;
+    var focus=(theme||resolvedTheme())==="light"?(ACCENTS_LIGHT[name]||ACCENTS_LIGHT.breeze):colour;
     if(style.getPropertyValue("--zeph-accent")!==colour)style.setProperty("--zeph-accent",colour);
+    if(style.getPropertyValue("--zeph-focus")!==focus)style.setProperty("--zeph-focus",focus);
   }
   // Settings -> Look -> Animations, for the preview button (bridge.js).
   function paintMotion(mode){
@@ -55,7 +58,7 @@
     var style=document.createElement("style");style.textContent=`
       :host{color:inherit;font:13px system-ui}*{box-sizing:border-box}
       button{font:inherit;cursor:pointer;border:0;background:transparent;color:inherit}
-      button:hover{background:#8080801f;background:light-dark(#0a0a0a0a,#ffffff14)}button:focus-visible{outline:2px solid var(--zeph-accent,#06b6d4);outline-offset:2px}
+      button:hover{background:#8080801f;background:light-dark(#0a0a0a0a,#ffffff14)}button:focus-visible{outline:2px solid var(--zeph-focus,var(--zeph-accent,#0891b2));outline-offset:2px}
       .bar{display:flex;align-items:center;gap:4px;flex:none;height:40px}
       .bar>button{display:inline-flex;align-items:center;justify-content:center;flex:none;height:40px;min-width:40px;padding:8px;border-radius:50%}
       .bar>.account{position:relative;gap:6px;border-radius:20px}
@@ -88,7 +91,7 @@
     if(rgb&&rgb.length>=3)return .2126*+rgb[0]+.7152*+rgb[1]+.0722*+rgb[2]>140?"dark":"light";
     return matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";
   }
-  function report(mounted,detector){var theme=resolvedTheme();if(root){root.host.style.colorScheme=theme;}var loaded=!!document.getElementById("pane-side");var value=mounted+":"+detector+":"+loaded+":"+theme;if(value===lastReport)return;lastReport=value;if(mounted&&host){var h=host.closest("header").getBoundingClientRect(),r=host.getBoundingClientRect();call("dlog",{msg:"controls: safe horizontal header="+Math.round(h.width)+"x"+Math.round(h.height)+" controls="+Math.round(r.width)+"x"+Math.round(r.height)});}var t=window.__TAURI__;if(!t||!t.core){lastReport="";return;}t.core.invoke("report_integration",{mounted:mounted,detector:detector,loaded:loaded,theme:theme}).catch(function(){lastReport="";});}
+  function report(mounted,detector){var theme=resolvedTheme();paintAccent(state.accent,theme);if(root){root.host.style.colorScheme=theme;}var loaded=!!document.getElementById("pane-side");var value=mounted+":"+detector+":"+loaded+":"+theme;if(value===lastReport)return;lastReport=value;if(mounted&&host){var h=host.closest("header").getBoundingClientRect(),r=host.getBoundingClientRect();call("dlog",{msg:"controls: safe horizontal header="+Math.round(h.width)+"x"+Math.round(h.height)+" controls="+Math.round(r.width)+"x"+Math.round(r.height)});}var t=window.__TAURI__;if(!t||!t.core){lastReport="";return;}t.core.invoke("report_integration",{mounted:mounted,detector:detector,loaded:loaded,theme:theme}).catch(function(){lastReport="";});}
   function horizontal(e){
     var r=e.getBoundingClientRect(),style=getComputedStyle(e);
     return r.width>=260 && r.height>=36 && r.height<=100 && r.width>r.height*2 && style.visibility!=="hidden" && style.display!=="none";
