@@ -71,6 +71,7 @@ impl UnlockThrottle {
 }
 
 pub static THROTTLE: Mutex<Option<UnlockThrottle>> = Mutex::new(None);
+pub static UNLOCK_GATE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 pub const MIN_PASSWORD_LEN: usize = 6;
 

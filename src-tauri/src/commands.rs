@@ -1506,6 +1506,8 @@ pub async fn unlock_password(
         lock::unlock(&app);
         return Ok(true);
     };
+    // Serialize check -> verify -> record so parallel calls cannot bypass THROTTLE.
+    let _gate = lock::UNLOCK_GATE.lock().await;
     {
         let t = lock::guard(&lock::THROTTLE);
         if let Some(Err(secs)) = t.as_ref().map(|t| t.check(std::time::Instant::now())) {
