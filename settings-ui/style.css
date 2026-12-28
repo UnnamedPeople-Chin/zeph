@@ -429,4 +429,6 @@ button.result:focus-visible { outline-offset: -3px; }
   .prefs { overflow: visible; padding-inline-end: var(--side); }
 }
 
+.heading-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.group-title + .heading-row h3 { margin-top: 0; }
 .reply-count { font-size: 12px; font-weight: 600; color: var(--dim); font-variant-numeric: tabular-nums; }
