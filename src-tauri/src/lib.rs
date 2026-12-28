@@ -328,6 +328,7 @@ pub fn run() {
             commands::open_log_folder,
             commands::set_auto_unlock,
             commands::open_privacy_blur,
+            commands::sleep_inactive_accounts,
             commands::whats_new_seen,
             commands::quick_replies,
             commands::unlock_password,

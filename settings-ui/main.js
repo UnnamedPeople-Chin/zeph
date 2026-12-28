@@ -241,6 +241,21 @@ async function exportBackup() {
   } catch (e) { flash(String(e), 6000, "error"); }
 }
 
+async function sleepInactiveNow() {
+  const btn = document.getElementById("sleep_now");
+  if (btn) btn.disabled = true;
+  try {
+    const n = await invoke("sleep_inactive_accounts");
+    if (n === 0) flash("Nenhuma conta em segundo plano ativa", 2500);
+    else if (n === 1) flash("1 conta suspensa ✓", 2500);
+    else flash(t("{0} contas suspensas ✓", [String(n)]), 2500);
+  } catch (e) {
+    flash(String(e), 6000, "error");
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
 async function importBackup() {
   try {
     const added = await invoke("import_backup");
@@ -307,6 +322,8 @@ async function load({ keepProxy = false } = {}) {
   const sleep = document.getElementById("sleep_idle_hours");
   sleep.value = String(s.sleep_idle_hours || 0);
   if (sleep.value === "") sleep.value = "0";
+  const sleepNow = document.getElementById("sleep_now");
+  if (sleepNow) sleepNow.hidden = !s.single_window_active;
   document.getElementById("quiet_start").value = s.quiet_start || "22:00";
   document.getElementById("quiet_end").value = s.quiet_end || "08:00";
   syncQuietRow();
@@ -1063,6 +1080,7 @@ window.addEventListener("DOMContentLoaded", () => {
     if (e.target.value === "custom") document.getElementById("wordmark_text").focus();
   });
   document.getElementById("quiet_hours").addEventListener("change", syncQuietRow);
+  document.getElementById("sleep_now").addEventListener("click", sleepInactiveNow);
   document.getElementById("export_backup").addEventListener("click", exportBackup);
   document.getElementById("import_backup").addEventListener("click", importBackup);
   document.getElementById("link_app_choose").addEventListener("click", () => {

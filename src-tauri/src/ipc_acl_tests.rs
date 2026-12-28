@@ -88,6 +88,7 @@ const SETTINGS_COMMANDS: &[&str] = &[
     "open_log_folder",
     "set_auto_unlock",
     "open_privacy_blur",
+    "sleep_inactive_accounts",
     "set_activity_recording",
     "clear_activity_log",
 ];

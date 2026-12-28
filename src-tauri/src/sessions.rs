@@ -125,6 +125,7 @@ pub struct Sessions {
     fallback: Mutex<HashSet<String>>,
     pending: Mutex<Option<String>>,
     panel_parent: Mutex<Option<String>>,
+    panel_closed_at: Mutex<Option<std::time::Instant>>,
     menus_hidden: Mutex<HashMap<String, bool>>,
     view_visibility: Mutex<HashMap<String, bool>>,
     applied_bounds: Mutex<HashMap<String, (i32, i32, u32, u32)>>,
@@ -1235,6 +1236,28 @@ pub fn sleep_idle(app: &AppHandle) {
     }
 }
 
+/// Immediately unload every background account in the main window. Main thread.
+/// The shown account and detached windows stay open; sleeping accounts rebuild
+/// on switch via `activate`.
+pub fn sleep_inactive_now(app: &AppHandle) -> usize {
+    let shown = crate::lock::guard(&state(app).main_active).clone();
+    let mut unloaded = 0;
+    for (label, view) in app.webviews() {
+        if !label.starts_with("wa-")
+            || view.window().label() != "main"
+            || shown.as_deref() == Some(label.as_str())
+        {
+            continue;
+        }
+        if view.close().is_ok() {
+            forget_view(app, &label);
+            unloaded += 1;
+            crate::dlog::log("sleep: inactive account unloaded");
+        }
+    }
+    unloaded
+}
+
 /// What was known about a view that is gone; the next one starts afresh.
 fn forget_view(app: &AppHandle, label: &str) {
     forget_view_geometry(app, label);
@@ -1325,12 +1348,37 @@ fn reopen(app: &AppHandle, label: &str) {
     }
 }
 
+const PANEL_IDLE_CLOSE: std::time::Duration = std::time::Duration::from_secs(30);
+
+fn panel_idle_expired(
+    panel_open: bool,
+    closed_at: Option<std::time::Instant>,
+    now: std::time::Instant,
+) -> bool {
+    !panel_open && closed_at.is_some_and(|at| now.saturating_duration_since(at) >= PANEL_IDLE_CLOSE)
+}
+
+fn unload_idle_panel(app: &AppHandle) {
+    let panel_open = crate::lock::guard(&state(app).panel_parent).is_some();
+    let closed_at = *crate::lock::guard(&state(app).panel_closed_at);
+    if !panel_idle_expired(panel_open, closed_at, std::time::Instant::now()) {
+        return;
+    }
+    *crate::lock::guard(&state(app).panel_closed_at) = None;
+    if let Some(v) = app.get_webview("settings") {
+        if v.close().is_ok() {
+            crate::dlog::log("settings: idle panel unloaded");
+        }
+    }
+}
+
 pub fn open_panel(app: &AppHandle, parent: Option<&str>) -> tauri::Result<()> {
     let _health = crate::ui_health::enter("account panel");
     if !crate::lock::is_unlocked(app) {
         crate::lock::show_lock_window(app);
         return Ok(());
     }
+    *crate::lock::guard(&state(app).panel_closed_at) = None;
     let owner = parent
         .and_then(|p| app.get_window(p))
         .or_else(|| {
@@ -1396,6 +1444,7 @@ pub fn open_panel(app: &AppHandle, parent: Option<&str>) -> tauri::Result<()> {
 
 pub fn close_panel(app: &AppHandle) {
     *crate::lock::guard(&state(app).panel_parent) = None;
+    *crate::lock::guard(&state(app).panel_closed_at) = Some(std::time::Instant::now());
     if let Some(v) = app.get_webview("settings") {
         let parent = v.window();
         set_view_visible(app, &v, false);
@@ -1404,6 +1453,12 @@ pub fn close_panel(app: &AppHandle) {
         } else {
             layout(app, parent.label());
         }
+        let handle = app.clone();
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(PANEL_IDLE_CLOSE).await;
+            let ui = handle.clone();
+            let _ = handle.run_on_main_thread(move || unload_idle_panel(&ui));
+        });
     }
 }
 
@@ -1479,8 +1534,9 @@ pub fn account_focused(app: &AppHandle, label: &str) -> bool {
 #[cfg(test)]
 mod sleep_tests {
     use super::{
-        chrome_layout, idle_too_long, should_accept_fallback, should_hide_native_menu,
-        should_show_shell, takes_main_slot, wait_before_reopening, ChromeLayout, NavStyle,
+        chrome_layout, idle_too_long, panel_idle_expired, should_accept_fallback,
+        should_hide_native_menu, should_show_shell, takes_main_slot, wait_before_reopening,
+        ChromeLayout, NavStyle, PANEL_IDLE_CLOSE,
     };
     use std::time::Duration;
 
@@ -1595,5 +1651,18 @@ mod sleep_tests {
         assert!(should_hide_native_menu("main", true));
         assert!(should_hide_native_menu("detached-1", false));
         assert!(!should_hide_native_menu("detached-1", true));
+    }
+
+    #[test]
+    fn panel_idle_expired_waits_until_closed_for_full_window() {
+        let t0 = std::time::Instant::now();
+        assert!(!panel_idle_expired(true, Some(t0), t0 + PANEL_IDLE_CLOSE));
+        assert!(!panel_idle_expired(false, None, t0 + PANEL_IDLE_CLOSE));
+        assert!(!panel_idle_expired(
+            false,
+            Some(t0),
+            t0 + PANEL_IDLE_CLOSE - std::time::Duration::from_millis(1)
+        ));
+        assert!(panel_idle_expired(false, Some(t0), t0 + PANEL_IDLE_CLOSE));
     }
 }

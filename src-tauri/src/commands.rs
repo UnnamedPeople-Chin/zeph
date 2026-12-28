@@ -606,6 +606,28 @@ pub fn open_privacy_blur(window: tauri::Webview, app: tauri::AppHandle) -> Resul
     Ok(())
 }
 
+/// Immediately unload inactive background account views in the main window.
+#[tauri::command]
+pub async fn sleep_inactive_accounts(
+    window: tauri::Webview,
+    app: tauri::AppHandle,
+) -> Result<usize, String> {
+    if is_remote(&window) {
+        return Err("forbidden".into());
+    }
+    lock::require_unlocked(&app)?;
+    if !crate::sessions::enabled() {
+        return Ok(0);
+    }
+    let (tx, rx) = std::sync::mpsc::channel();
+    let ui = app.clone();
+    app.run_on_main_thread(move || {
+        let _ = tx.send(crate::sessions::sleep_inactive_now(&ui));
+    })
+    .map_err(|e| e.to_string())?;
+    rx.recv().map_err(|e| e.to_string())
+}
+
 /// The notes were read; do not show them again for this version. WhatsApp's page
 /// may say so too: they open there, and all it can do is close them.
 #[tauri::command]

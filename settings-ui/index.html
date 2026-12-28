@@ -536,17 +536,20 @@
         </form>
         <h3>Memória e backup</h3>
         <div class="boxed-list">
-          <label class="row" data-icon="dormir">
-            <span class="row-text"><span class="row-title">Suspender contas sem uso</span>
+          <div class="row" data-icon="dormir">
+            <span class="row-text"><label class="row-title" for="sleep_idle_hours">Suspender contas sem uso</label>
               <span class="row-subtitle">Libera memória de contas em segundo plano. Uma conta suspensa não recebe avisos até ser aberta de novo.</span></span>
-            <select id="sleep_idle_hours">
-              <option value="0">Nunca</option>
-              <option value="1">Após 1 hora</option>
-              <option value="4">Após 4 horas</option>
-              <option value="8">Após 8 horas</option>
-              <option value="24">Após 24 horas</option>
-            </select>
-          </label>
+            <div class="hotkey-row">
+              <select id="sleep_idle_hours">
+                <option value="0">Nunca</option>
+                <option value="1">Após 1 hora</option>
+                <option value="4">Após 4 horas</option>
+                <option value="8">Após 8 horas</option>
+                <option value="24">Após 24 horas</option>
+              </select>
+              <button type="button" id="sleep_now" class="secondary">Suspender agora</button>
+            </div>
+          </div>
           <div class="row" data-icon="backup">
             <span class="row-text"><span class="row-title">Backup das configurações</span>
               <span class="row-subtitle">Salva as preferências e a lista de contas. Não inclui logins, conversas nem a senha de bloqueio.</span></span>
