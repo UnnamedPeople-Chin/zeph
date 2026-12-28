@@ -25,9 +25,10 @@
       sheet = new CSSStyleSheet();
       document.adoptedStyleSheets = document.adoptedStyleSheets.concat(sheet);
     }
-    var text = "[data-zeph-grip]{position:absolute;inset-block:0;inset-inline-end:-7px;width:9px;z-index:9;cursor:col-resize;touch-action:none;outline:0}" +
-      "[data-zeph-grip]::after{content:'';position:absolute;inset-block:0;inset-inline-start:2px;width:3px;background:var(--zeph-accent,#22d3ee);opacity:0;transition:opacity .12s}" +
+    var text = "[data-zeph-grip]{position:absolute;inset-block:0;inset-inline-end:-10px;width:16px;z-index:9;cursor:col-resize;touch-action:none;outline:0}" +
+      "[data-zeph-grip]::after{content:'';position:absolute;inset-block:0;inset-inline-start:6px;width:3px;background:var(--zeph-accent,#22d3ee);opacity:0;transition:opacity var(--zeph-quick,.12s)}" +
       "[data-zeph-grip]:focus-visible::after,[data-zeph-grip][data-drag]::after{opacity:1}@media (hover:hover){[data-zeph-grip]:hover::after{opacity:1}}" +
+      "@media (prefers-reduced-motion:reduce){[data-zeph-grip]::after{transition:none}}" +
       "@media (forced-colors:active){[data-zeph-grip]::after{background:Highlight}}";
     // The left drawers (new chat, profile, settings) lie over the list, so they follow it.
     if (width) {
@@ -51,12 +52,12 @@
     column.removeAttribute("data-zeph-list");
     delete grip.dataset.drag;
     grip.remove();
-    column = drag = null;
+    column = grip = drag = null;
     sheet.replaceSync("");
     if (t && t.core) Promise.resolve(t.core.invoke("dlog", { msg: "chat list: width not applied, got " + Math.round(box.width) + "x" + Math.round(box.height) + " for " + width })).catch(function () {});
   }
   function describe() {
-    if (!grip) return;
+    if (!grip || !column) return;
     grip.setAttribute("aria-valuemin", MIN);
     grip.setAttribute("aria-valuemax", most());
     grip.setAttribute("aria-valuenow", Math.round(column.getBoundingClientRect().width));
@@ -100,6 +101,12 @@
     e.addEventListener("pointercancel", function () { end(false); });
     e.addEventListener("dblclick", function () { save(0); });
     e.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && drag) {
+        event.preventDefault();
+        event.stopPropagation();
+        end(false);
+        return;
+      }
       var way = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
       if (event.ctrlKey || event.altKey || event.metaKey || !way && event.key !== "Home" && event.key !== "End") return;
       event.preventDefault();
@@ -141,12 +148,18 @@
     paint();
   }
 
+  var prevRelang = window.__wrRelang;
+  window.__wrRelang = function () {
+    if (typeof prevRelang === "function") prevRelang();
+    if (grip) { grip.title = word(HINT); grip.setAttribute("aria-label", word(LABEL)); }
+  };
   window.__zephList = function (px) {
     if (drag) return;
     width = px > 0 ? px : 0;
     if (column) paint();
   };
   window.__zephList((window.__zephLookFirst || {}).chat_list);
-  setInterval(mount, 1000);
+  var mountTimer = setInterval(function () { if (!document.hidden) mount(); }, 1000);
   addEventListener("resize", describe);
+  addEventListener("pagehide", function () { clearInterval(mountTimer); removeEventListener("resize", describe); });
 })();

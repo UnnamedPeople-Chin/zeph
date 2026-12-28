@@ -583,7 +583,7 @@
         copies.set(el, { frame: frame, audio: copy });
         copy.loop = el.loop;
         copy.volume = el.volume;
-        copy.muted = el.muted;
+        copy.muted = el.muted || window.__zephSound === false;
         var finish = function (type) {
           return function () {
             var c = copies.get(el);

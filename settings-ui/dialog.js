@@ -90,9 +90,19 @@
     }
 
     var error = el("p", "dlg-error");
+    error.id = "dlg-error";
     error.setAttribute("role", "alert");
     error.hidden = true;
     box.appendChild(error);
+    if (input) {
+      input.addEventListener("input", function () {
+        if (!error.hidden) {
+          error.hidden = true;
+          input.removeAttribute("aria-invalid");
+          input.removeAttribute("aria-describedby");
+        }
+      });
+    }
 
     var actions = el("div", "dlg-actions");
     var cancel = null;
@@ -117,6 +127,8 @@
         if (opts.required !== false && !v) {
           error.textContent = opts.requiredMessage || "Este campo não pode ficar vazio.";
           error.hidden = false;
+          input.setAttribute("aria-invalid", "true");
+          input.setAttribute("aria-describedby", "dlg-error");
           input.focus();
           return;
         }

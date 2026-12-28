@@ -145,7 +145,7 @@ body {
   font-weight: 700;
   letter-spacing: .04em;
 }
-.pv-title-text { flex: 1 1 0; min-width: 90px; }
+.pv-title-text { flex: 1 1 0; min-width: 0; }
 .pv-title-text h1, .pv-meta {
   display: block;
   margin: 0;
@@ -163,6 +163,13 @@ body {
 @media (max-width: 620px) {
   .pv-actions .pv-btn.is-primary { width: 32px; padding: 0; }
   .pv-actions .pv-btn.is-primary span { display: none; }
+}
+@media (max-width: 480px) {
+  .pv-header { flex-wrap: wrap; row-gap: 6px; }
+  .pv-actions { width: 100%; justify-content: flex-end; flex-wrap: wrap; }
+}
+@media (max-width: 380px) {
+  .pv-badge { display: none; }
 }
 .pv-banner {
   flex: none;
@@ -361,7 +368,7 @@ body {
 .pv-paper li { margin-block: .25em; }
 .pv-paper li > :is(ul, ol) { margin: .25em 0; }
 .pv-paper li.is-task { list-style: none; margin-inline-start: -22px; }
-.pv-paper li.is-task > input { margin: 0 8px 0 0; vertical-align: -1px; accent-color: var(--green); opacity: 1; }
+.pv-paper li.is-task > input { margin-block: 0; margin-inline: 0 8px; vertical-align: -1px; accent-color: var(--green); opacity: 1; }
 .pv-paper blockquote { margin: 0 0 .9em; padding: 2px 16px; border-inline-start: 3px solid var(--green); color: var(--dim); }
 .pv-paper blockquote > :last-child { margin-bottom: 0; }
 .pv-paper code { padding: 2px 5px; border-radius: 5px; background: var(--code-bg); font: .88em/1.5 "Cascadia Mono", Consolas, ui-monospace, monospace; }

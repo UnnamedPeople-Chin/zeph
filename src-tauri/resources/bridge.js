@@ -2,10 +2,12 @@
   "use strict";
   if (window.location.origin !== "https://web.whatsapp.com") return;
   // Interface language, injected by Rust and re-set live on a language change.
-  function L(pt, en, id) {
+  function L(pt, en, id, es, ar) {
     var lang = window.__WR_LANG;
     if (!lang || lang === "pt-BR") return pt;
     if (lang === "id" && id !== undefined) return id;
+    if (lang === "es" && es !== undefined) return es;
+    if (lang === "ar" && ar !== undefined) return ar;
     return en;
   }
 
@@ -622,6 +624,7 @@
     } catch (e) {}
     function apply(on) {
       soundOn = on !== false;
+      window.__zephSound = soundOn;
       for (var i = 0; i < alertAudios.length; i++) {
         var el = alertAudios[i];
         if (el.loop) continue;
@@ -716,18 +719,19 @@
       var style = document.createElement("style");
       style.textContent = [
         ":host{all:initial}",
-        ".stack{position:fixed;left:16px;bottom:16px;z-index:2147483647;display:flex;flex-direction:column;gap:8px;max-height:calc(100vh - 32px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(134,150,160,.45) transparent;",
+        ".stack{position:fixed;inset-inline-start:16px;bottom:16px;z-index:2147483647;display:flex;flex-direction:column;gap:8px;max-height:calc(100vh - 32px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(134,150,160,.45) transparent;",
         "font:14px/1.35 system-ui,-apple-system,'Segoe UI',Roboto,Ubuntu,sans-serif;max-width:min(380px,calc(100vw - 32px))}",
         ".stack::-webkit-scrollbar{width:8px}.stack::-webkit-scrollbar-track{background:transparent}.stack::-webkit-scrollbar-thumb{background-color:rgba(134,150,160,.45);border:2px solid transparent;border-radius:4px;background-clip:padding-box}",
-        ".toast{display:flex;align-items:center;gap:12px;padding:10px 10px 10px 14px;border-radius:10px;",
+        ".toast{display:flex;align-items:center;gap:12px;padding-block:10px;padding-inline:14px 10px;border-radius:10px;",
         "background:#233138;color:#e9edef;box-shadow:0 4px 18px rgba(0,0,0,.35)}",
         ".text{flex:1;min-width:0}",
         ".title{font-weight:600}",
         ".name{opacity:.85;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
-        "button{all:unset;cursor:pointer;padding:6px 8px;border-radius:6px;color:var(--zeph-accent,#06b6d4);font-weight:600;white-space:nowrap}",
+        "button{all:unset;cursor:pointer;padding:6px 8px;border-radius:6px;color:var(--zeph-accent,#22d3ee);font-weight:600;white-space:nowrap}",
         "button:hover,button:focus-visible{background:rgba(255,255,255,.08)}",
+        "button:focus-visible{outline:2px solid var(--zeph-accent,#22d3ee);outline-offset:1px}",
         "button.close{color:#aebac1;font-weight:400;padding:6px 9px}",
-        ".failed .title{color:#f15c6d}",
+        ".failed .title{color:#ff8a8f}",
       ].join("");
       var stack = document.createElement("div");
       stack.className = "stack";
@@ -751,20 +755,21 @@
       if (!d || !dl.mount()) return false;
       var toast = document.createElement("div");
       toast.className = d.ok ? "toast" : "toast failed";
+      if (!d.ok) toast.setAttribute("role", "alert");
       var text = document.createElement("div");
       text.className = "text";
       var title = document.createElement("div");
       title.className = "title";
       if (d.ok && typeof d.batchCount === "number" && d.batchCount > 0) {
         title.textContent = d.batchCount === 1
-          ? L("1 arquivo extraído", "1 file extracted", "1 berkas diekstrak")
-          : L("{0} arquivos extraídos", "{0} files extracted", "{0} berkas diekstrak").replace("{0}", String(d.batchCount));
+          ? L("1 arquivo extraído", "1 file extracted", "1 berkas diekstrak", "1 archivo extraído", "تم استخراج ملف واحد")
+          : L("{0} arquivos extraídos", "{0} files extracted", "{0} berkas diekstrak", "{0} archivos extraídos", "تم استخراج {0} ملفات").replace("{0}", String(d.batchCount));
       } else {
-        title.textContent = d.ok ? L("Download concluído", "Download complete", "Unduhan selesai") : L("Falha no download", "Download failed", "Unduhan gagal");
+        title.textContent = d.ok ? L("Download concluído", "Download complete", "Unduhan selesai", "Descarga completada", "اكتمل التنزيل") : L("Falha no download", "Download failed", "Unduhan gagal", "Error en la descarga", "فشل التنزيل");
       }
       var name = document.createElement("div");
       name.className = "name";
-      name.textContent = d.ok ? String(d.name || "") : L("Não foi possível baixar o arquivo.", "The file could not be downloaded.", "Berkas tidak dapat diunduh.");
+      name.textContent = d.ok ? String(d.name || "") : L("Não foi possível baixar o arquivo.", "The file could not be downloaded.", "Berkas tidak dapat diunduh.", "No se pudo descargar el archivo.", "تعذّر تنزيل الملف.");
       if (d.ok) name.title = String(d.name || "");
       text.appendChild(title);
       text.appendChild(name);
@@ -780,24 +785,24 @@
       };
       if (d.ok && typeof d.id === "number") {
         if (d.canPreview) {
-          toast.appendChild(dl.button(L("Visualizar", "Preview", "Pratinjau"), "", function () {
+          toast.appendChild(dl.button(L("Visualizar", "Preview", "Pratinjau", "Vista previa", "معاينة"), "", function () {
             invoke("preview_download", { id: d.id });
             close();
           }));
         }
         if (d.canOpen) {
-          toast.appendChild(dl.button(L("Abrir", "Open", "Buka"), "", function () {
+          toast.appendChild(dl.button(L("Abrir", "Open", "Buka", "Abrir", "فتح"), "", function () {
             invoke("open_download", { id: d.id });
             close();
           }));
         }
-        toast.appendChild(dl.button(L("Mostrar na pasta", "Show in folder", "Tampilkan di folder"), "", function () {
+        toast.appendChild(dl.button(L("Mostrar na pasta", "Show in folder", "Tampilkan di folder", "Mostrar en la carpeta", "عرض في المجلد"), "", function () {
           invoke("reveal_download", { id: d.id });
           close();
         }));
       }
       var x = dl.button("\u00d7", "close", close);
-      x.setAttribute("aria-label", L("Fechar aviso", "Dismiss notice"));
+      x.setAttribute("aria-label", L("Fechar aviso", "Dismiss notice", "Tutup pemberitahuan", "Cerrar aviso", "إغلاق الإشعار"));
       toast.appendChild(x);
       // Hovering keeps it up; leaving restarts the countdown.
       toast.addEventListener("mouseenter", function () { if (timer) clearTimeout(timer); });
@@ -929,8 +934,13 @@
       if (st.obs && typeof st.obs.disconnect === "function") st.obs.disconnect();
       if (st.btn) {
         st.btn.disabled = false;
-        if (typeof st.btn.removeAttribute === "function") st.btn.removeAttribute("data-loading");
-        else if (st.btn.attrs) delete st.btn.attrs["data-loading"];
+        if (typeof st.btn.removeAttribute === "function") {
+          st.btn.removeAttribute("data-loading");
+          st.btn.removeAttribute("aria-busy");
+        } else if (st.btn.attrs) {
+          delete st.btn.attrs["data-loading"];
+          delete st.btn.attrs["aria-busy"];
+        }
       }
     }
 
@@ -968,7 +978,7 @@
         '[data-zeph="preview-btn"]:hover:not(:disabled){background:color-mix(in srgb,var(--zeph-accent,#06b6d4) 22%,transparent);border-color:color-mix(in srgb,var(--zeph-accent,#06b6d4) 65%,transparent);transform:scale(var(--zeph-grow,1.06))}',
         '[data-zeph="preview-btn"][data-pos^="under-fwd"]:hover:not(:disabled){background:color-mix(in srgb,var(--zeph-accent,#06b6d4) 88%,transparent);border-color:var(--zeph-accent,#06b6d4);color:#0b141a;transform:scale(var(--zeph-grow,1.06))}',
         '[data-zeph="preview-btn"][data-pos^="card-abs"]:hover:not(:disabled){transform:translateY(-50%) scale(var(--zeph-grow,1.06))}',
-        '[data-zeph="preview-btn"]:focus-visible{outline:2px solid var(--zeph-accent,#06b6d4);outline-offset:2px}',
+        '[data-zeph="preview-btn"]:focus-visible{outline:2px solid var(--zeph-focus,var(--zeph-accent,#06b6d4));outline-offset:2px}',
         '[data-zeph="preview-btn"][data-loading="true"]{border-color:color-mix(in srgb,var(--zeph-accent,#06b6d4) 80%,transparent);color:var(--zeph-accent,#06b6d4);cursor:wait;animation:__wr_pv_pulse var(--zeph-pulse,1s) ease-in-out infinite}',
         '[data-zeph="preview-btn"]:disabled{opacity:.65;cursor:wait}',
         '@media(prefers-reduced-motion:reduce){[data-zeph="preview-btn"]{transition:none;animation:none!important}[data-zeph="preview-btn"]:hover:not(:disabled),[data-zeph="preview-btn"][data-pos^="under-fwd"]:hover:not(:disabled){transform:none}[data-zeph="preview-btn"][data-pos^="card-abs"]:hover:not(:disabled){transform:translateY(-50%)}}'
@@ -1044,6 +1054,7 @@
       clearPendingPreview();
       btn.disabled = true;
       btn.setAttribute("data-loading", "true");
+      btn.setAttribute("aria-busy", "true");
       var state = {
         btn: btn,
         row: row,
@@ -1110,7 +1121,7 @@
       btn.type = "button";
       btn.setAttribute("data-zeph", "preview-btn");
       btn.setAttribute("data-pos", pos || "inline");
-      var label = L("Visualizar arquivo", "Preview file", "Pratinjau berkas");
+      var label = L("Visualizar arquivo", "Preview file", "Pratinjau berkas", "Vista previa del archivo", "معاينة الملف");
       btn.setAttribute("aria-label", label);
       btn.title = label;
       btn.appendChild(createEyeSvg());
@@ -1310,6 +1321,7 @@
     }
 
     function scanPreviewButtons() {
+      if (document.hidden) return;
       var main = typeof document.getElementById === "function" ? document.getElementById("main") : null;
       if (!main || typeof main.querySelectorAll !== "function") return;
 
@@ -1431,9 +1443,24 @@
     window.__zephScanPreviewButtons = scanPreviewButtons;
     function startPreviewObserver() {
       if (!document.body) return;
-      new MutationObserver(function (records) {
-        if (!onlyOwnPreviewMutations(records)) schedulePreviewScan();
-      }).observe(document.body, { childList: true, subtree: true });
+      var pvObserver = new MutationObserver(function (records) {
+        if (!document.hidden && !onlyOwnPreviewMutations(records)) schedulePreviewScan();
+      });
+      pvObserver.observe(document.body, { childList: true, subtree: true });
+      function onPvVisibility() {
+        if (!document.hidden) scanPreviewButtons();
+      }
+      if (typeof document.addEventListener === "function") {
+        document.addEventListener("visibilitychange", onPvVisibility);
+      }
+      if (typeof window.addEventListener === "function") {
+        window.addEventListener("pagehide", function () {
+          pvObserver.disconnect();
+          if (typeof document.removeEventListener === "function") {
+            document.removeEventListener("visibilitychange", onPvVisibility);
+          }
+        });
+      }
       scanPreviewButtons();
     }
     if (document.body) startPreviewObserver();
@@ -1479,7 +1506,7 @@
       try { invoke("dlog", { msg: String(m).slice(0, 280) }); } catch (e) {}
     };
     drop.attachFailed = function () {
-      nativeNotify("Zeph", L("Não foi possível anexar os arquivos. Use o botão de anexo (+) e tente novamente.", "Could not attach the files. Use the attach button (+) and try again."));
+      nativeNotify("Zeph", L("Não foi possível anexar os arquivos. Use o botão de anexo (+) e tente novamente.", "Could not attach the files. Use the attach button (+) and try again.", "Tidak dapat melampirkan berkas. Gunakan tombol lampiran (+) lalu coba lagi.", "No se pudieron adjuntar los archivos. Usa el botón de adjuntar (+) e inténtalo de nuevo.", "تعذّر إرفاق الملفات. استخدم زر الإرفاق (+) وحاول مرة أخرى."));
     };
     // Decode one base64 stanza to bytes. Modern WebKit (18.4+) has
     // Uint8Array.fromBase64 — ~10x faster than atob + a char loop on multi-MB
@@ -1720,7 +1747,6 @@
         document.querySelector('[data-testid="media-caption-input-container"]') ||
         document.querySelector('[data-testid="media-editor"]') ||
         document.querySelector('[data-animate-modal-body="true"]') ||
-        document.querySelector('span[data-icon="send"]') ||
         document.querySelector('span[data-icon="media-cancel"]')
       );
     };

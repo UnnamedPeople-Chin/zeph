@@ -81,3 +81,15 @@ test('draft bar does not crash on missing textBox and leaves Alt+Shift+T unblock
   assert.ok(source.includes('panel.copy.textContent = L("copy")'), 'resets Copy label after copying');
   assert.ok(source.includes('escaped = true; box.focus()'), 'keeps the release of Esc from WhatsApp too');
 });
+
+test('linesFrom returns empty when the chosen message is gone', () => {
+  const message = (name, words) => ({
+    querySelectorAll: () => (words ? [el('SPAN', {}, text(words))] : []),
+    querySelector: () => name && { getAttribute: () => `[10:00, 12/23/2026] ${name}: ` },
+  });
+  const all = [message('Ana', 'one'), message('Ben', 'two')];
+  const { linesFrom } = page(true, undefined, all).window.__zephTranslate;
+  const got = linesFrom(message('Gone', 'missing'));
+  assert.deepEqual([...got.lines], []);
+  assert.equal(got.cut, false);
+});

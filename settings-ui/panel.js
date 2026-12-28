@@ -15,12 +15,13 @@
   back.onclick=close;
   // Esc on an open list only closes that list. Engines without :open throw here.
   const listOpen=()=>{try{return !!document.querySelector("select:open");}catch{return false;}};
-  document.addEventListener("keydown",e=>{if(e.key==="Escape" && !listOpen() && !document.querySelector('.dlg-backdrop,dialog[open],.account-actions[data-open=true]') && !e.defaultPrevented){e.preventDefault();close();}});
+  const hasDraft=()=>{const ids=["lock_pw1","ai_key","new_account_name"];return ids.some(id=>{const el=document.getElementById(id);return el&&el.offsetParent!==null&&el.value.trim().length>0;});};
+  document.addEventListener("keydown",e=>{if(e.key==="Escape" && !listOpen() && !hasDraft() && !document.querySelector('.dlg-backdrop,dialog[open],.account-actions[data-open=true]') && !e.defaultPrevented){e.preventDefault();close();}});
   const names={pending:"Aguardando envio",submitted:"Enviada ao Windows; exibição não confirmada",failed:"Falha no envio",suppressed:"Não enviada",activated:"Aviso aberto",dismissed:"Aviso encerrado"};
   const reasons={locked:"Aplicativo bloqueado",notifications_disabled:"Notificações desativadas",foreground_disabled:"Avisos em primeiro plano desativados",active_chat_disabled:"Conversa ativa",muted:"Conversa silenciada",mute_state_unknown:"Silenciamento não confirmado",windows_rejected:"Windows recusou o envio"};
   function row(title,text){const r=document.createElement("div");r.className="row";const t=document.createElement("span");t.className="row-text";const strong=document.createElement("span");strong.className="row-title";strong.textContent=title;const small=document.createElement("span");small.className="row-subtitle";small.textContent=text;t.append(strong,small);r.appendChild(t);return r;}
   async function diagnostics(){
-    if(diagnosticsBusy||document.hidden)return;diagnosticsBusy=true;
+    if(diagnosticsBusy||document.hidden||(window.ZephNav&&window.ZephNav.current()!=="sec-diagnostico"))return;diagnosticsBusy=true;
     try{
       const d=await invoke("notification_diagnostics"), routes=document.getElementById("route-status"),history=document.getElementById("notification-history");
       routes.replaceChildren();history.replaceChildren();
@@ -68,5 +69,5 @@
   for(const el of document.querySelectorAll('[data-icon]'))el.prepend(window.ZephIcons.icon(el.dataset.icon));
   for(const link of document.querySelectorAll('a[href^="#sec-"]'))link.onclick=e=>{e.preventDefault();showSection(link.hash.slice(1));};
   showSection(location.hash.slice(1));
-  diagnostics();timer=setInterval(diagnostics,3000);window.addEventListener("pagehide",()=>clearInterval(timer));
+  diagnostics();timer=setInterval(diagnostics,3000);window.addEventListener("zeph:section",diagnostics);window.addEventListener("pagehide",()=>clearInterval(timer));
 })();

@@ -143,12 +143,16 @@ pub fn set_unread(
         (previous, accounts::aggregate_unread(&map))
     };
 
+    // Short-circuit unchanged counts so background polling avoids redundant
+    // PNG icon decodes, tray rebuilds, and IPC broadcasts to every account.
+    if previous == Some(count) {
+        return;
+    }
+
     crate::tray::update_badge(&app, total);
     crate::tray::rebuild_menu(&app);
-    if previous != Some(count) {
-        let ui = app.clone();
-        let _ = app.run_on_main_thread(move || crate::sessions::refresh_titles(&ui));
-    }
+    let ui = app.clone();
+    let _ = app.run_on_main_thread(move || crate::sessions::refresh_titles(&ui));
     crate::integration::broadcast(&app);
 
     // A new unread chat while the window is in the background: make sure the
@@ -1502,6 +1506,8 @@ pub async fn unlock_password(
         lock::unlock(&app);
         return Ok(true);
     };
+    // Serialize check -> verify -> record so parallel calls cannot bypass THROTTLE.
+    let _gate = lock::UNLOCK_GATE.lock().await;
     {
         let t = lock::guard(&lock::THROTTLE);
         if let Some(Err(secs)) = t.as_ref().map(|t| t.check(std::time::Instant::now())) {

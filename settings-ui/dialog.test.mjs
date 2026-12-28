@@ -211,6 +211,8 @@ async function testEmptyInputIsRefusedNotResolved() {
   assert(resolved === undefined, "does not resolve");
   assert(!!backdropOf(doc), "dialog stays open");
   assert(backdropOf(doc).find("dlg-error").hidden === false, "an error is shown");
+  assert(input.attrs["aria-invalid"] === "true", "invalid input flagged");
+  assert(input.attrs["aria-describedby"] === "dlg-error", "invalid input linked to error");
   input.value = "Family";
   clickOk(doc);
   await p;
