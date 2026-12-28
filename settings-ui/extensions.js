@@ -40,8 +40,8 @@
     list.hidden = !view.supported;
     if (!view.items.length) {
       const empty = el("div", "row"), text = el("span", "row-text");
-      text.append(el("span", "row-title", t("Nenhuma extensão adicionada")),
-        el("span", "row-subtitle", t("Adicione a pasta de uma extensão já extraída para usá-la nas contas.")));
+      text.append(el("span", "row-title", "Nenhuma extensão adicionada"),
+        el("span", "row-subtitle", "Adicione a pasta de uma extensão já extraída para usá-la nas contas."));
       empty.append(window.ZephIcons.icon("extensao"), text);
       list.replaceChildren(empty);
       return;
