@@ -42,7 +42,7 @@ function buildAvatar(a, cls) {
 }
 
 function accountAriaLabel(a, badgeText) {
-  return a.name + (badgeText ? " · " + a.unread + " " + t("conversas não lidas") : "");
+  return a.name + (badgeText ? " · " + (a.unread === 1 ? t("1 conversa não lida") : a.unread + " " + t("conversas não lidas")) : "");
 }
 
 function fitSelectedName() {

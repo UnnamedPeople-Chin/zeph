@@ -2,10 +2,12 @@
   "use strict";
   if (window.location.origin !== "https://web.whatsapp.com") return;
   // Interface language, injected by Rust and re-set live on a language change.
-  function L(pt, en, id) {
+  function L(pt, en, id, es, ar) {
     var lang = window.__WR_LANG;
     if (!lang || lang === "pt-BR") return pt;
     if (lang === "id" && id !== undefined) return id;
+    if (lang === "es" && es !== undefined) return es;
+    if (lang === "ar" && ar !== undefined) return ar;
     return en;
   }
 
@@ -760,14 +762,14 @@
       title.className = "title";
       if (d.ok && typeof d.batchCount === "number" && d.batchCount > 0) {
         title.textContent = d.batchCount === 1
-          ? L("1 arquivo extraído", "1 file extracted", "1 berkas diekstrak")
-          : L("{0} arquivos extraídos", "{0} files extracted", "{0} berkas diekstrak").replace("{0}", String(d.batchCount));
+          ? L("1 arquivo extraído", "1 file extracted", "1 berkas diekstrak", "1 archivo extraído", "تم استخراج ملف واحد")
+          : L("{0} arquivos extraídos", "{0} files extracted", "{0} berkas diekstrak", "{0} archivos extraídos", "تم استخراج {0} ملفات").replace("{0}", String(d.batchCount));
       } else {
-        title.textContent = d.ok ? L("Download concluído", "Download complete", "Unduhan selesai") : L("Falha no download", "Download failed", "Unduhan gagal");
+        title.textContent = d.ok ? L("Download concluído", "Download complete", "Unduhan selesai", "Descarga completada", "اكتمل التنزيل") : L("Falha no download", "Download failed", "Unduhan gagal", "Error en la descarga", "فشل التنزيل");
       }
       var name = document.createElement("div");
       name.className = "name";
-      name.textContent = d.ok ? String(d.name || "") : L("Não foi possível baixar o arquivo.", "The file could not be downloaded.", "Berkas tidak dapat diunduh.");
+      name.textContent = d.ok ? String(d.name || "") : L("Não foi possível baixar o arquivo.", "The file could not be downloaded.", "Berkas tidak dapat diunduh.", "No se pudo descargar el archivo.", "تعذّر تنزيل الملف.");
       if (d.ok) name.title = String(d.name || "");
       text.appendChild(title);
       text.appendChild(name);
@@ -783,24 +785,24 @@
       };
       if (d.ok && typeof d.id === "number") {
         if (d.canPreview) {
-          toast.appendChild(dl.button(L("Visualizar", "Preview", "Pratinjau"), "", function () {
+          toast.appendChild(dl.button(L("Visualizar", "Preview", "Pratinjau", "Vista previa", "معاينة"), "", function () {
             invoke("preview_download", { id: d.id });
             close();
           }));
         }
         if (d.canOpen) {
-          toast.appendChild(dl.button(L("Abrir", "Open", "Buka"), "", function () {
+          toast.appendChild(dl.button(L("Abrir", "Open", "Buka", "Abrir", "فتح"), "", function () {
             invoke("open_download", { id: d.id });
             close();
           }));
         }
-        toast.appendChild(dl.button(L("Mostrar na pasta", "Show in folder", "Tampilkan di folder"), "", function () {
+        toast.appendChild(dl.button(L("Mostrar na pasta", "Show in folder", "Tampilkan di folder", "Mostrar en la carpeta", "عرض في المجلد"), "", function () {
           invoke("reveal_download", { id: d.id });
           close();
         }));
       }
       var x = dl.button("\u00d7", "close", close);
-      x.setAttribute("aria-label", L("Fechar aviso", "Dismiss notice"));
+      x.setAttribute("aria-label", L("Fechar aviso", "Dismiss notice", "Tutup pemberitahuan", "Cerrar aviso", "إغلاق الإشعار"));
       toast.appendChild(x);
       // Hovering keeps it up; leaving restarts the countdown.
       toast.addEventListener("mouseenter", function () { if (timer) clearTimeout(timer); });
@@ -1119,7 +1121,7 @@
       btn.type = "button";
       btn.setAttribute("data-zeph", "preview-btn");
       btn.setAttribute("data-pos", pos || "inline");
-      var label = L("Visualizar arquivo", "Preview file", "Pratinjau berkas");
+      var label = L("Visualizar arquivo", "Preview file", "Pratinjau berkas", "Vista previa del archivo", "معاينة الملف");
       btn.setAttribute("aria-label", label);
       btn.title = label;
       btn.appendChild(createEyeSvg());
@@ -1504,7 +1506,7 @@
       try { invoke("dlog", { msg: String(m).slice(0, 280) }); } catch (e) {}
     };
     drop.attachFailed = function () {
-      nativeNotify("Zeph", L("Não foi possível anexar os arquivos. Use o botão de anexo (+) e tente novamente.", "Could not attach the files. Use the attach button (+) and try again."));
+      nativeNotify("Zeph", L("Não foi possível anexar os arquivos. Use o botão de anexo (+) e tente novamente.", "Could not attach the files. Use the attach button (+) and try again.", "Tidak dapat melampirkan berkas. Gunakan tombol lampiran (+) lalu coba lagi.", "No se pudieron adjuntar los archivos. Usa el botón de adjuntar (+) e inténtalo de nuevo.", "تعذّر إرفاق الملفات. استخدم زر الإرفاق (+) وحاول مرة أخرى."));
     };
     // Decode one base64 stanza to bytes. Modern WebKit (18.4+) has
     // Uint8Array.fromBase64 — ~10x faster than atob + a char loop on multi-MB

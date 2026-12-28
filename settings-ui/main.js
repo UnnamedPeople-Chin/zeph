@@ -761,7 +761,7 @@ function renderAccounts(accounts) {
     const name=document.createElement("span");name.className="acct-name";name.textContent=a.name;
     const info=document.createElement("span");info.className="acct-subtitle";info.textContent=(a.detached?t("Em janela separada"):a.is_default?t("Conta ao iniciar"):"WhatsApp")+(a.work?" · "+t("Trabalho"):"");open.append(name,info);open.onclick=()=>accountAction(()=>invoke("open_account",{id:a.id}));
     row.append(avatar,open);
-    if(a.unread){const badge=document.createElement("span");badge.className="acct-unread";badge.textContent=a.unread;badge.title=t("{0} conversas não lidas",[a.unread]);row.appendChild(badge);}
+    if(a.unread){const badge=document.createElement("span");badge.className="acct-unread";badge.textContent=a.unread;badge.title=a.unread===1?t("1 conversa não lida"):t("{0} conversas não lidas",[a.unread]);row.appendChild(badge);}
     if(a.notifications===false){const off=document.createElement("span");off.className="acct-muted";off.title=t("Notificações desativadas para esta conta");off.setAttribute("role","img");off.setAttribute("aria-label",off.title);off.appendChild(svgIcon(["M8.7 3A6 6 0 0 1 18 8a21.3 21.3 0 0 0 .6 5","M17 17H3s3-2 3-9a4.67 4.67 0 0 1 .3-1.7","M10.3 21a1.94 1.94 0 0 0 3.4 0","M2 2l20 20"]));row.appendChild(off);}
     const more=document.createElement("button");more.type="button";more.className="account-more";more.setAttribute("aria-label",t("Opções de {0}",[a.name]));more.setAttribute("aria-haspopup","menu");more.setAttribute("aria-expanded","false");more.appendChild(svgIcon(["M12 5h.01","M12 12h.01","M12 19h.01"]));wireMenuButton(more,()=>accountMenu(a,accounts,more));row.appendChild(more);list.appendChild(row);
   }

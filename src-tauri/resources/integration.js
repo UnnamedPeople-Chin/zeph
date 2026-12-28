@@ -1,6 +1,13 @@
 (function () {
   "use strict";
-  function L(pt, en, id) { return window.__WR_LANG === "id" && id ? id : (!window.__WR_LANG || window.__WR_LANG === "pt-BR" ? pt : en); }
+  function L(pt, en, id, es, ar) {
+    var lang = window.__WR_LANG;
+    if (!lang || lang === "pt-BR") return pt;
+    if (lang === "id" && id !== undefined) return id;
+    if (lang === "es" && es !== undefined) return es;
+    if (lang === "ar" && ar !== undefined) return ar;
+    return en;
+  }
   if (location.origin !== "https://web.whatsapp.com") return;
   var state = { accounts: [], current_id: "", native_notifications: false };
   var misses = 0, host, root, menu, gear, accountButton, accountName, accountBadge, status, lastReport = "", observer, scheduled, resizeObserver, resizeTarget, themeObserver;
@@ -14,21 +21,22 @@
     var focusKey=root.activeElement && root.activeElement.dataset.item;
     var keepFocus=menu.open && !!focusKey;
     var own=state.accounts.find(function(a){return a.id===state.current_id;});
-    accountName.textContent=own ? own.name : L("Contas","Accounts","Akun");
+    accountName.textContent=own ? own.name : L("Contas","Accounts","Akun","Cuentas","الحسابات");
     // The open account's own unread chats are in the list right below; what cannot be
     // seen from here is that another account has some.
     var elsewhere=state.accounts.reduce(function(n,a){return a===own?n:n+a.unread;},0);
     accountBadge.textContent=elsewhere ? String(elsewhere>99?"99+":elsewhere) : "";
     accountBadge.hidden=!accountBadge.textContent;
-    accountButton.setAttribute("aria-label",L("Trocar conta","Switch account","Ganti akun")+(own?": "+own.name:"")+(elsewhere?" · "+elsewhere+L(" conversas não lidas em outras contas"," unread chats in other accounts"," chat belum dibaca di akun lain"):""));
-    accountButton.title=own ? L("Conta: ","Account: ","Akun: ")+own.name+L(" — Trocar conta"," — Switch account"," — Ganti akun") : L("Trocar conta do WhatsApp","Switch WhatsApp account","Ganti akun WhatsApp");
-    gear.setAttribute("aria-label",L("Configurações do Zeph","Zeph settings","Pengaturan Zeph"));gear.title=L("Configurações do Zeph","Zeph settings","Pengaturan Zeph");menu.setAttribute("aria-label",L("Contas do Zeph","Zeph accounts","Akun Zeph"));
+    var elsewhereText=elsewhere===1?L("1 conversa não lida em outras contas","1 unread chat in other accounts","1 chat belum dibaca di akun lain","1 chat sin leer en otras cuentas","محادثة واحدة غير مقروءة في حسابات أخرى"):elsewhere+L(" conversas não lidas em outras contas"," unread chats in other accounts"," chat belum dibaca di akun lain"," chats sin leer en otras cuentas"," محادثات غير مقروءة في حسابات أخرى");
+    accountButton.setAttribute("aria-label",L("Trocar conta","Switch account","Ganti akun","Cambiar de cuenta","تبديل الحساب")+(own?": "+own.name:"")+(elsewhere?" · "+elsewhereText:""));
+    accountButton.title=own ? L("Conta: ","Account: ","Akun: ","Cuenta: ","الحساب: ")+own.name+L(" — Trocar conta"," — Switch account"," — Ganti akun"," — Cambiar de cuenta"," — تبديل الحساب") : L("Trocar conta do WhatsApp","Switch WhatsApp account","Ganti akun WhatsApp","Cambiar cuenta de WhatsApp","تبديل حساب WhatsApp");
+    gear.setAttribute("aria-label",L("Configurações do Zeph","Zeph settings","Pengaturan Zeph","Ajustes de Zeph","إعدادات Zeph"));gear.title=L("Configurações do Zeph","Zeph settings","Pengaturan Zeph","Ajustes de Zeph","إعدادات Zeph");menu.setAttribute("aria-label",L("Contas do Zeph","Zeph accounts","Akun Zeph","Cuentas de Zeph","حسابات Zeph"));
     menu.replaceChildren();
-    var title=document.createElement("h2");title.textContent=L("Suas contas","Your accounts","Akun Anda");menu.appendChild(title);
-    state.accounts.forEach(function(a){var b=button(a.name+(a.unread?" · "+a.unread+L(" conversas não lidas"," unread chats"," chat belum dibaca"):""),function(){menu.close();call("switch_account",{id:a.id});});b.setAttribute("aria-current",String(a.id===state.current_id));b.dataset.item=a.id;menu.appendChild(b);});
-    var manage=button(L("Gerenciar contas e configurações","Manage accounts and settings","Kelola akun dan pengaturan"),openPanel);manage.dataset.item="manage";menu.appendChild(manage);
-    var close=button(L("Fechar","Close","Tutup"),function(){menu.close();});close.dataset.item="close";menu.appendChild(close);
-    status=document.createElement("p");status.setAttribute("role","status");status.textContent=own?L("Conta atual: ","Current account: ","Akun saat ini: ")+own.name:L("Escolha uma conta","Choose an account","Pilih akun");menu.appendChild(status);
+    var title=document.createElement("h2");title.textContent=L("Suas contas","Your accounts","Akun Anda","Tus cuentas","حساباتك");menu.appendChild(title);
+    state.accounts.forEach(function(a){var unreadText=a.unread===1?L("1 conversa não lida","1 unread chat","1 chat belum dibaca","1 chat sin leer","محادثة واحدة غير مقروءة"):a.unread+L(" conversas não lidas"," unread chats"," chat belum dibaca"," chats sin leer"," محادثات غير مقروءة");var b=button(a.name+(a.unread?" · "+unreadText:""),function(){menu.close();call("switch_account",{id:a.id});});b.setAttribute("aria-current",String(a.id===state.current_id));b.dataset.item=a.id;menu.appendChild(b);});
+    var manage=button(L("Gerenciar contas e configurações","Manage accounts and settings","Kelola akun dan pengaturan","Administrar cuentas y ajustes","إدارة الحسابات والإعدادات"),openPanel);manage.dataset.item="manage";menu.appendChild(manage);
+    var close=button(L("Fechar","Close","Tutup","Cerrar","إغلاق"),function(){menu.close();});close.dataset.item="close";menu.appendChild(close);
+    status=document.createElement("p");status.setAttribute("role","status");status.textContent=own?L("Conta atual: ","Current account: ","Akun saat ini: ","Cuenta actual: ","الحساب الحالي: ")+own.name:L("Escolha uma conta","Choose an account","Pilih akun","Elige una cuenta","اختر حسابًا");menu.appendChild(status);
     if(menu.open)positionMenu();
     if(keepFocus){var restore=Array.from(menu.querySelectorAll("button")).find(function(b){return b.dataset.item===focusKey;})||menu.querySelector("button");if(restore)restore.focus();}
   }
@@ -169,8 +177,8 @@
     // bounded labels belong to this adapter, never to the mounting algorithm.
     var actions=Array.from(document.querySelectorAll('[role="menuitem"],[role="menu"] button,[role="menu"] [role="button"]')).filter(function(e){return e.getClientRects().length;});
     var text=actions.map(function(e){return e.textContent.trim().toLowerCase();}).join("|");
-    if(menuChat===chat && Date.now()-menuTime<5000 && text){lastMenuText=text;if(actions.some(function(e){return /^(unmute notifications|reativar notificações|ativar notificações)$/.test(e.textContent.trim().toLowerCase());}))muteKnown=true;
-      else if(actions.some(function(e){return /^(mute notifications|silenciar notificações)$/.test(e.textContent.trim().toLowerCase());}))muteKnown=false;}
+    if(menuChat===chat && Date.now()-menuTime<5000 && text){lastMenuText=text;if(actions.some(function(e){return /^(unmute notifications|reativar notificações|ativar notificações|desactivar silencio|activar notificaciones|إلغاء كتم الإشعارات|bunyikan notifikasi)$/.test(e.textContent.trim().toLowerCase());}))muteKnown=true;
+      else if(actions.some(function(e){return /^(mute notifications|silenciar notificações|silenciar notificaciones|كتم الإشعارات|bisukan notifikasi)$/.test(e.textContent.trim().toLowerCase());}))muteKnown=false;}
     return muteKnown;
   }
   async function send(row,muted){
