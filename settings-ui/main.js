@@ -579,7 +579,7 @@ function renderReplies(list) {
     const empty = document.createElement("div"), text = document.createElement("span");
     empty.className = "row";
     text.className = "row-text";
-    for (const [part, value] of [["row-title", t("Nenhuma resposta rápida ainda")], ["row-subtitle", t("Crie uma resposta rápida para reenviar um texto pronto em qualquer conversa.")]]) {
+    for (const [part, value] of [["row-title", "Nenhuma resposta rápida ainda"], ["row-subtitle", "Crie uma resposta rápida para reenviar um texto pronto em qualquer conversa."]]) {
       const line = document.createElement("span");
       line.className = part;
       line.textContent = value;
