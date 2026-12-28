@@ -43,6 +43,7 @@
     "allow-set-biometric-enabled",
     "allow-set-auto-unlock",
     "allow-open-privacy-blur",
+    "allow-sleep-inactive-accounts",
     "allow-lock-app",
     "allow-get-update-status",
     "allow-check-for-updates",

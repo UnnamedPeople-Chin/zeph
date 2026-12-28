@@ -105,6 +105,7 @@ fn main() {
             "open_log_folder",
             "set_auto_unlock",
             "open_privacy_blur",
+            "sleep_inactive_accounts",
             "whats_new_seen",
             "quick_replies",
             // settings window and lock screen
