@@ -37,7 +37,15 @@
     toggle.checked = view.enabled;
     $("extension_add").disabled = !view.enabled;
     $("extensions_restart").hidden = !view.restart;
-    list.hidden = !view.items.length;
+    list.hidden = !view.supported;
+    if (!view.items.length) {
+      const empty = el("div", "row"), text = el("span", "row-text");
+      text.append(el("span", "row-title", t("Nenhuma extensão adicionada")),
+        el("span", "row-subtitle", t("Adicione a pasta de uma extensão já extraída para usá-la nas contas.")));
+      empty.append(window.ZephIcons.icon("extensao"), text);
+      list.replaceChildren(empty);
+      return;
+    }
     list.replaceChildren(...view.items.map((x) => {
       const row = el("div", "row");
       row.append(window.ZephIcons.icon("extensao"));
