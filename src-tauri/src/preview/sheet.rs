@@ -354,7 +354,8 @@ impl Book {
     }
 
     fn sheet(&self, name: String, xml: &[u8]) -> Result<SheetData, String> {
-        let (xml, mut truncated) = first_rows(xml);
+        let (xml, cut) = first_rows(xml);
+        let mut truncated = cut;
         let root = Node::parse(&xml)?;
         let Some(root) = root.kid("worksheet") else {
             return Err("missing worksheet".into());
@@ -440,10 +441,32 @@ impl Book {
             filled.next().map(|(col, _)| *col)
         });
         let mut last_col = used.max().unwrap_or(0);
-        for ((col, row), (to, _)) in &merges {
+        let mut last_row = last;
+        for ((col, row), (to, bottom)) in &merges {
             let has_text = rows.get(row).and_then(|r| r.get(col));
             if has_text.is_some_and(|c| !c.text.is_empty()) {
                 last_col = last_col.max((*to).min(MAX_COLS - 1));
+                if col <= to && !hidden_rows.contains(row) && !hidden_cols.contains(col) {
+                    last_row = last_row.max(*bottom);
+                }
+            }
+        }
+        // A merge can cover rows omitted from sheetData. Never infer visibility
+        // beyond the XML we read or expand a distant endpoint into a huge gap.
+        if last_row > last {
+            let mut end = last_row.min(last.saturating_add(MAX_GAP));
+            if cut {
+                end = end.min(next_row.saturating_sub(1));
+            }
+            truncated |= end < last_row;
+            for n in last + 1..=end {
+                if !hidden_rows.contains(&n) {
+                    if shown_rows.len() >= MAX_ROWS {
+                        truncated = true;
+                        break;
+                    }
+                    shown_rows.push(n);
+                }
             }
         }
         let shown_cols: Vec<usize> = (0..=last_col)
@@ -798,6 +821,52 @@ mod tests {
             .map(|c| (c.text.as_str(), c.strike))
             .collect();
         assert_eq!(cells, [("Rp100 Rp80", false), ("Rp100", true)]);
+    }
+
+    #[test]
+    fn vertical_merge_keeps_visible_rows_below_the_last_text() {
+        let sheets = book(
+            r#"<worksheet><sheetData><row r="1"><c r="A1"><v>1</v></c></row>
+<row r="2" hidden="1"/><row r="3"/><row r="9"/></sheetData>
+<mergeCells><mergeCell ref="A1:A4"/><mergeCell ref="B5:B9"/></mergeCells></worksheet>"#,
+        );
+        let rows = &sheets[0].rows;
+        assert_eq!(rows.iter().map(|r| r.n).collect::<Vec<_>>(), [1, 3, 4]);
+        assert_eq!(rows[0].cells[0].rows, 3);
+        assert!(rows[1..].iter().all(|r| r.cells[0].covered));
+    }
+
+    #[test]
+    fn distant_merge_ends_do_not_expand_the_whole_sheet() {
+        let sheets = book(
+            r#"<worksheet><sheetData><row r="1"><c r="A1"><v>1</v></c></row></sheetData>
+<mergeCells><mergeCell ref="A1:A1048576"/></mergeCells></worksheet>"#,
+        );
+        assert!(sheets[0].truncated);
+        assert_eq!(sheets[0].rows.len(), MAX_GAP as usize + 1);
+    }
+
+    #[test]
+    fn merge_stops_at_the_preview_boundary() {
+        let mut xml = String::from("<worksheet><sheetData>");
+        for n in 1..MAX_ROWS {
+            xml.push_str(&format!(r#"<row r="{n}"><c><v>1</v></c></row>"#));
+        }
+        let tail = format!(
+            r#"</sheetData><mergeCells><mergeCell ref="A{}:A{}"/></mergeCells></worksheet>"#,
+            MAX_ROWS - 1,
+            MAX_ROWS + 2
+        );
+        let sheets = book(&format!("{xml}{tail}"));
+        assert!(sheets[0].truncated);
+        assert_eq!(sheets[0].rows.len(), MAX_ROWS);
+        assert_eq!(sheets[0].rows[MAX_ROWS - 2].cells[0].rows, 2);
+
+        // The discarded row's visibility is unknown, even with space left.
+        xml.push_str(r#"<row hidden="1"></row><row></row>"#);
+        let cut = book(&format!("{xml}{tail}"));
+        assert!(cut[0].truncated);
+        assert_eq!(cut[0].rows.len(), MAX_ROWS - 1);
     }
 
     #[test]
