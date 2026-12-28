@@ -570,7 +570,26 @@ async function removeReply(reply) {
 }
 
 function renderReplies(list) {
-  document.getElementById("replies-list").replaceChildren(...list.map((reply) => {
+  const target = document.getElementById("replies-list"), count = document.getElementById("replies_count");
+  if (count) {
+    count.textContent = list.length + " / " + REPLIES_MAX;
+    count.hidden = !list.length;
+  }
+  if (!list.length) {
+    const empty = document.createElement("div"), text = document.createElement("span");
+    empty.className = "row";
+    text.className = "row-text";
+    for (const [part, value] of [["row-title", t("Nenhuma resposta rápida ainda")], ["row-subtitle", t("Crie uma resposta rápida para reenviar um texto pronto em qualquer conversa.")]]) {
+      const line = document.createElement("span");
+      line.className = part;
+      line.textContent = value;
+      text.append(line);
+    }
+    empty.append(text);
+    target.replaceChildren(empty);
+    return;
+  }
+  target.replaceChildren(...list.map((reply) => {
     const row = document.createElement("div"), text = document.createElement("span");
     row.className = "reply-row";
     text.className = "row-text";
