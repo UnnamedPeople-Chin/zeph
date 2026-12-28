@@ -89,11 +89,16 @@ pub struct BridgeState {
     pub accent: String,
     pub motion: String,
 }
-fn bridge_state(app: &AppHandle, label: &str) -> BridgeState {
-    let settings = crate::settings::load(app);
+fn bridge_state_with(
+    app: &AppHandle,
+    label: &str,
+    settings: &crate::settings::Settings,
+    accounts: &[DisplayAccount],
+    unlocked: bool,
+) -> BridgeState {
     BridgeState {
-        accounts: if crate::lock::is_unlocked(app) {
-            display_accounts(app)
+        accounts: if unlocked {
+            accounts.to_vec()
         } else {
             vec![]
         },
@@ -103,12 +108,22 @@ fn bridge_state(app: &AppHandle, label: &str) -> BridgeState {
         // NotificationReceived stays active for workers and native_ready reports it.
         native_notifications: false,
         notification_epoch: app.state::<notify::Recent>().epoch(),
-        notifications_locked: !crate::lock::is_unlocked(app),
+        notifications_locked: !unlocked,
         notify_when_locked: settings.notify_when_locked,
         windows: cfg!(windows),
-        motion: crate::look::motion(&settings).into(),
-        accent: settings.accent,
+        motion: crate::look::motion(settings).into(),
+        accent: settings.accent.clone(),
     }
+}
+fn bridge_state(app: &AppHandle, label: &str) -> BridgeState {
+    let settings = crate::settings::load(app);
+    let unlocked = crate::lock::is_unlocked(app);
+    let accounts = if unlocked {
+        display_accounts(app)
+    } else {
+        vec![]
+    };
+    bridge_state_with(app, label, &settings, &accounts, unlocked)
 }
 #[tauri::command]
 pub fn integration_state(window: Webview, app: AppHandle) -> Result<BridgeState, String> {
@@ -116,9 +131,17 @@ pub fn integration_state(window: Webview, app: AppHandle) -> Result<BridgeState,
     Ok(bridge_state(&app, window.label()))
 }
 pub fn broadcast(app: &AppHandle) {
+    let settings = crate::settings::load(app);
+    let unlocked = crate::lock::is_unlocked(app);
+    let accounts = if unlocked {
+        display_accounts(app)
+    } else {
+        vec![]
+    };
     for (label, v) in app.webviews() {
         if label.starts_with("wa-") {
-            if let Ok(json) = serde_json::to_string(&bridge_state(app, &label)) {
+            let state = bridge_state_with(app, &label, &settings, &accounts, unlocked);
+            if let Ok(json) = serde_json::to_string(&state) {
                 let _ = v.eval(format!("window.__zephState && window.__zephState({json})"));
             }
         } else if label == "settings" {

@@ -143,12 +143,16 @@ pub fn set_unread(
         (previous, accounts::aggregate_unread(&map))
     };
 
+    // Short-circuit unchanged counts so background polling avoids redundant
+    // PNG icon decodes, tray rebuilds, and IPC broadcasts to every account.
+    if previous == Some(count) {
+        return;
+    }
+
     crate::tray::update_badge(&app, total);
     crate::tray::rebuild_menu(&app);
-    if previous != Some(count) {
-        let ui = app.clone();
-        let _ = app.run_on_main_thread(move || crate::sessions::refresh_titles(&ui));
-    }
+    let ui = app.clone();
+    let _ = app.run_on_main_thread(move || crate::sessions::refresh_titles(&ui));
     crate::integration::broadcast(&app);
 
     // A new unread chat while the window is in the background: make sure the
