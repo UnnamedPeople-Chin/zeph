@@ -473,6 +473,10 @@ pub fn refresh_theme(app: &AppHandle) {
     }
 }
 
+pub(crate) fn panel_parent(app: &AppHandle) -> Option<String> {
+    crate::lock::guard(&state(app).panel_parent).clone()
+}
+
 pub fn selected(app: &AppHandle, parent: &str) -> Option<String> {
     if parent == "main" {
         return crate::lock::guard(&state(app).main_active).clone();
