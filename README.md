@@ -217,7 +217,7 @@ graph TD
 
 | Layer | Technology | Purpose |
 | :--- | :--- | :--- |
-| **Core Runtime** | Rust 1.90+, Tauri v2 (`2.12.5`) | Native window/tray lifecycle, IPC ACL, single-instance, auto-updater |
+| **Core Runtime** | Rust 1.90+, Tauri v2 (`2.13.1`) | Native window/tray lifecycle, IPC ACL, single-instance, auto-updater |
 | **Web Engine** | WebView2 (Win), WKWebView (macOS), WebKitGTK (Linux) | Renders official `web.whatsapp.com` without bundling Electron |
 | **Local UI** | Vanilla HTML5, CSS3 (CSS Variables), ES Modules | Settings panel, Top/Rail shell bar, Acrylic Lock Screen, Quick-Peek viewer |
 | **Security & Crypto** | `argon2` (Argon2id), Windows Hello / Touch ID / `zbus_polkit` | Local app-lock password hashing, biometric unlock, IPC origin guards |

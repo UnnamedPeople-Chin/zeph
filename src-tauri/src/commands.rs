@@ -1015,7 +1015,7 @@ pub async fn add_account(
         return Err("forbidden".into());
     }
     lock::require_unlocked(&app)?;
-    // macOS < 14 cannot isolate additional accounts (no data_store_identifier).
+    // macOS < 14 cannot isolate additional accounts (no profile_identifier).
     crate::window::ensure_isolation_supported()?;
 
     let name = name.trim();
@@ -1081,60 +1081,66 @@ pub async fn remove_account(
     }
     lock::require_unlocked(&app)?;
 
-    let _guard = accounts::lock_mutations();
-    let mut f = accounts::load(&app);
-    let removed = accounts::remove(&mut f, &id)?;
-    accounts::save(&app, &f).map_err(|e| e.to_string())?;
+    let removed = {
+        let _guard = accounts::lock_mutations();
+        let mut f = accounts::load(&app);
+        let removed = accounts::remove(&mut f, &id)?;
+        accounts::save(&app, &f).map_err(|e| e.to_string())?;
 
-    // Close the window if open.
-    if let Some(_w) = app.get_webview(&accounts::window_label(&removed.id)) {
-        let _ = _w.clear_all_browsing_data();
-        #[cfg(windows)]
-        crate::sessions::remove_view(&app, &removed.id).map_err(|e| e.to_string())?;
-        #[cfg(not(windows))]
+        // Close the window if open.
+        if let Some(_w) = app.get_webview(&accounts::window_label(&removed.id)) {
+            let _ = _w.clear_all_browsing_data();
+            #[cfg(windows)]
+            crate::sessions::remove_view(&app, &removed.id).map_err(|e| e.to_string())?;
+            #[cfg(not(windows))]
+            {
+                if crate::sessions::enabled() {
+                    crate::sessions::remove_view(&app, &removed.id).map_err(|e| e.to_string())?;
+                } else {
+                    let _ = _w.close();
+                }
+            }
+        }
+        // Drop the per-account unread count.
         {
-            if crate::sessions::enabled() {
-                crate::sessions::remove_view(&app, &removed.id).map_err(|e| e.to_string())?;
-            } else {
-                let _ = _w.close();
+            let state = app.state::<UnreadMap>();
+            let mut map = crate::lock::guard(&state);
+            map.remove(&removed.id);
+        }
+        crate::extensions::close_options(&app);
+        crate::accountphoto::clear(&app, &removed.id);
+
+        // If the removed account was the active one, point at a surviving account
+        // so toggle/show don't target a window that no longer exists. (On Windows
+        // the active view is tracked by sessions.rs instead.)
+        #[cfg(not(windows))]
+        if let (false, Some(active)) =
+            (crate::sessions::enabled(), app.try_state::<ActiveAccount>())
+        {
+            let mut label = active.lock().unwrap_or_else(|e| e.into_inner());
+            if *label == accounts::window_label(&removed.id) {
+                if let Some(next) = accounts::startup_account(&f) {
+                    *label = accounts::window_label(&next.id);
+                }
             }
         }
-    }
-    // Drop the per-account unread count.
-    {
-        let state = app.state::<UnreadMap>();
-        let mut map = crate::lock::guard(&state);
-        map.remove(&removed.id);
-    }
-    crate::extensions::close_options(&app);
-    accounts::delete_profile(&app, &removed.id);
-    crate::accountphoto::clear(&app, &removed.id);
 
-    // If the removed account was the active one, point at a surviving account
-    // so toggle/show don't target a window that no longer exists. (On Windows
-    // the active view is tracked by sessions.rs instead.)
-    #[cfg(not(windows))]
-    if let (false, Some(active)) = (crate::sessions::enabled(), app.try_state::<ActiveAccount>()) {
-        let mut label = active.lock().unwrap_or_else(|e| e.into_inner());
-        if *label == accounts::window_label(&removed.id) {
-            if let Some(next) = accounts::startup_account(&f) {
-                *label = accounts::window_label(&next.id);
-            }
-        }
-    }
-
-    // Recompute the aggregate badge and the menu.
-    let total = {
-        let state = app.state::<UnreadMap>();
-        let map = crate::lock::guard(&state);
-        accounts::aggregate_unread(&map)
+        // Recompute the aggregate badge and the menu.
+        let total = {
+            let state = app.state::<UnreadMap>();
+            let map = crate::lock::guard(&state);
+            accounts::aggregate_unread(&map)
+        };
+        crate::tray::update_badge(&app, total);
+        crate::tray::rebuild_menu(&app);
+        // The other windows show their account's colour only while there are several.
+        let ui = app.clone();
+        let _ = app.run_on_main_thread(move || crate::sessions::refresh_titles(&ui));
+        crate::integration::broadcast(&app);
+        removed
     };
-    crate::tray::update_badge(&app, total);
-    crate::tray::rebuild_menu(&app);
-    // The other windows show their account's colour only while there are several.
-    let ui = app.clone();
-    let _ = app.run_on_main_thread(move || crate::sessions::refresh_titles(&ui));
-    crate::integration::broadcast(&app);
+    // Release the mutation lock before awaiting profile file cleanup.
+    accounts::delete_profile(&app, &removed.id, removed.store_uuid).await;
     Ok(())
 }
 

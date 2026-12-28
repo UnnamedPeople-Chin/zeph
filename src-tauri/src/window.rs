@@ -739,7 +739,12 @@ pub(crate) fn build_account_view(
     let builder = {
         let mut builder = builder;
         if account.id != "default" {
-            builder = builder.data_directory(accounts::profile_dir(app, &account.id)?);
+            if accounts::has_legacy_profile_dir(app, &account.id) {
+                builder = builder.data_directory(accounts::profile_dir(app, &account.id)?);
+            } else {
+                let uuid = account.store_uuid.unwrap_or_else(accounts::gen_store_uuid);
+                builder = builder.profile_identifier(uuid);
+            }
         }
         builder.browser_extensions_enabled(crate::extensions::active())
     };
@@ -798,7 +803,7 @@ fn apply_view_isolation(
     {
         let _ = app;
         let uuid = account.store_uuid.unwrap_or_else(accounts::gen_store_uuid);
-        builder.data_store_identifier(uuid)
+        builder.profile_identifier(uuid)
     }
 }
 
@@ -1915,12 +1920,11 @@ fn focus_webview_windows(win: &WebviewWindow) {
 
 /// Apply per-account session isolation to a window builder.
 ///
-/// The `default` account uses the default webview store (no override) so the
+/// The `default` account uses the shared default store (no override) so the
 /// pre-multi-account login is preserved. Additional accounts get an isolated store:
-/// `data_directory` on Linux/Windows, `data_store_identifier` (the persisted v4 UUID)
-/// on macOS. `data_directory`/`data_store_identifier` compile on every platform in
-/// tauri; only *which* one is called is cfg-gated, with a `compile_error!()` catch-all
-/// so a future platform can't silently skip isolation.
+/// `data_directory` on Linux (and legacy Windows `profiles/<id>` folders so existing
+/// DPAPI-encrypted sessions stay signed in), or `profile_identifier` (the persisted
+/// v4 UUID) on new Windows profiles and macOS >= 14.
 fn apply_isolation<'a>(
     builder: WebviewWindowBuilder<'a, tauri::Wry, tauri::AppHandle<tauri::Wry>>,
     account: &Account,
@@ -1931,14 +1935,23 @@ fn apply_isolation<'a>(
         return builder;
     }
 
-    #[cfg(any(target_os = "linux", windows))]
+    #[cfg(target_os = "linux")]
     {
-        let _ = app;
         if let Ok(dir) = accounts::profile_dir(app, &account.id) {
             let _ = std::fs::create_dir_all(&dir);
             return builder.data_directory(dir);
         }
         builder
+    }
+    #[cfg(windows)]
+    {
+        if accounts::has_legacy_profile_dir(app, &account.id) {
+            if let Ok(dir) = accounts::profile_dir(app, &account.id) {
+                return builder.data_directory(dir);
+            }
+        }
+        let uuid = account.store_uuid.unwrap_or_else(accounts::gen_store_uuid);
+        builder.profile_identifier(uuid)
     }
     #[cfg(target_os = "macos")]
     {
@@ -1946,7 +1959,7 @@ fn apply_isolation<'a>(
         // Non-default accounts carry a persisted, non-nil v4 UUID. Fall back to a
         // freshly generated non-nil UUID rather than risk the nil-UUID exception.
         let uuid = account.store_uuid.unwrap_or_else(accounts::gen_store_uuid);
-        builder.data_store_identifier(uuid)
+        builder.profile_identifier(uuid)
     }
     #[cfg(not(any(target_os = "linux", windows, target_os = "macos")))]
     {
@@ -1956,13 +1969,13 @@ fn apply_isolation<'a>(
 }
 
 /// Whether the platform can isolate additional accounts. macOS needs >= 14 for
-/// `data_store_identifier`. Linux/Windows always can. Returns an `Err` message
+/// `profile_identifier`. Linux/Windows always can. Returns an `Err` message
 /// suitable for surfacing in the Accounts UI.
 pub fn ensure_isolation_supported() -> Result<(), String> {
     #[cfg(target_os = "macos")]
     {
         use objc2_foundation::{NSOperatingSystemVersion, NSProcessInfo};
-        // data_store_identifier requires macOS >= 14.
+        // profile_identifier requires macOS >= 14.
         let required = NSOperatingSystemVersion {
             majorVersion: 14,
             minorVersion: 0,
