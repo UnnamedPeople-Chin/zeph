@@ -120,8 +120,19 @@
       document.documentElement.setAttribute("data-wr-idle", "on");
     }, num(cfg.idle.secs, 5, 3600) * 1000);
   }
+  // A mouse crossing the window fires thousands of these; one rearm every
+  // ARM_EVERY_MS is plenty to keep the idle timer from running out.
+  var ARM_EVERY_MS = 250, lastArm = 0;
   ["mousemove", "mousedown", "keydown", "wheel", "touchstart"].forEach(function (ev) {
-    window.addEventListener(ev, function () { if (cfg.on && cfg.idle.on) armIdle(); }, true);
+    window.addEventListener(ev, function () {
+      if (!cfg.on || !cfg.idle.on) return;
+      if (ev === "mousemove") {
+        var now = Date.now();
+        if (now - lastArm < ARM_EVERY_MS) return;
+        lastArm = now;
+      }
+      armIdle();
+    }, true);
   });
   document.addEventListener("visibilitychange", function () {
     if (document.hidden && cfg.on && cfg.idle.on) document.documentElement.setAttribute("data-wr-idle", "on");
@@ -150,7 +161,7 @@
   var PANEL_CSS =
     "*{box-sizing:border-box}[hidden]{display:none!important}" +
     ".panel{position:fixed;inset-inline-end:12px;top:12px;z-index:2147483647;display:flex;flex-direction:column;width:360px;max-width:calc(100vw - 24px);max-height:calc(100vh - 24px);overflow:hidden;color-scheme:var(--zeph-scheme,light dark);background:var(--zeph-panel,var(--zeph-card,light-dark(#fff,#131e31)));backdrop-filter:var(--zeph-blur,none);color:var(--zeph-fg,light-dark(#101b2d,#e8eef8));border:1px solid var(--zeph-line,light-dark(#d3deec,#24344e));border-radius:var(--zeph-radius,14px);box-shadow:0 12px 40px #0006;font:400 14px/1.4 system-ui,-apple-system,BlinkMacSystemFont,\"Segoe UI\",Roboto,sans-serif;text-align:start;-webkit-font-smoothing:antialiased}" +
-    ".head{display:flex;align-items:center;gap:4px;flex:none;padding:10px 10px 10px 16px;font-weight:600;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none}.head:active{cursor:grabbing}.head>span{margin-inline-start:6px}.head span{flex:1}[dir=rtl] .head{padding:10px 16px 10px 10px}" +
+    ".head{display:flex;align-items:center;gap:4px;flex:none;padding-block:10px;padding-inline:16px 10px;font-weight:600;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none}.head:active{cursor:grabbing}.head>span{margin-inline-start:6px}.head span{flex:1}.head:focus-visible{outline:2px solid var(--zeph-ink,light-dark(#0b6580,#22d3ee));outline-offset:-2px}" +
     "svg{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}" +
     ".head svg,.row>svg{color:var(--zeph-dim,light-dark(#51617a,#a3b3cb))}" +
     "button{font:inherit;color:inherit;border:0;cursor:pointer}" +
@@ -166,7 +177,7 @@
     ".sw{position:relative;flex:none;width:42px;height:24px;padding:0;border-radius:12px;background:var(--zeph-off,#71829b);transition:background-color .12s}" +
     ".sw::after{content:'';position:absolute;top:3px;inset-inline-start:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .15s ease-out}" +
     ".sw[aria-checked=true]{background:var(--zeph-fill,light-dark(#0891b2,#22d3ee))}.sw[aria-checked=true]::after{background:#0b1220;transform:translateX(18px)}[dir=rtl] .sw[aria-checked=true]::after{transform:translateX(-18px)}" +
-    ".amt{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;align-items:center;padding:2px 12px 12px 38px;font-size:12px;color:var(--zeph-dim,light-dark(#51617a,#a3b3cb))}[dir=rtl] .amt{padding:2px 38px 12px 12px}.amt input{width:100%;margin:0;accent-color:var(--zeph-fill,#0891b2)}" +
+    ".amt{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;align-items:center;padding-block:2px 12px;padding-inline:38px 12px;font-size:12px;color:var(--zeph-dim,light-dark(#51617a,#a3b3cb))}.amt input{width:100%;margin:0;accent-color:var(--zeph-fill,#0891b2)}" +
     "button:focus-visible,input:focus-visible{outline:2px solid var(--zeph-ink,light-dark(#0b6580,#22d3ee));outline-offset:2px}" +
     "@media(hover:hover){.close:hover,.row:not(.main):hover{background:var(--zeph-hover,light-dark(#e2eaf5,#1b2940))}.value:hover{background:color-mix(in srgb,var(--zeph-fill,#22d3ee) 16%,transparent)}}" +
     "@media(forced-colors:active){.sw{border:1px solid ButtonText}.sw::after{background:ButtonText}.sw[aria-checked=true]{background:Highlight}}" +
@@ -236,8 +247,9 @@
       p.setAttribute("data-folded", String(folded));
       ["aria-label", "title"].forEach(function (k) { fold.setAttribute(k, L(folded ? "unfold" : "fold")); });
     });
-    var head = el("div", { "class": "head", title: L("move") }, [icon("title"), el("span", { text: L("title") }), fold, x]);
+    var head = el("div", { "class": "head", title: L("move"), tabindex: "0", "aria-label": L("move") }, [icon("title"), el("span", { text: L("title") }), fold, x]);
     head.addEventListener("pointerdown", function (e) { if (!e.button && !e.target.closest("button")) drag(head, e); });
+    head.addEventListener("keydown", nudge);
     p.appendChild(head);
 
     var body = el("div", { "class": "body" }), hint = el("small");
@@ -290,6 +302,22 @@
     if (cfg.pos.x < 0) return;
     var p = inside(cfg.pos);
     panel.style.inset = p.y + "px auto auto " + p.x + "px";
+  }
+  // The pointer drag needs a mouse; the arrow keys move the same panel for
+  // anyone on a keyboard. Shift takes bigger steps.
+  var NUDGE_STEP = 16;
+  function nudge(e) {
+    var dx = 0, dy = 0, step = e.shiftKey ? NUDGE_STEP * 4 : NUDGE_STEP;
+    if (e.key === "ArrowLeft") dx = -step;
+    else if (e.key === "ArrowRight") dx = step;
+    else if (e.key === "ArrowUp") dy = -step;
+    else if (e.key === "ArrowDown") dy = step;
+    else return false;
+    e.preventDefault();
+    var base = inside(cfg.pos.x < 0 ? { x: 12, y: 12 } : cfg.pos);
+    cfg.pos = inside({ x: base.x + dx, y: base.y + dy });
+    place(); save();
+    return true;
   }
   function drag(head, e) {
     var r = panel.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
