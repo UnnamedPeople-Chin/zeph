@@ -84,6 +84,11 @@ unless your GitHub account is new: then a maintainer has to start them for your
 first pull request. Features and fixes are squash-merged, so the pull request
 title becomes the commit subject: write it in the format above.
 
+If a review requests changes and there is no update after 24 hours, a maintainer
+may finish the remaining edits on your pull request branch (or in a follow-up
+commit) so it can be merged without stalling. Your credit stays the same: you
+remain the commit author and are named in the changelog and release notes.
+
 ## Credit
 
 - **Your commits stay yours.** A squash merge keeps you as the author, and the maintainer shows as the one who merged it.
