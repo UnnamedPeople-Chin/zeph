@@ -622,6 +622,7 @@
     } catch (e) {}
     function apply(on) {
       soundOn = on !== false;
+      window.__zephSound = soundOn;
       for (var i = 0; i < alertAudios.length; i++) {
         var el = alertAudios[i];
         if (el.loop) continue;
@@ -1736,7 +1737,6 @@
         document.querySelector('[data-testid="media-caption-input-container"]') ||
         document.querySelector('[data-testid="media-editor"]') ||
         document.querySelector('[data-animate-modal-body="true"]') ||
-        document.querySelector('span[data-icon="send"]') ||
         document.querySelector('span[data-icon="media-cancel"]')
       );
     };

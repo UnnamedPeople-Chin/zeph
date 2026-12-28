@@ -31,7 +31,7 @@
     "div{align-items:center;padding:4px;border:1px solid var(--zeph-line,#d3deec);border-radius:var(--zeph-pill,18px);background:#fff;background:var(--zeph-panel,var(--zeph-card,#fff));backdrop-filter:var(--zeph-blur,none);box-shadow:0 2px 8px #0003}" +
     "button{border:0;box-shadow:none}button:disabled{opacity:.6;cursor:default}" +
     "select{min-height:28px;max-width:180px;padding:0 6px;border:0;border-radius:var(--zeph-pill,14px);background:#e2eaf5;background:var(--zeph-hover,#e2eaf5);color:#101b2d;color:var(--zeph-fg,#101b2d);font:600 12px/1 system-ui,-apple-system,\"Segoe UI\",Roboto,sans-serif;cursor:pointer}" +
-    "select:focus-visible{outline:2px solid var(--zeph-ink,#0891b2);outline-offset:2px}option{background:#fff;background:var(--zeph-card,#fff)}" +
+    "select:focus-visible{outline:2px solid var(--zeph-ink,#0891b2);outline-offset:2px}option{background:#fff;background:var(--zeph-card,#fff)}option{color:#101b2d;color:var(--zeph-fg,#101b2d)}" +
     "p{margin:0;padding:0 8px;max-width:360px;font:400 12px/1.4 system-ui,-apple-system,\"Segoe UI\",Roboto,sans-serif;color:#101b2d;color:var(--zeph-fg,#101b2d)}p:empty{display:none}";
   // The host is the box itself, so the privacy blur can cover it like a chat.
   var PANEL_CSS =
@@ -104,7 +104,9 @@
       old.style.cssText = "margin:6px 0 4px;padding-top:6px;border-top:1px solid color-mix(in srgb,currentColor 25%,transparent);white-space:pre-wrap;overflow-wrap:anywhere;user-select:text";
       box.after(old);
     }
+    old.setAttribute("role", failed ? "alert" : "status");
     old.style.fontStyle = failed ? "italic" : "";
+    old.style.fontWeight = failed ? "600" : "";
     old.textContent = text;
   }
   function translate(bubble) {
@@ -128,7 +130,9 @@
   function linesFrom(first) {
     var all = Array.prototype.slice.call(document.querySelectorAll("#main .message-in, #main .message-out"));
     var lines = [], size = 0, cut = false;
-    for (var i = all.length - 1; i >= Math.max(0, all.indexOf(first)); i--) {
+    var from = all.indexOf(first);
+    if (from < 0) return { lines: [], cut: false };
+    for (var i = all.length - 1; i >= from; i--) {
       var text = textOf(all[i]).replace(/\s+/g, " ");
       if (!text) continue;
       var info = all[i].querySelector("[data-pre-plain-text]");
@@ -161,11 +165,28 @@
       panel.close.addEventListener("click", closePanel);
       var copyTimer = 0;
       panel.copy.addEventListener("click", function () {
-        navigator.clipboard.writeText(panel.text.textContent).then(function () {
+        var text = panel.text.textContent;
+        var ok = function () {
           clearTimeout(copyTimer);
           panel.copy.textContent = L("copied");
           copyTimer = setTimeout(function () { panel.copy.textContent = L("copy"); }, 2000);
-        }, function () {});
+        };
+        var fail = function () {
+          try {
+            var ta = document.createElement("textarea");
+            ta.value = text;
+            ta.style.cssText = "position:fixed;opacity:0";
+            document.body.append(ta);
+            ta.select();
+            var copied = document.execCommand("copy");
+            ta.remove();
+            if (copied) { ok(); return; }
+          } catch (e) {}
+          panel.note.textContent = L("copy") + " — " + L("close");
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(ok, fail);
+        } else { fail(); }
       });
       document.documentElement.append(h);
     }
@@ -217,8 +238,9 @@
         bar.append(b);
         return b;
       };
-      button = add("Alt+T", translate);
-      sumButton = add("Alt+S", summarize);
+      var isMac = /Mac/.test(navigator.platform || "");
+      button = add(isMac ? "" : "Alt+T", translate);
+      sumButton = add(isMac ? "" : "Alt+S", summarize);
       sumButton.textContent = L("sum");
       // Keeps the cursor in the message being written.
       bar.addEventListener("mousedown", function (e) { e.preventDefault(); });
@@ -255,7 +277,7 @@
     root.querySelector("style").textContent = DRAFT_CSS;
     typed = { host: h, go: root.querySelector("button"), to: root.querySelector("select"), note: root.querySelector("p"), busy: false };
     typed.go.textContent = L("into");
-    typed.go.title = "Alt+Shift+T";
+    if (!/Mac/.test(navigator.platform || "")) typed.go.title = "Alt+Shift+T";
     typed.to.setAttribute("aria-label", L("lang"));
     var names = new Intl.DisplayNames([window.__WR_LANG || "pt-BR"], { type: "language" });
     INTO.forEach(function (code) {
@@ -348,7 +370,7 @@
   });
   function away() { pointed = null; hide(); }
   document.addEventListener("scroll", away, true);
-  document.documentElement && document.documentElement.addEventListener("mouseleave", away);
+  document.addEventListener("mouseleave", away);
   window.addEventListener("resize", function () { away(); placeDraft(); });
   // WhatsApp must not type or act on keys meant for the panel; on `window`, this
   // comes before its own listeners.
