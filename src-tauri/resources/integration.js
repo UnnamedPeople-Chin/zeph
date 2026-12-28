@@ -7,7 +7,7 @@
   function call(cmd, args) { var t=window.__TAURI__;if(!t||!t.core)return Promise.resolve(null);return t.core.invoke(cmd, args).catch(function () { return null; }); }
   function button(text, fn) { var b=document.createElement("button");b.type="button";b.textContent=text;b.addEventListener("click",function(e){e.stopPropagation();fn();});return b; }
   function openPanel() { if(menu.open)menu.close();call("open_app_panel"); }
-  function positionMenu(){var r=accountButton.getBoundingClientRect(),below=Math.max(0,innerHeight-12-r.bottom-8),above=Math.max(0,r.top-20),natural=menu.scrollHeight+2,down=below>=natural||below>=above;menu.style.maxHeight=Math.max(40,Math.min(innerHeight-24,down?below:above))+"px";var height=menu.offsetHeight;menu.style.top=Math.max(12,Math.min(down?r.bottom+8:r.top-height-8,innerHeight-height-12))+"px";menu.style.left=Math.max(12,Math.min(r.left,innerWidth-menu.offsetWidth-12))+"px";}
+  function positionMenu(){var r=accountButton.getBoundingClientRect(),below=Math.max(0,innerHeight-12-r.bottom-8),above=Math.max(0,r.top-20),natural=menu.scrollHeight+2,down=below>=natural||below>=above;menu.style.maxHeight=Math.max(40,Math.min(innerHeight-24,down?below:above))+"px";var height=menu.offsetHeight;menu.style.top=Math.max(12,Math.min(down?r.bottom+8:r.top-height-8,innerHeight-height-12))+"px";var edge=document.documentElement.dir==="rtl"?r.right-menu.offsetWidth:r.left;menu.style.left=Math.max(12,Math.min(edge,innerWidth-menu.offsetWidth-12))+"px";}
 
   function draw() {
     if(!accountButton)return;
@@ -64,7 +64,7 @@
       .bar>.account{position:relative;gap:6px;border-radius:20px}
       .account-name{max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
       :host([data-compact="true"]) .account-name{display:none}
-      .badge{flex:none;min-width:16px;height:16px;padding:0 4px;border-radius:9px;background:var(--zeph-accent,#06b6d4);color:#0a0a0a;font:10px/16px system-ui;text-align:center}
+      .badge{flex:none;min-width:16px;height:16px;padding:0 4px;border-radius:9px;background:var(--zeph-accent,#06b6d4);color:#0a0a0a;font:11px/16px system-ui;font-variant-numeric:tabular-nums;text-align:center}
       :host([data-compact="true"]) .badge{position:absolute;inset-inline-end:0;top:0}
       [hidden]{display:none!important}svg{width:24px;height:24px;flex:none;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
       dialog{color:var(--zeph-fg,light-dark(#101b2d,#e8eef8));background:var(--zeph-panel,var(--zeph-card,light-dark(#fff,#131e31)));backdrop-filter:var(--zeph-blur,none);border:1px solid #8884;border-radius:12px;box-shadow:0 8px 28px #0005;width:320px;max-width:calc(100vw - 24px);max-height:calc(100vh - 24px);overflow:auto;overscroll-behavior:contain;padding:12px 6px 6px;inset:auto;margin:0;scrollbar-width:thin;scrollbar-color:rgba(134,150,160,.45) transparent}

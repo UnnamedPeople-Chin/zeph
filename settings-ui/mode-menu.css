@@ -49,9 +49,9 @@ button[aria-disabled=true]:focus{background:transparent}
 .face{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;overflow:hidden;font-size:13px;font-weight:600}
 .face img{width:100%;height:100%;object-fit:cover}
 .badge{min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--accent);color:var(--on-accent);font-size:11px;line-height:20px;font-weight:700;font-variant-numeric:tabular-nums;text-align:center}
-#modes{display:grid;grid-template-columns:repeat(4,minmax(max-content,1fr));gap:2px}
+#modes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px}
 #modes button{display:flex;flex-direction:column;align-items:center;gap:3px;margin:0;padding:8px 2px 6px}
-#modes .name{max-width:100%;font-size:12px}
+#modes .name{max-width:100%;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 [data-tint="0"]{background:var(--t0-bg);color:var(--t0-fg)}
 [data-tint="1"]{background:var(--t1-bg);color:var(--t1-fg)}
 [data-tint="2"]{background:var(--t2-bg);color:var(--t2-fg)}

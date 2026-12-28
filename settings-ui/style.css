@@ -272,8 +272,8 @@ button.result:focus-visible { outline-offset: -3px; }
 :is(.accent-card, .nav-style-card):has(input:checked) { border-color: var(--accent-text); }
 :is(.accent-card, .nav-style-card):has(input:checked)::after { content: ""; position: absolute; inset-inline-end: 12px; bottom: 15px; width: 12px; height: 6px; border: solid var(--accent-text); border-width: 0 0 2.5px 2.5px; transform: rotate(-45deg); }
 :is(.accent-card, .nav-style-card):has(input:focus-visible) { outline: 2px solid var(--accent-text); outline-offset: 2px; }
-.accent-name, .nav-card-title { font-weight: 600; line-height: 1.3; padding-inline-end: 18px; }
-.nav-card-sub { font-size: 12px; line-height: 1.4; color: var(--dim); overflow-wrap: anywhere; padding-inline-end: 18px; }
+.accent-name, .nav-card-title { font-weight: 600; line-height: 1.3; padding-inline-end: 24px; }
+.nav-card-sub { font-size: 12px; line-height: 1.4; color: var(--dim); overflow-wrap: anywhere; padding-inline-end: 24px; }
 .nav-wireframe { display: flex; width: 100%; aspect-ratio: 5 / 2; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--card); margin-bottom: 4px; pointer-events: none; }
 .wf-sidebar { width: 34%; border-inline-end: 1px solid var(--border); background: var(--hover); }
 .wf-chat { flex: 1; }
@@ -315,13 +315,12 @@ button.result:focus-visible { outline-offset: -3px; }
 .upd-panel[data-tone="ok"] .upd-badge { background: var(--hover); }
 .upd-panel[data-tone="error"] .upd-badge { background: var(--danger-bg); }
 .upd-panel[data-tone="error"] .wave-mark { stroke: #fff; }
-.upd-badge::after { content: ""; position: absolute; right: -5px; bottom: -5px; display: none; place-items: center; width: 20px; height: 20px; border: 3px solid var(--card); border-radius: 50%; box-sizing: border-box; font: 700 10px/1 system-ui, sans-serif; }
+.upd-badge::after { content: ""; position: absolute; inset-inline-end: -5px; bottom: -5px; display: none; place-items: center; width: 20px; height: 20px; border: 3px solid var(--card); border-radius: 50%; box-sizing: border-box; font: 700 10px/1 system-ui, sans-serif; }
 .upd-panel[data-tone="ok"] .upd-badge::after { content: "\2713"; display: grid; background: var(--green); color: var(--on-green); }
 .upd-panel[data-tone="new"] .upd-badge::after { display: block; width: 16px; height: 16px; background: var(--accent); animation: upd-ping calc(var(--motion-loop) * 1.5) ease-out infinite; }
 @keyframes upd-ping { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent); } to { box-shadow: 0 0 0 10px transparent; } }
 .wave-mark.is-progress path { stroke-dasharray: 1; stroke-dashoffset: calc(1 - var(--p, 0)); transition: stroke-dashoffset var(--motion-move) var(--motion-ease); }
-.upd-panel progress { width: 100%; height: 6px; accent-color: var(--accent); margin: 18px 0 2px; border-radius: 99px; overflow: hidden; }
-.upd-panel progress[value] { appearance: none; border: 0; background: var(--hover); }
+.upd-panel progress { appearance: none; width: 100%; height: 6px; border: 0; background: var(--hover); accent-color: var(--accent); margin: 18px 0 2px; border-radius: 99px; overflow: hidden; }
 .upd-panel progress[value]::-webkit-progress-bar { background: var(--hover); border-radius: 99px; }
 .upd-panel progress[value]::-webkit-progress-value { background: var(--accent); border-radius: 99px; transition: width var(--motion-move) var(--motion-ease); }
 .upd-panel progress[value]::-moz-progress-bar { background: var(--accent); border-radius: 99px; }
@@ -399,6 +398,9 @@ button.result:focus-visible { outline-offset: -3px; }
   .back-button span { display: none; }
   button.back-button { width: 40px; padding: 0; justify-content: center; }
 }
+@media (max-width: 720px) {
+  .backdrop-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 @media (max-width: 560px) {
   .settings-nav { grid-template-columns: repeat(3, minmax(0, 1fr)); padding-block: 12px; }
   .settings-nav a { flex-direction: row; min-height: 40px; }
@@ -417,6 +419,9 @@ button.result:focus-visible { outline-offset: -3px; }
 }
 @media (max-width: 420px) {
   .settings-nav .icon { display: none; }
+}
+@media (max-width: 360px) {
+  .settings-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 /* Short windows: let the header scroll away instead of squeezing the page. */
 @media (max-height: 480px) {
