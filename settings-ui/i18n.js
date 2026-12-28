@@ -618,6 +618,14 @@
     "Links de sites e e-mails abrem no Zeph.": "Links from websites and emails open in Zeph.",
     "Links de sites e e-mails abrem em {0}. Escolha o Zeph para abri-los aqui.": "Links from websites and emails open in {0}. Choose Zeph to open them here.",
     "Escolha o Zeph para abrir aqui os links de sites e e-mails.": "Choose Zeph to open links from websites and emails here.",
+    "Nenhuma resposta rápida ainda": "No quick replies yet",
+    "Crie uma resposta rápida para reenviar um texto pronto em qualquer conversa.": "Create a quick reply to send a ready-made text in any chat.",
+    "Nenhuma extensão adicionada": "No extensions added",
+    "Adicione a pasta de uma extensão já extraída para usá-la nas contas.": "Add the folder of an extension you already unzipped to use it in your accounts.",
+    "Traduzir a conversa aberta": "Translate the open chat",
+    "Resumir a conversa aberta": "Summarize the open chat",
+    "Traduzir e resumir a conversa aberta": "Translate and summarize the open chat",
+    "Funciona quando um serviço de tradução por IA está configurado.": "Works when an AI translation service is set up.",
   };
 
 
@@ -1214,6 +1222,14 @@
     "Links de sites e e-mails abrem no Zeph.": "Los enlaces de sitios web y correos se abren en Zeph.",
     "Links de sites e e-mails abrem em {0}. Escolha o Zeph para abri-los aqui.": "Los enlaces de sitios web y correos se abren en {0}. Elige Zeph para abrirlos aquí.",
     "Escolha o Zeph para abrir aqui os links de sites e e-mails.": "Elige Zeph para abrir aquí los enlaces de sitios web y correos.",
+    "Nenhuma resposta rápida ainda": "Aún no hay respuestas rápidas",
+    "Crie uma resposta rápida para reenviar um texto pronto em qualquer conversa.": "Crea una respuesta rápida para enviar un texto listo en cualquier chat.",
+    "Nenhuma extensão adicionada": "Ninguna extensión añadida",
+    "Adicione a pasta de uma extensão já extraída para usá-la nas contas.": "Añade la carpeta de una extensión ya descomprimida para usarla en tus cuentas.",
+    "Traduzir a conversa aberta": "Traducir el chat abierto",
+    "Resumir a conversa aberta": "Resumir el chat abierto",
+    "Traduzir e resumir a conversa aberta": "Traducir y resumir el chat abierto",
+    "Funciona quando um serviço de tradução por IA está configurado.": "Funciona cuando hay un servicio de traducción con IA configurado.",
   };
 
   // Arabic and Indonesian; a key missing here falls back to English.
@@ -1808,6 +1824,14 @@
     "Links de sites e e-mails abrem no Zeph.": "تُفتح روابط المواقع والبريد في Zeph.",
     "Links de sites e e-mails abrem em {0}. Escolha o Zeph para abri-los aqui.": "تُفتح روابط المواقع والبريد في {0}. اختر Zeph لفتحها هنا.",
     "Escolha o Zeph para abrir aqui os links de sites e e-mails.": "اختر Zeph لفتح روابط المواقع والبريد هنا.",
+    "Nenhuma resposta rápida ainda": "لا توجد ردود سريعة بعد",
+    "Crie uma resposta rápida para reenviar um texto pronto em qualquer conversa.": "أنشئ ردًا سريعًا لإرسال نص جاهز في أي محادثة.",
+    "Nenhuma extensão adicionada": "لم تُضف أي إضافة",
+    "Adicione a pasta de uma extensão já extraída para usá-la nas contas.": "أضف مجلد إضافة فككت ضغطها بالفعل لاستخدامها في حساباتك.",
+    "Traduzir a conversa aberta": "ترجمة المحادثة المفتوحة",
+    "Resumir a conversa aberta": "تلخيص المحادثة المفتوحة",
+    "Traduzir e resumir a conversa aberta": "ترجمة المحادثة المفتوحة وتلخيصها",
+    "Funciona quando um serviço de tradução por IA está configurado.": "يعمل عند إعداد خدمة ترجمة بالذكاء الاصطناعي.",
   };
 
   var ID = {
@@ -2401,6 +2425,14 @@
     "Links de sites e e-mails abrem no Zeph.": "Tautan dari situs web dan email terbuka di Zeph.",
     "Links de sites e e-mails abrem em {0}. Escolha o Zeph para abri-los aqui.": "Tautan dari situs web dan email terbuka di {0}. Pilih Zeph untuk membukanya di sini.",
     "Escolha o Zeph para abrir aqui os links de sites e e-mails.": "Pilih Zeph untuk membuka tautan dari situs web dan email di sini.",
+    "Nenhuma resposta rápida ainda": "Belum ada balasan cepat",
+    "Crie uma resposta rápida para reenviar um texto pronto em qualquer conversa.": "Buat balasan cepat untuk mengirim teks siap pakai di percakapan mana pun.",
+    "Nenhuma extensão adicionada": "Belum ada ekstensi",
+    "Adicione a pasta de uma extensão já extraída para usá-la nas contas.": "Tambahkan folder ekstensi yang sudah diekstrak untuk memakainya di akun Anda.",
+    "Traduzir a conversa aberta": "Terjemahkan percakapan yang terbuka",
+    "Resumir a conversa aberta": "Ringkas percakapan yang terbuka",
+    "Traduzir e resumir a conversa aberta": "Terjemahkan dan ringkas percakapan yang terbuka",
+    "Funciona quando um serviço de tradução por IA está configurado.": "Berfungsi saat layanan terjemahan AI sudah diatur.",
   };
 
   var TABLES = { en: EN, es: ES, ar: AR, id: ID };
