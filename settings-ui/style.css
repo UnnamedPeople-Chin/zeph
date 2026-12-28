@@ -376,7 +376,7 @@ button.result:focus-visible { outline-offset: -3px; }
 .note { font-size: 13px; color: var(--accent-text); min-width: 0; overflow-wrap: anywhere; }
 .note:empty { width: 0; margin-inline-end: -12px; }
 .note:not(:empty) + .save-hint { display: none; }
-.note[data-tone="error"] { color: var(--danger); }
+.note[data-tone="error"], .group-note[data-tone="error"] { color: var(--danger); }
 .note[data-tone="warn"] { color: var(--warn); }
 .save-hint { font-size: 13px; color: var(--dim); min-width: 0; }
 

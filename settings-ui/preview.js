@@ -130,6 +130,7 @@
       node.classList.toggle("is-pixels", zoom >= 3);
     } else view.node.style.zoom = String(zoom);
     $("pv-zoom-reset").textContent = Math.round(zoom * 100) + "%";
+    $("pv-zoom-reset").setAttribute("aria-label", trText("Tamanho real") + " (" + Math.round(zoom * 100) + "%)");
     $("pv-zoom-fit").setAttribute("aria-pressed", String(fitted));
     const stage = $("pv-stage");
     stage.classList.toggle("can-pan", payload.content_type === "image" && (stage.scrollWidth > stage.clientWidth + 1 || stage.scrollHeight > stage.clientHeight + 1));
@@ -480,7 +481,9 @@
       const top = el("thead");
       top.appendChild(head);
       table.append(top, body);
-      box.append(el("h2", "", trText("Conteúdo do arquivo ZIP")), table);
+      const wrap = el("div", "pv-table-wrap");
+      wrap.append(table);
+      box.append(el("h2", "", trText("Conteúdo do arquivo ZIP")), wrap);
       stage.appendChild(box);
     },
   };
@@ -556,7 +559,9 @@
     $("pv-meta").textContent = "";
     const stage = $("pv-stage");
     stage.className = "pv-stage";
-    stage.replaceChildren(el("div", "pv-loading"));
+    const loading = el("div", "pv-loading");
+    loading.append(el("span", "sr-only", trText("Carregando…")));
+    stage.replaceChildren(loading);
     stage.setAttribute("aria-busy", "true");
     try {
       const p = await invoke("get_preview_data");
@@ -573,7 +578,14 @@
     } catch (e) {
       if (turn !== loads) return;
       $("pv-name").textContent = trText("Não foi possível abrir");
-      stage.replaceChildren(card(trText("Não foi possível abrir"), String(e && e.message ? e.message : e)));
+      const errCard = card(trText("Não foi possível abrir"), String(e && e.message ? e.message : e));
+      const retryRow = el("div", "pv-card-actions");
+      const retryBtn = el("button", "pv-btn", trText("Tentar novamente"));
+      retryBtn.type = "button";
+      retryBtn.addEventListener("click", loadPreview);
+      retryRow.append(retryBtn);
+      errCard.append(retryRow);
+      stage.replaceChildren(errCard);
     }
     stage.removeAttribute("aria-busy");
     if (document.activeElement === document.body) stage.focus({ preventScroll: true });
@@ -675,8 +687,20 @@
     let copyTimer = 0;
     on("pv-copy", async () => {
       const button = $("pv-copy");
+      const text = payload.raw !== undefined ? payload.raw : payload.text || "";
       try {
-        await navigator.clipboard.writeText(payload.raw !== undefined ? payload.raw : payload.text || "");
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+        } else {
+          const ta = document.createElement("textarea");
+          ta.value = text;
+          ta.style.cssText = "position:fixed;opacity:0";
+          document.body.append(ta);
+          ta.select();
+          const ok = document.execCommand("copy");
+          ta.remove();
+          if (!ok) throw new Error(trText("Não foi possível copiar."));
+        }
         clearTimeout(copyTimer);
         label(button, trText("Copiado ✓"));
         copyTimer = setTimeout(() => label(button, trText("Copiar texto")), 2000);

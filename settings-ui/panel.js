@@ -15,7 +15,8 @@
   back.onclick=close;
   // Esc on an open list only closes that list. Engines without :open throw here.
   const listOpen=()=>{try{return !!document.querySelector("select:open");}catch{return false;}};
-  document.addEventListener("keydown",e=>{if(e.key==="Escape" && !listOpen() && !document.querySelector('.dlg-backdrop,dialog[open],.account-actions[data-open=true]') && !e.defaultPrevented){e.preventDefault();close();}});
+  const hasDraft=()=>{const ids=["lock_pw1","ai_key","new_account_name"];return ids.some(id=>{const el=document.getElementById(id);return el&&el.offsetParent!==null&&el.value.trim().length>0;});};
+  document.addEventListener("keydown",e=>{if(e.key==="Escape" && !listOpen() && !hasDraft() && !document.querySelector('.dlg-backdrop,dialog[open],.account-actions[data-open=true]') && !e.defaultPrevented){e.preventDefault();close();}});
   const names={pending:"Aguardando envio",submitted:"Enviada ao Windows; exibição não confirmada",failed:"Falha no envio",suppressed:"Não enviada",activated:"Aviso aberto",dismissed:"Aviso encerrado"};
   const reasons={locked:"Aplicativo bloqueado",notifications_disabled:"Notificações desativadas",foreground_disabled:"Avisos em primeiro plano desativados",active_chat_disabled:"Conversa ativa",muted:"Conversa silenciada",mute_state_unknown:"Silenciamento não confirmado",windows_rejected:"Windows recusou o envio"};
   function row(title,text){const r=document.createElement("div");r.className="row";const t=document.createElement("span");t.className="row-text";const strong=document.createElement("span");strong.className="row-title";strong.textContent=title;const small=document.createElement("span");small.className="row-subtitle";small.textContent=text;t.append(strong,small);r.appendChild(t);return r;}

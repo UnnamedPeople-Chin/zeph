@@ -107,7 +107,7 @@
   <span class="row-text"><span class="row-title">Som do aviso</span>
     <span class="row-subtitle" id="notification_sound_file_subtitle">Som padrão do Windows</span></span>
   <div class="hotkey-row">
-    <button type="button" id="choose_notification_sound" class="secondary">Escolher som…</button>
+    <button type="button" id="choose_notification_sound" class="secondary" aria-describedby="notification_sound_file_subtitle">Escolher som…</button>
     <button type="button" id="reset_notification_sound" class="secondary">Restaurar padrão</button>
   </div>
 </div>
@@ -239,7 +239,7 @@
               </label>
             </fieldset>
             <div class="hotkey-row" id="custom_logo_row" hidden>
-              <button type="button" id="choose_icon" class="secondary">Escolher PNG…</button>
+              <button type="button" id="choose_icon" class="secondary" aria-describedby="icon_note">Escolher PNG…</button>
               <p class="group-note" id="icon_note">Imagem PNG quadrada, de 32 a 1024 px e até 5 MB. Vale para o aplicativo todo; a bandeja não muda. No Linux com Wayland, o ícone da janela vem do arquivo .desktop e não muda.</p>
             </div>
           </div>
@@ -255,7 +255,7 @@
           <label class="row sub" id="wordmark_text_row" hidden>
             <span class="row-text"><span class="row-title">Seu nome</span>
               <span class="row-subtitle">Até 20 caracteres. Vazio mostra WhatsApp.</span></span>
-            <input type="text" id="wordmark_text" maxlength="20" autocomplete="off" spellcheck="false" />
+            <input type="text" id="wordmark_text" maxlength="20" placeholder="WhatsApp" autocomplete="off" spellcheck="false" />
           </label>
         </div>
         <h3>Janela e idioma</h3>
@@ -486,7 +486,7 @@
             <span class="row-text"><span class="row-title">Pasta de downloads</span>
               <span class="row-subtitle" id="download_dir_subtitle">Pasta Downloads do sistema</span></span>
             <div class="hotkey-row">
-              <button type="button" id="choose_download_dir" class="secondary">Escolher pasta…</button>
+              <button type="button" id="choose_download_dir" class="secondary" aria-describedby="download_dir_subtitle">Escolher pasta…</button>
               <button type="button" id="reset_download_dir" class="secondary">Restaurar Downloads</button>
             </div>
           </div>
@@ -584,7 +584,7 @@
           <button type="button" id="proxy_discard" class="secondary">Descartar</button>
         </div>
         <p class="group-note">Proxy com usuário e senha não é suportado: os navegadores embutidos não aceitam credenciais por esse caminho. A alteração vale após reiniciar o Zeph.</p>
-        <p id="proxy_restart" class="hotkey-hint" hidden><span>Reinicie o Zeph para aplicar o proxy.</span> <button type="button" id="proxy_restart_btn" class="secondary">Reiniciar agora</button></p>
+        <p id="proxy_restart" class="hotkey-hint" role="status" aria-live="polite" hidden><span>Reinicie o Zeph para aplicar o proxy.</span> <button type="button" id="proxy_restart_btn" class="secondary">Reiniciar agora</button></p>
       </section>
 
       <section class="group" id="sec-extensoes">
@@ -601,7 +601,7 @@
           <div id="extensions-list" class="boxed-list" hidden></div>
           <div class="group-actions"><button type="button" id="extension_add">Adicionar pasta…</button></div>
           <p id="extensions-note" class="group-note note" role="status"></p>
-          <p id="extensions_restart" class="hotkey-hint" hidden><span>Reinicie o Zeph para aplicar as extensões.</span> <button type="button" id="extensions_restart_btn" class="secondary">Reiniciar agora</button></p>
+          <p id="extensions_restart" class="hotkey-hint" role="status" aria-live="polite" hidden><span>Reinicie o Zeph para aplicar as extensões.</span> <button type="button" id="extensions_restart_btn" class="secondary">Reiniciar agora</button></p>
           <p class="group-note">Escolha a pasta da extensão já extraída do ZIP. O Zeph guarda uma cópia: para atualizar, escolha a pasta nova.</p>
           <p class="group-note">O Zeph não tem a barra de botões do Chrome, então uma extensão que depende dela não funciona. As opções de cada extensão são guardadas por conta e abrem para a conta que está na tela.</p>
         </div>
@@ -738,7 +738,7 @@
         </div>
         <details class="report-preview" id="report_preview">
           <summary>Ver o relatório</summary>
-          <pre id="report_text"></pre>
+          <pre id="report_text" tabindex="0" role="region" aria-label="Ver o relatório"></pre>
         </details>
         <p id="report_error" class="hotkey-hint" role="alert" hidden></p>
       </section>

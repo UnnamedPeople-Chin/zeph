@@ -932,8 +932,13 @@
       if (st.obs && typeof st.obs.disconnect === "function") st.obs.disconnect();
       if (st.btn) {
         st.btn.disabled = false;
-        if (typeof st.btn.removeAttribute === "function") st.btn.removeAttribute("data-loading");
-        else if (st.btn.attrs) delete st.btn.attrs["data-loading"];
+        if (typeof st.btn.removeAttribute === "function") {
+          st.btn.removeAttribute("data-loading");
+          st.btn.removeAttribute("aria-busy");
+        } else if (st.btn.attrs) {
+          delete st.btn.attrs["data-loading"];
+          delete st.btn.attrs["aria-busy"];
+        }
       }
     }
 
@@ -1047,6 +1052,7 @@
       clearPendingPreview();
       btn.disabled = true;
       btn.setAttribute("data-loading", "true");
+      btn.setAttribute("aria-busy", "true");
       var state = {
         btn: btn,
         row: row,

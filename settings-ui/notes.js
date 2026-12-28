@@ -94,7 +94,7 @@
       var el;
       if (b.k === "h") { el = doc.createElement("h4"); fill(doc, el, b.c, openProfile); }
       else if (b.k === "p") { el = doc.createElement("p"); fill(doc, el, b.c, openProfile); }
-      else if (b.k === "pre") { el = doc.createElement("pre"); el.textContent = b.s; }
+      else if (b.k === "pre") { el = doc.createElement("pre"); el.tabIndex = 0; el.setAttribute("role", "region"); el.setAttribute("aria-label", "Code"); el.textContent = b.s; }
       else {
         el = doc.createElement("ul");
         b.items.forEach(function (it) { var li = doc.createElement("li"); fill(doc, li, it, openProfile); el.appendChild(li); });
