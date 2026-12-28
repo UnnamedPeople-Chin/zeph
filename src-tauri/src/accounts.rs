@@ -345,28 +345,52 @@ pub fn profile_dir(app: &AppHandle, id: &str) -> tauri::Result<PathBuf> {
     Ok(app.path().app_data_dir()?.join("profiles").join(id))
 }
 
-/// Delete an account's profile directory. No-op (and no error) when it does not
-/// exist. On macOS the per-identifier WKWebsiteDataStore is left to the system.
-#[cfg(not(target_os = "macos"))]
-pub fn delete_profile(app: &AppHandle, id: &str) {
+/// Whether a Windows account still uses a legacy per-account `data_directory`
+/// (`profiles/<id>`). Keeping legacy folders in place avoids invalidating DPAPI
+/// keys and logging existing sessions out.
+#[cfg(windows)]
+pub fn has_legacy_profile_dir(app: &AppHandle, id: &str) -> bool {
+    profile_dir(app, id).is_ok_and(|dir| dir.exists())
+}
+
+/// Delete an account's browsing data store. Removes any legacy `profiles/<id>`
+/// folder on Linux/Windows and, on Windows/macOS, deletes the named profile
+/// associated with `store_uuid`.
+pub async fn delete_profile(app: &AppHandle, id: &str, store_uuid: Option<[u8; 16]>) {
+    #[cfg(not(target_os = "macos"))]
     if let Ok(dir) = profile_dir(app, id) {
-        // WebView2 can still hold files for a moment after its window is
-        // destroyed, so retry briefly instead of leaving an orphaned profile.
-        for attempt in 0..5 {
-            if std::fs::remove_dir_all(&dir).is_ok() || !dir.exists() {
-                return;
-            }
-            if attempt < 4 {
-                std::thread::sleep(std::time::Duration::from_millis(200));
+        if dir.exists() {
+            // WebView2 can still hold files for a moment after its window is
+            // destroyed, so retry briefly instead of leaving an orphaned profile.
+            for attempt in 0..5 {
+                if std::fs::remove_dir_all(&dir).is_ok() || !dir.exists() {
+                    break;
+                }
+                if attempt < 4 {
+                    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+                }
             }
         }
     }
-}
-
-#[cfg(target_os = "macos")]
-pub fn delete_profile(app: &AppHandle, id: &str) {
-    // macOS uses data_store_identifier; the system owns the store. No-op.
-    let _ = (app, id);
+    #[cfg(any(windows, target_os = "macos"))]
+    if let Some(uuid) = store_uuid {
+        for attempt in 0..5 {
+            match app.remove_profile(uuid).await {
+                Ok(()) => break,
+                Err(e) => {
+                    if attempt < 4 {
+                        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+                    } else {
+                        crate::dlog::log(&format!("accounts: failed to remove profile: {e}"));
+                    }
+                }
+            }
+        }
+    }
+    #[cfg(target_os = "linux")]
+    let _ = store_uuid;
+    #[cfg(target_os = "macos")]
+    let _ = id;
 }
 
 // ---------------------------------------------------------------------------
@@ -385,7 +409,13 @@ pub fn load(app: &AppHandle) -> AccountsFile {
         return AccountsFile::default();
     };
     match crate::jsonfile::read::<AccountsFile>(&path) {
-        Loaded::Ok(f) | Loaded::Recovered(f) => ensure_account(f),
+        Loaded::Ok(f) | Loaded::Recovered(f) => {
+            let (file, backfilled) = ensure_account(f);
+            if backfilled {
+                let _ = save(app, &file);
+            }
+            file
+        }
         Loaded::Missing => AccountsFile::default(),
         Loaded::Corrupt => {
             // Defaults will overwrite this on the next save; keep a copy so the
@@ -397,14 +427,22 @@ pub fn load(app: &AppHandle) -> AccountsFile {
 }
 
 /// An empty configuration still needs one profile to display WhatsApp's login.
-/// This creates no authenticated session and never deletes existing profiles.
-fn ensure_account(mut file: AccountsFile) -> AccountsFile {
+/// Non-default accounts also need a persisted `store_uuid` for shared-environment
+/// WebView2/WKWebView named profiles. Returns `(file, backfilled_uuid)`.
+fn ensure_account(mut file: AccountsFile) -> (AccountsFile, bool) {
     if file.accounts.is_empty() {
         file.accounts = AccountsFile::default().accounts;
         file.startup_account = None;
         file.next_seq = file.next_seq.max(1);
     }
-    file
+    let mut backfilled = false;
+    for acct in &mut file.accounts {
+        if acct.id != "default" && acct.store_uuid.is_none() {
+            acct.store_uuid = Some(gen_store_uuid());
+            backfilled = true;
+        }
+    }
+    (file, backfilled)
 }
 
 #[cfg(test)]
@@ -412,16 +450,51 @@ mod empty_account_tests {
     use super::*;
     #[test]
     fn empty_configuration_opens_first_login_profile() {
-        let file = ensure_account(AccountsFile {
+        let (file, backfilled) = ensure_account(AccountsFile {
             accounts: vec![],
             next_seq: 7,
             startup_account: Some("gone".into()),
             mode: Mode::Normal,
         });
+        assert!(!backfilled);
         assert_eq!(file.accounts.len(), 1);
         assert_eq!(startup_account(&file).unwrap().id, "default");
+        assert_eq!(file.accounts[0].store_uuid, None);
         assert_eq!(file.next_seq, 7);
         assert_eq!(file.startup_account, None);
+    }
+
+    #[test]
+    fn ensure_account_backfills_store_uuid_for_non_default_accounts() {
+        let (file, backfilled) = ensure_account(AccountsFile {
+            accounts: vec![
+                Account {
+                    id: "default".into(),
+                    name: "Main".into(),
+                    order: 0,
+                    store_uuid: None,
+                    notifications: true,
+                    color: None,
+                    work: false,
+                },
+                Account {
+                    id: "acct-1".into(),
+                    name: "Work".into(),
+                    order: 1,
+                    store_uuid: None,
+                    notifications: true,
+                    color: None,
+                    work: false,
+                },
+            ],
+            next_seq: 2,
+            startup_account: None,
+            mode: Mode::Normal,
+        });
+        assert!(backfilled);
+        assert_eq!(file.accounts[0].store_uuid, None);
+        assert!(file.accounts[1].store_uuid.is_some());
+        assert_ne!(file.accounts[1].store_uuid, Some([0; 16]));
     }
 }
 
@@ -432,7 +505,7 @@ pub fn save(app: &AppHandle, f: &AccountsFile) -> tauri::Result<()> {
 }
 
 // ---------------------------------------------------------------------------
-// Store UUID generation (macOS data_store_identifier).
+// Store UUID generation (Windows/macOS profile_identifier).
 // ---------------------------------------------------------------------------
 
 /// Generate a non-nil RFC-4122 v4-shaped 16-byte identifier.
