@@ -603,25 +603,75 @@ pub fn parse_xlsx(path: &Path) -> Result<Vec<SheetData>, String> {
 
 // ----------------------------------------------------------------------- CSV
 
-/// The separator that splits the first lines into the most columns every time.
+/// Sample up to five nonblank records. A quoted field constrains the
+/// delimiter at both its opening and closing boundary.
 pub fn detect_csv_delimiter(raw: &str) -> char {
-    let lines: Vec<&str> = raw
-        .lines()
-        .filter(|l| !l.trim().is_empty())
-        .take(5)
-        .collect();
-    let mut best = (0, ',');
-    for sep in [',', ';', '\t', '|'] {
-        // Separators inside quotes do not count.
-        let count = |l: &&str| {
-            l.split('"')
-                .step_by(2)
-                .map(|p| p.matches(sep).count())
-                .sum()
-        };
-        let least: usize = lines.iter().map(count).min().unwrap_or(0);
-        if least > best.0 {
-            best = (least, sep);
+    let separators = [',', ';', '\t', '|'];
+    let mut valid = [true; 4];
+    let mut least = [usize::MAX; 4];
+    let mut chars = raw.chars().peekable();
+    for _ in 0..5 {
+        let mut counts = [0; 4];
+        let mut blank = true;
+        let mut previous = '\n';
+        'record: while let Some(c) = chars.next() {
+            if matches!(c, '\r' | '\n') {
+                if !blank {
+                    break;
+                }
+                counts = [0; 4];
+                previous = '\n';
+                continue;
+            }
+            blank &= c.is_whitespace();
+            if c == '"' && (previous == '\n' || separators.contains(&previous)) {
+                // Only join lines if we find the closing quote. Otherwise a
+                // literal quote or a preview cut could swallow the next row.
+                let mut next_line = None;
+                loop {
+                    match chars.next() {
+                        Some('"') if chars.peek() == Some(&'"') => {
+                            chars.next();
+                        }
+                        Some('"') => break,
+                        Some('\r' | '\n') if next_line.is_none() => next_line = Some(chars.clone()),
+                        None => {
+                            valid.fill(false);
+                            if let Some(rest) = next_line {
+                                chars = rest;
+                            }
+                            break 'record;
+                        }
+                        _ => {}
+                    }
+                }
+                let next = chars.peek().copied().unwrap_or('\n');
+                for (i, sep) in separators.iter().enumerate() {
+                    valid[i] &= (previous == '\n' || previous == *sep)
+                        && (matches!(next, '\r' | '\n') || next == *sep);
+                }
+            } else if c == '"' {
+                // A mid-field quote is stray for every candidate. Compare widths.
+                valid.fill(false);
+            } else if let Some(i) = separators.iter().position(|&sep| sep == c) {
+                counts[i] += 1;
+            }
+            previous = c;
+        }
+        if blank {
+            break;
+        }
+        for (min, count) in least.iter_mut().zip(counts) {
+            *min = (*min).min(count);
+        }
+    }
+
+    // Prefer clean field boundaries, then width. Ties keep the earlier separator.
+    let mut best = ((false, 0), ',');
+    for (i, sep) in separators.into_iter().enumerate() {
+        let score = (valid[i], least[i]);
+        if score > best.0 {
+            best = (score, sep);
         }
     }
     best.1
@@ -906,6 +956,67 @@ mod tests {
         }
         assert_eq!(cell_ref("$B$12"), Some((1, 12)));
         assert_eq!(cell_ref("12"), None);
+    }
+
+    #[test]
+    fn csv_samples_complete_records_with_escaped_quotes() {
+        for sep in [',', ';', '\t', '|'] {
+            let raw = format!("name{sep}note\r\na{sep}\"café\r\ntwo, \"\"three\"\"\"\r\nb{sep}end");
+            let detected = detect_csv_delimiter(&raw);
+            assert_eq!(detected, sep);
+            let (rows, more) = parse_csv(&raw, detected, MAX_ROWS);
+            assert!(!more);
+            assert_eq!(rows.len(), 3);
+            assert_eq!(rows[1], ["a", "café\r\ntwo, \"three\""]);
+        }
+    }
+
+    #[test]
+    fn csv_punctuation_inside_long_fields_does_not_win() {
+        for raw in [
+            "a,\"x;y;z\np;q;r\ns;t;u\nv;w;x\ny;z;a\"\nb,plain",
+            "a,\"x;y;z\np;q;r\"\nb,\"s;t;u\nv;w;x\"",
+        ] {
+            let sep = detect_csv_delimiter(raw);
+            assert_eq!(sep, ',');
+            let (rows, more) = parse_csv(raw, sep, MAX_ROWS);
+            assert!(!more);
+            assert_eq!(rows.len(), 2);
+            assert!(rows.iter().all(|row| row.len() == 2));
+        }
+    }
+
+    #[test]
+    fn csv_prefers_valid_quotes_then_width_then_separator_order() {
+        assert_eq!(detect_csv_delimiter("a,b;c\nd;\"x,e\nf,g\""), ';');
+        assert_eq!(detect_csv_delimiter("a,b;c;d\ne;f;\"x,y\nz,w\""), ';');
+        assert_eq!(detect_csv_delimiter("a,b;c;d\nx,y;z;w"), ';');
+        assert_eq!(detect_csv_delimiter("a,b;c\td|e"), ',');
+        assert_eq!(detect_csv_delimiter("b;c\td|e"), ';');
+        assert_eq!(detect_csv_delimiter("c\td|e"), '\t');
+    }
+
+    #[test]
+    fn stray_quote_cancels_the_preference_for_quoted_fields() {
+        let raw = "a|b\n1|5\" x,\"y\"";
+        let sep = detect_csv_delimiter(raw);
+        assert_eq!(sep, '|');
+        let (rows, more) = parse_csv(raw, sep, MAX_ROWS);
+        assert!(!more);
+        assert_eq!(rows, [["a", "b"], ["1", "5\" x,\"y\""]]);
+    }
+
+    #[test]
+    fn csv_handles_literal_and_incomplete_quotes() {
+        assert_eq!(detect_csv_delimiter("5\" pipe|x\n6\" pipe|y"), '|');
+        for raw in [
+            "a;b,\"x\nz;y\n",
+            "a;\"open",
+            "a;\"one,two,three",
+            "a;b;c,\"x\nz;y;w\n",
+        ] {
+            assert_eq!(detect_csv_delimiter(raw), ';');
+        }
     }
 
     #[test]
