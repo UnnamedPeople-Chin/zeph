@@ -769,7 +769,17 @@
       }
       var name = document.createElement("div");
       name.className = "name";
-      name.textContent = d.ok ? String(d.name || "") : L("Não foi possível baixar o arquivo.", "The file could not be downloaded.", "Berkas tidak dapat diunduh.", "No se pudo descargar el archivo.", "تعذّر تنزيل الملف.");
+      name.textContent = d.ok
+        ? String(d.name || "")
+        : d.saveFailed
+          ? L(
+            "Não foi possível salvar na pasta escolhida. Tente outra pasta, como Downloads.",
+            "Could not save to the chosen folder. Try another folder, such as Downloads.",
+            "Tidak dapat menyimpan ke folder yang dipilih. Coba folder lain, seperti Downloads.",
+            "No se pudo guardar en la carpeta elegida. Prueba con otra carpeta, como Descargas.",
+            "تعذّر الحفظ في المجلد المختار. جرّب مجلدًا آخر، مثل التنزيلات."
+          )
+          : L("Não foi possível baixar o arquivo.", "The file could not be downloaded.", "Berkas tidak dapat diunduh.", "No se pudo descargar el archivo.", "تعذّر تنزيل الملف.");
       if (d.ok) name.title = String(d.name || "");
       text.appendChild(title);
       text.appendChild(name);
