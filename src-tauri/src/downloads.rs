@@ -192,6 +192,15 @@ pub fn batch_toast_js(id: u64, count: usize, folder_name: &str) -> String {
     format!("window.__zephDownloadDone&&window.__zephDownloadDone({payload});")
 }
 
+/// Toast when a download finished staging but could not be saved to the
+/// destination folder (e.g. Windows Controlled Folder Access or permission
+/// error). Never reports false success.
+#[cfg(any(windows, test))]
+pub fn save_failed_toast_js() -> String {
+    let payload = serde_json::json!({ "ok": false, "saveFailed": true });
+    format!("window.__zephDownloadDone&&window.__zephDownloadDone({payload});")
+}
+
 /// Check a folder offered as the download destination: it must exist, be a
 /// directory and accept a new file. The probe file is removed again.
 pub fn validate_dir(dir: &Path) -> Result<(), String> {
@@ -534,16 +543,63 @@ pub fn is_staged(path: &Path) -> bool {
     path_starts_with(path, &staging_dir())
 }
 
-/// Move a finished file to where the user chose (rename, or copy + delete across
-/// drives), then drop its staging folder.
 #[cfg(any(windows, test))]
-pub fn move_staged(from: &Path, to: &Path) -> std::io::Result<()> {
+fn is_retryable_move_error(err: &std::io::Error) -> bool {
+    if err.kind() == std::io::ErrorKind::NotFound {
+        return false;
+    }
+    // Windows ERROR_ACCESS_DENIED (5), ERROR_SHARING_VIOLATION (32),
+    // ERROR_LOCK_VIOLATION (33), plus PermissionDenied across platforms.
+    err.kind() == std::io::ErrorKind::PermissionDenied
+        || matches!(err.raw_os_error(), Some(5 | 32 | 33))
+}
+
+#[cfg(any(windows, test))]
+fn move_staged_once(from: &Path, to: &Path) -> std::io::Result<()> {
+    if path_starts_with(from, to) && path_starts_with(to, from) {
+        return Ok(());
+    }
     if std::fs::rename(from, to).is_err() {
         std::fs::copy(from, to)?;
         let _ = std::fs::remove_file(from);
     }
     discard_staged(from);
     Ok(())
+}
+
+#[cfg(any(windows, test))]
+fn move_staged_with_retries(
+    from: &Path,
+    to: &Path,
+    max_attempts: usize,
+    base_delay: std::time::Duration,
+) -> std::io::Result<()> {
+    let attempts = max_attempts.max(1);
+    let mut last_err = None;
+    for attempt in 0..attempts {
+        match move_staged_once(from, to) {
+            Ok(()) => return Ok(()),
+            Err(e) => {
+                let retryable = is_retryable_move_error(&e);
+                last_err = Some(e);
+                if !retryable || attempt + 1 >= attempts {
+                    break;
+                }
+                if !base_delay.is_zero() {
+                    std::thread::sleep(base_delay * (attempt as u32 + 1));
+                }
+            }
+        }
+    }
+    Err(last_err.expect("at least one attempt ran"))
+}
+
+/// Move a finished file to where the user chose (rename, or copy + delete across
+/// drives), retrying briefly on transient Windows file locks (Defender / WebView2),
+/// then drop its staging folder.
+#[cfg(any(windows, test))]
+pub fn move_staged(from: &Path, to: &Path) -> std::io::Result<()> {
+    move_staged_with_retries(from, to, 5, std::time::Duration::from_millis(60))
 }
 
 /// Delete a staged file and its (now empty) staging folder.
@@ -964,5 +1020,44 @@ mod tests {
         }
         assert!(!is_previewable(Path::new("installer.exe")));
         assert!(!is_previewable(Path::new("README")));
+    }
+
+    #[test]
+    fn save_failed_toast_marks_save_failure_without_success() {
+        let js = save_failed_toast_js();
+        assert!(js.starts_with("window.__zephDownloadDone&&"));
+        assert!(js.contains("\"ok\":false"), "{js}");
+        assert!(js.contains("\"saveFailed\":true"), "{js}");
+        assert!(!js.contains("\"ok\":true"), "{js}");
+    }
+
+    #[test]
+    fn move_staged_retries_transient_errors_and_surfaces_failures() {
+        let not_found = std::io::Error::from(std::io::ErrorKind::NotFound);
+        assert!(!is_retryable_move_error(&not_found));
+        let denied = std::io::Error::from(std::io::ErrorKind::PermissionDenied);
+        assert!(is_retryable_move_error(&denied));
+        let sharing = std::io::Error::from_raw_os_error(32);
+        assert!(is_retryable_move_error(&sharing));
+
+        let src = stage_destination("missing-dir.bin");
+        std::fs::write(&src, b"hello").unwrap();
+        let missing_target = scratch("missing-parent")
+            .join("does-not-exist")
+            .join("out.bin");
+        let _ = std::fs::remove_dir_all(missing_target.parent().unwrap());
+        let err = move_staged_with_retries(&src, &missing_target, 3, std::time::Duration::ZERO);
+        assert!(err.is_err(), "missing destination directory must fail");
+        assert!(
+            src.exists(),
+            "failed move keeps staged file for caller cleanup"
+        );
+
+        // Same-path move must not truncate or delete the file.
+        move_staged_with_retries(&src, &src, 2, std::time::Duration::ZERO).unwrap();
+        assert_eq!(std::fs::read(&src).unwrap(), b"hello");
+
+        discard_staged(&src);
+        let _ = std::fs::remove_dir_all(scratch("missing-parent"));
     }
 }

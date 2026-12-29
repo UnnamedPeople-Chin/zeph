@@ -767,6 +767,23 @@ async function testDownloadToastOffersOpenAndShowInFolder() {
   assert(toastsIn(document).length === 0, "the toast closes after a choice");
 }
 
+async function testDownloadSaveFailedToast() {
+  console.log("a staged download that fails to move shows a folder-save error toast");
+  const { window: w, document } = makeHarness();
+  assert(w.__zephDownloadDone({ ok: false, saveFailed: true }) === true, "saveFailed toast shown");
+  const [toast] = toastsIn(document);
+  assert(!!toast && /\bfailed\b/.test(toast.className), "failed toast class");
+  assert(toast.getAttribute("role") === "alert", "failed toast uses alert role");
+  const texts = toast.all().map((e) => e.textContent);
+  assert(texts.includes("Falha no download"), "failure heading");
+  assert(
+    texts.includes("Não foi possível salvar na pasta escolhida. Tente outra pasta, como Downloads."),
+    "save-folder failure text"
+  );
+  const labels = buttonsOf(toast).map((b) => b.textContent);
+  assert(!labels.includes("Visualizar") && !labels.includes("Abrir") && !labels.includes("Mostrar na pasta"), "no action buttons on save failure");
+}
+
 async function testDocumentCardQuickPeekMountsAndArmsBeforeClick() {
   console.log("document cards get a Quick-Peek eye button that arms preview before clicking download");
   const h = makeHarness();
@@ -1819,6 +1836,7 @@ const tests = [
   testUnreadReportsSayWhenThePageHasSettled,
   testNotificationPathIsLoggedOnceWithoutContent,
   testDownloadToastOffersOpenAndShowInFolder,
+  testDownloadSaveFailedToast,
   testDownloadToastShowsBatchExtractedCount,
   testDocumentCardQuickPeekMountsAndArmsBeforeClick,
   testQuickPeekHandlesCachedOutgoingDivCardsAndSelfHeals,

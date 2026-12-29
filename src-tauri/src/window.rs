@@ -358,16 +358,19 @@ macro_rules! account_webview {
                                                 }
                                             }
                                         }
-                                        let chosen = save_staged_download(&app, &staged, owner);
-                                        if chosen.is_none() {
-                                            crate::dlog::log("download: save dialog cancelled");
-                                            crate::downloads::discard_staged(&staged);
-                                        }
-                                        match chosen {
-                                            Some(path) => {
-                                                finish_download(&webview, &url, true, Some(path), false)
+                                        match save_staged_download(&app, &staged, owner) {
+                                            StagedSave::Saved(path) => {
+                                                finish_download(&webview, &url, true, Some(path), false);
                                             }
-                                            None => finish_download(&webview, &url, false, None, true),
+                                            StagedSave::Cancelled => {
+                                                crate::dlog::log("download: save dialog cancelled");
+                                                crate::downloads::discard_staged(&staged);
+                                                finish_download(&webview, &url, false, None, true);
+                                            }
+                                            StagedSave::MoveFailed => {
+                                                crate::downloads::discard_staged(&staged);
+                                                finish_download_save_failed(&webview, &url);
+                                            }
                                         }
                                     });
                                     return true;
@@ -491,6 +494,28 @@ fn finish_download(
     }
 }
 
+/// Toast + system notification when a staged download could not be moved into
+/// the folder the user picked (e.g. Controlled Folder Access or permission error).
+#[cfg(windows)]
+fn finish_download_save_failed(webview: &tauri::Webview, url: &tauri::Url) {
+    let app = webview.app_handle();
+    app.state::<crate::downloads::Downloads>()
+        .failed(url.as_str());
+    let shown = webview
+        .eval(crate::downloads::save_failed_toast_js())
+        .is_ok();
+    let focused = crate::sessions::account_focused(app, webview.label());
+    if !shown || !focused {
+        crate::notify::show_for_account(
+            app,
+            webview.label(),
+            tr("Falha no download").as_ref(),
+            tr("Não foi possível salvar na pasta escolhida. Tente outra pasta, como Downloads.")
+                .as_ref(),
+        );
+    }
+}
+
 /// Prompt for a destination folder targeting a specific window.
 pub(crate) fn pick_extract_folder_for_window(
     app: &AppHandle,
@@ -604,34 +629,45 @@ fn finish_batch_extract(
     }
 }
 
+#[cfg(windows)]
+enum StagedSave {
+    Saved(std::path::PathBuf),
+    Cancelled,
+    MoveFailed,
+}
+
 /// Windows (issue #122): Save As for a download that finished in the staging
-/// folder, then move it there. `None` when the user cancelled (the staged file
-/// is the caller's to delete). If the move fails the file stays staged and is
-/// returned, so it can still be opened.
+/// folder, then move it there. Never reports false success when moving fails.
 #[cfg(windows)]
 fn save_staged_download(
     app: &AppHandle,
     staged: &std::path::Path,
     owner: Option<isize>,
-) -> Option<std::path::PathBuf> {
+) -> StagedSave {
     let suggested = staged
         .file_name()
         .and_then(|n| n.to_str())
         .unwrap_or("download");
     let custom_dir =
         crate::downloads::configured_dir(crate::settings::load(app).download_dir.as_deref());
-    let chosen = choose_download_destination(
+    let Some(chosen) = choose_download_destination(
         suggested,
         custom_dir
             .or_else(|| app.path().download_dir().ok())
             .as_deref(),
         owner.map(|h| windows::Win32::Foundation::HWND(h as *mut core::ffi::c_void)),
-    )?;
+    ) else {
+        return StagedSave::Cancelled;
+    };
     match crate::downloads::move_staged(staged, &chosen) {
-        Ok(()) => Some(chosen),
+        Ok(()) => StagedSave::Saved(chosen),
         Err(e) => {
-            crate::dlog::log(&format!("download: move from staging failed: {e}"));
-            Some(staged.to_path_buf())
+            crate::dlog::log(&format!(
+                "download: move from staging failed: kind={:?} os={:?}",
+                e.kind(),
+                e.raw_os_error()
+            ));
+            StagedSave::MoveFailed
         }
     }
 }
