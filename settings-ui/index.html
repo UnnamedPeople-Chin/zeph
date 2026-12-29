@@ -463,7 +463,7 @@
             <button type="button" id="link_app_choose" class="secondary" aria-describedby="link_app_subtitle">Escolher…</button>
           </div>
         </div>
-        <h3>Respostas rápidas</h3>
+        <div class="heading-row"><h3>Respostas rápidas</h3><span id="replies_count" class="reply-count" hidden></span></div>
         <div class="boxed-list">
           <div class="row" data-icon="resposta">
             <span class="row-text"><span class="row-title">Textos prontos</span>
@@ -646,6 +646,12 @@
           <div class="row" data-icon="sistema"><span class="row-text"><span class="row-title">Abrir as configurações</span></span><code class="keys">Ctrl+,</code></div>
           <div class="row" data-icon="zoom"><span class="row-text"><span class="row-title">Aumentar, diminuir ou redefinir o zoom</span></span><code class="keys">Ctrl + / - / 0</code></div>
           <div class="row" data-icon="olho"><span class="row-text"><span class="row-title">Escolher o que é desfocado</span></span><code class="keys">Ctrl+Shift+P</code></div>
+          <div class="row" data-icon="traduzir"><span class="row-text"><span class="row-title">Traduzir a mensagem em foco ou a última recebida</span>
+            <span class="row-subtitle">Funciona quando um serviço de tradução por IA está configurado.</span></span><code class="keys">Alt+T</code></div>
+          <div class="row" data-icon="traduzir"><span class="row-text"><span class="row-title">Resumir a mensagem em foco ou a última recebida</span>
+            <span class="row-subtitle">Funciona quando o serviço configurado oferece resumos.</span></span><code class="keys">Alt+S</code></div>
+          <div class="row" data-icon="traduzir"><span class="row-text"><span class="row-title">Traduzir o rascunho em edição</span>
+            <span class="row-subtitle">No Windows e no Linux, com um serviço de tradução por IA configurado.</span></span><code class="keys">Alt+Shift+T</code></div>
         </div>
         <p class="group-note">No Mac, use ⌘ no lugar de Ctrl.</p>
         <p class="group-note">No Linux/Wayland, configure <code>zeph --toggle</code> nos atalhos do sistema.</p>

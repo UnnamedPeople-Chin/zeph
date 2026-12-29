@@ -622,6 +622,16 @@
     "Links de sites e e-mails abrem no Zeph.": "Links from websites and emails open in Zeph.",
     "Links de sites e e-mails abrem em {0}. Escolha o Zeph para abri-los aqui.": "Links from websites and emails open in {0}. Choose Zeph to open them here.",
     "Escolha o Zeph para abrir aqui os links de sites e e-mails.": "Choose Zeph to open links from websites and emails here.",
+    "Nenhuma resposta rápida ainda": "No quick replies yet",
+    "Crie uma resposta rápida para reenviar um texto pronto em qualquer conversa.": "Create a quick reply to send a ready-made text in any chat.",
+    "Nenhuma extensão adicionada": "No extensions added",
+    "Adicione a pasta de uma extensão já extraída para usá-la nas contas.": "Add the folder of an extension you already unzipped to use it in your accounts.",
+    "Traduzir a mensagem em foco ou a última recebida": "Translate the message in focus or the last one received",
+    "Resumir a mensagem em foco ou a última recebida": "Summarize the message in focus or the last one received",
+    "Traduzir o rascunho em edição": "Translate the draft you are writing",
+    "Funciona quando o serviço configurado oferece resumos.": "Works when the configured service offers summaries.",
+    "No Windows e no Linux, com um serviço de tradução por IA configurado.": "On Windows and Linux, with an AI translation service set up.",
+    "Funciona quando um serviço de tradução por IA está configurado.": "Works when an AI translation service is set up.",
   };
 
 
@@ -1222,6 +1232,16 @@
     "Links de sites e e-mails abrem no Zeph.": "Los enlaces de sitios web y correos se abren en Zeph.",
     "Links de sites e e-mails abrem em {0}. Escolha o Zeph para abri-los aqui.": "Los enlaces de sitios web y correos se abren en {0}. Elige Zeph para abrirlos aquí.",
     "Escolha o Zeph para abrir aqui os links de sites e e-mails.": "Elige Zeph para abrir aquí los enlaces de sitios web y correos.",
+    "Nenhuma resposta rápida ainda": "Aún no hay respuestas rápidas",
+    "Crie uma resposta rápida para reenviar um texto pronto em qualquer conversa.": "Crea una respuesta rápida para enviar un texto listo en cualquier chat.",
+    "Nenhuma extensão adicionada": "Ninguna extensión añadida",
+    "Adicione a pasta de uma extensão já extraída para usá-la nas contas.": "Añade la carpeta de una extensión ya descomprimida para usarla en tus cuentas.",
+    "Traduzir a mensagem em foco ou a última recebida": "Traducir el mensaje en foco o el último recibido",
+    "Resumir a mensagem em foco ou a última recebida": "Resumir el mensaje en foco o el último recibido",
+    "Traduzir o rascunho em edição": "Traducir el borrador que estás escribiendo",
+    "Funciona quando o serviço configurado oferece resumos.": "Funciona cuando el servicio configurado ofrece resúmenes.",
+    "No Windows e no Linux, com um serviço de tradução por IA configurado.": "En Windows y Linux, con un servicio de traducción con IA configurado.",
+    "Funciona quando um serviço de tradução por IA está configurado.": "Funciona cuando hay un servicio de traducción con IA configurado.",
   };
 
   // Arabic and Indonesian; a key missing here falls back to English.
@@ -1820,6 +1840,16 @@
     "Links de sites e e-mails abrem no Zeph.": "تُفتح روابط المواقع والبريد في Zeph.",
     "Links de sites e e-mails abrem em {0}. Escolha o Zeph para abri-los aqui.": "تُفتح روابط المواقع والبريد في {0}. اختر Zeph لفتحها هنا.",
     "Escolha o Zeph para abrir aqui os links de sites e e-mails.": "اختر Zeph لفتح روابط المواقع والبريد هنا.",
+    "Nenhuma resposta rápida ainda": "لا توجد ردود سريعة بعد",
+    "Crie uma resposta rápida para reenviar um texto pronto em qualquer conversa.": "أنشئ ردًا سريعًا لإرسال نص جاهز في أي محادثة.",
+    "Nenhuma extensão adicionada": "لم تُضف أي إضافة",
+    "Adicione a pasta de uma extensão já extraída para usá-la nas contas.": "أضف مجلد إضافة فككت ضغطها بالفعل لاستخدامها في حساباتك.",
+    "Traduzir a mensagem em foco ou a última recebida": "ترجمة الرسالة التي عليها التركيز أو آخر رسالة وردت",
+    "Resumir a mensagem em foco ou a última recebida": "تلخيص الرسالة التي عليها التركيز أو آخر رسالة وردت",
+    "Traduzir o rascunho em edição": "ترجمة المسودة التي تكتبها",
+    "Funciona quando o serviço configurado oferece resumos.": "يعمل عندما توفر الخدمة المهيأة خدمة التلخيص.",
+    "No Windows e no Linux, com um serviço de tradução por IA configurado.": "على Windows وLinux، مع إعداد خدمة ترجمة بالذكاء الاصطناعي.",
+    "Funciona quando um serviço de tradução por IA está configurado.": "يعمل عند إعداد خدمة ترجمة بالذكاء الاصطناعي.",
   };
 
   var ID = {
@@ -2417,6 +2447,16 @@
     "Links de sites e e-mails abrem no Zeph.": "Tautan dari situs web dan email terbuka di Zeph.",
     "Links de sites e e-mails abrem em {0}. Escolha o Zeph para abri-los aqui.": "Tautan dari situs web dan email terbuka di {0}. Pilih Zeph untuk membukanya di sini.",
     "Escolha o Zeph para abrir aqui os links de sites e e-mails.": "Pilih Zeph untuk membuka tautan dari situs web dan email di sini.",
+    "Nenhuma resposta rápida ainda": "Belum ada balasan cepat",
+    "Crie uma resposta rápida para reenviar um texto pronto em qualquer conversa.": "Buat balasan cepat untuk mengirim teks siap pakai di percakapan mana pun.",
+    "Nenhuma extensão adicionada": "Belum ada ekstensi",
+    "Adicione a pasta de uma extensão já extraída para usá-la nas contas.": "Tambahkan folder ekstensi yang sudah diekstrak untuk memakainya di akun Anda.",
+    "Traduzir a mensagem em foco ou a última recebida": "Terjemahkan pesan yang difokuskan atau yang terakhir diterima",
+    "Resumir a mensagem em foco ou a última recebida": "Ringkas pesan yang difokuskan atau yang terakhir diterima",
+    "Traduzir o rascunho em edição": "Terjemahkan draf yang sedang Anda tulis",
+    "Funciona quando o serviço configurado oferece resumos.": "Berfungsi saat layanan yang diatur menyediakan ringkasan.",
+    "No Windows e no Linux, com um serviço de tradução por IA configurado.": "Di Windows dan Linux, dengan layanan terjemahan AI yang sudah diatur.",
+    "Funciona quando um serviço de tradução por IA está configurado.": "Berfungsi saat layanan terjemahan AI sudah diatur.",
   };
 
   var TABLES = { en: EN, es: ES, ar: AR, id: ID };
