@@ -14,6 +14,20 @@ const QUICK_REPLIES_MAX: usize = 100;
 const QUICK_REPLY_TITLE_MAX: usize = 60;
 const QUICK_REPLY_TEXT_MAX: usize = 4000;
 
+/// Cut to at most `max` characters, ending on the last word boundary, so a name
+/// taken from the text does not stop mid-word. Text with no space is cut as is.
+fn cut_at_word(s: &str, max: usize) -> String {
+    let s = s.trim();
+    if s.chars().count() <= max {
+        return s.to_string();
+    }
+    let hard: String = s.chars().take(max).collect();
+    match hard.rfind(char::is_whitespace) {
+        Some(at) if at > 0 => hard[..at].trim_end().to_string(),
+        _ => hard,
+    }
+}
+
 /// Drop empty texts and name a reply without a title after its first line.
 fn sanitize_quick_replies(list: Vec<QuickReply>) -> Vec<QuickReply> {
     let cut = |s: &str, max: usize| s.trim().chars().take(max).collect::<String>();
@@ -23,7 +37,7 @@ fn sanitize_quick_replies(list: Vec<QuickReply>) -> Vec<QuickReply> {
             let named = [r.title.as_str(), text.as_str()]
                 .into_iter()
                 .find(|s| !s.trim().is_empty())?;
-            let title = cut(named.trim().lines().next()?, QUICK_REPLY_TITLE_MAX);
+            let title = cut_at_word(named.trim().lines().next()?, QUICK_REPLY_TITLE_MAX);
             (!text.is_empty()).then_some(QuickReply { title, text })
         })
         .take(QUICK_REPLIES_MAX)
@@ -752,6 +766,27 @@ mod tests {
         .sanitized();
         assert_eq!(s.quick_replies.len(), 100);
         assert_eq!(s.quick_replies[0].text.chars().count(), 4000);
+    }
+
+    #[test]
+    fn a_long_unnamed_quick_reply_is_named_at_a_word_boundary() {
+        let long = "word ".repeat(20);
+        let s: Settings = serde_json::from_str(&format!(
+            r#"{{"quick_replies":[{{"text":"{long}"}}]}}"#
+        ))
+        .unwrap();
+        let title = s.sanitized().quick_replies[0].title.clone();
+        assert!(title.chars().count() <= 60, "{title}");
+        assert!(long.starts_with(title.as_str()), "{title}");
+        assert!(title.ends_with("word"), "{title}");
+
+        // No space to cut at: the plain character limit still applies.
+        let s: Settings = serde_json::from_str(&format!(
+            r#"{{"quick_replies":[{{"text":"{}"}}]}}"#,
+            "é".repeat(80)
+        ))
+        .unwrap();
+        assert_eq!(s.sanitized().quick_replies[0].title.chars().count(), 60);
     }
 
     #[test]
