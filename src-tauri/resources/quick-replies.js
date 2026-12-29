@@ -21,9 +21,9 @@
     "small,.esc,input::placeholder{color:#51617a;color:var(--zeph-dim,light-dark(#51617a,#a3b3cb));opacity:1}" +
     "kbd{display:inline-block;box-sizing:border-box;min-width:20px;padding:0 5px;border:1px solid;border-radius:calc(var(--zeph-radius,14px) - 10px);font:600 11px/18px system-ui,-apple-system,\"Segoe UI\",Roboto,sans-serif;text-align:center}li kbd{padding:0;font-size:14px;visibility:hidden}" +
     "li[aria-selected=true]{background:color-mix(in srgb,var(--zeph-ink,#0891b2) 16%,transparent)}li[aria-selected=true] small{color:inherit}li[aria-selected=true] kbd{visibility:visible}" +
-    ".search{flex:none;display:flex;align-items:center;gap:8px;padding:0 20px;border-top:1px solid var(--zeph-line,light-dark(#c9d5e6,#24344e))}.slash{color:var(--zeph-ink,#0891b2);font-weight:600}" +
+    ".search{flex:none;display:flex;align-items:center;gap:8px;padding:0 20px;border-top:1px solid var(--zeph-line,light-dark(#c9d5e6,#24344e))}.search:focus-within{outline:2px solid var(--zeph-ink,#0891b2);outline-offset:-2px}.slash{color:var(--zeph-ink,#0891b2);font-weight:600}" +
     "input{flex:1;min-width:0;height:44px;padding:0;border:0;outline:0;background:transparent;color:inherit;font:inherit;caret-color:var(--zeph-ink,#0891b2)}.esc{font-size:12px;white-space:nowrap}" +
-    "@media(forced-colors:active){li[aria-selected=true]{forced-color-adjust:none;background:Highlight;color:HighlightText}}";
+    "@media(forced-colors:active){li[aria-selected=true]{forced-color-adjust:none;background:Highlight;color:HighlightText}.search:focus-within{outline-color:Highlight}}";
   var list = [], ui = null;
 
   function L(word) { return WORDS[word][Math.max(0, LANGS.indexOf(window.__WR_LANG || "pt-BR"))]; }
