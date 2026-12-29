@@ -31,6 +31,8 @@ mod menubar;
 mod mode_menu;
 mod native_icon;
 mod notif_icon;
+#[cfg(any(windows, test))]
+mod notification_queue;
 mod notify;
 mod opener;
 mod preview;
