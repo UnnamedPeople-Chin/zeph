@@ -31,6 +31,21 @@ impl<T, const CAP: usize> NotificationQueue<T, CAP> {
     pub(crate) fn into_values(self) -> impl Iterator<Item = T> {
         self.0.into_iter().map(|(_, value)| value)
     }
+
+    #[cfg_attr(not(windows), allow(dead_code))]
+    pub(crate) fn take_where(&mut self, mut predicate: impl FnMut(&T) -> bool) -> Vec<T> {
+        let mut taken = Vec::new();
+        let mut remaining = VecDeque::with_capacity(self.0.len());
+        while let Some((key, value)) = self.0.pop_front() {
+            if predicate(&value) {
+                taken.push(value);
+            } else {
+                remaining.push_back((key, value));
+            }
+        }
+        self.0 = remaining;
+        taken
+    }
 }
 
 #[cfg(test)]
@@ -72,5 +87,22 @@ mod tests {
         assert_eq!(items.insert("b".into(), b), None);
         assert_eq!(items.insert("d".into(), 5), Some(3));
         assert_eq!(items.into_values().collect::<Vec<_>>(), [4, 2, 5]);
+    }
+
+    #[test]
+    fn take_where_extracts_matching_entries_and_preserves_order() {
+        let mut items = NotificationQueue::<(u8, bool), 4>::default();
+        items.insert("a".into(), (1, false));
+        items.insert("b".into(), (2, true));
+        items.insert("c".into(), (3, false));
+        items.insert("d".into(), (4, true));
+        assert_eq!(
+            items.take_where(|(_, locked)| *locked),
+            [(2, true), (4, true)]
+        );
+        assert_eq!(
+            items.into_values().collect::<Vec<_>>(),
+            [(1, false), (3, false)]
+        );
     }
 }
