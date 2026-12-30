@@ -355,6 +355,7 @@ pub fn run() {
             // way to see notification failures on a Windows GUI build with no
             // console. See dlog.rs.
             dlog::init();
+            downloads::sweep_stale_staging();
             report::offer_after_crash(handle);
             whatsnew::init(handle);
             #[cfg(target_os = "macos")]
