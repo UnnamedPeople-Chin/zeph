@@ -119,11 +119,12 @@ pub fn open_deferred_accounts(app: &AppHandle) {
 
 // Keep navigation, injection and download hooks identical across platform builders.
 macro_rules! account_webview {
-    ($builder:expr, $app:ident, $label:ident) => {
+    ($builder:expr, $app:ident, $label:ident) => {{
+        let settings = crate::settings::load($app);
         // Proxy (issue #52): every account webview gets the same proxy, so no
         // account bypasses it and WebView2 sees identical browser arguments on
         // every webview that shares an environment.
-        (match crate::proxy::webview_url(&crate::settings::load($app)) {
+        (match crate::proxy::webview_url(&settings) {
             Some(url) => $builder.proxy_url(url),
             None => $builder,
         })
@@ -144,7 +145,7 @@ macro_rules! account_webview {
                     "window.__ZEPH_WINDOWS__=true;window.__zephNotificationEpoch={};window.__zephLocked={};window.__zephNotifyWhenLocked={};",
                     $app.state::<crate::notify::Recent>().epoch(),
                     !crate::lock::is_unlocked($app),
-                    crate::settings::load($app).notify_when_locked,
+                    settings.notify_when_locked,
                 )
             } else if crate::sessions::enabled() {
                 // Linux/macOS single-window mode; notifications keep their own path.
@@ -152,7 +153,7 @@ macro_rules! account_webview {
             } else {
                 String::new()
             })
-            .initialization_script(if crate::settings::load($app).page_overlays {
+            .initialization_script(if settings.page_overlays {
                 ""
             } else {
                 // Issue #95: keep the page's header untouched.
@@ -162,13 +163,13 @@ macro_rules! account_webview {
             // the page's sound modules create their Audio elements.
             .initialization_script(format!(
                 "window.__zephSound={};",
-                sound_on($app, &$label)
+                sound_on($app, &$label, settings.notification_sound)
             ))
             .initialization_script(crate::look::page_script($app))
             .initialization_script(include_str!("../resources/integration.js"))
             .initialization_script(BRIDGE_JS)
             // Opt-in: block only automatic page chimes, not native OS notifications.
-            .initialization_script(if crate::settings::load($app).suppress_web_notification_sounds {
+            .initialization_script(if settings.suppress_web_notification_sounds {
                 include_str!("../resources/suppress-web-notification-sounds.js")
             } else {
                 ""
@@ -177,7 +178,7 @@ macro_rules! account_webview {
             .initialization_script(include_str!("../resources/translate.js"))
             .initialization_script(include_str!("../resources/privacy.js"))
             .initialization_script(include_str!("../resources/quick-replies.js"))
-            .initialization_script(if crate::settings::load($app).hide_app_banner {
+            .initialization_script(if settings.hide_app_banner {
                 UPSELL_JS
             } else {
                 ""
@@ -428,7 +429,7 @@ macro_rules! account_webview {
                 }
                 true
             })
-    };
+    }};
 }
 
 /// Toast + system notification after a download ends. `quiet` (the user
@@ -1001,6 +1002,27 @@ fn is_call_popup_for_opener(label: &str, opener_label: &str) -> bool {
         || label.starts_with(&call_popup_prefix(opener_label))
 }
 
+#[cfg(any(windows, test))]
+fn opener_cleanup_key(win_label: &str, opener_label: &str) -> String {
+    format!("{win_label}:{opener_label}")
+}
+
+#[cfg(any(windows, test))]
+fn register_opener_cleanup(
+    registered: &std::sync::Mutex<std::collections::HashSet<String>>,
+    key: &str,
+) -> bool {
+    crate::lock::guard(registered).insert(key.to_string())
+}
+
+#[cfg(any(windows, test))]
+fn unregister_opener_cleanup(
+    registered: &std::sync::Mutex<std::collections::HashSet<String>>,
+    key: &str,
+) -> bool {
+    crate::lock::guard(registered).remove(key)
+}
+
 #[cfg(windows)]
 fn open_call_popup(
     app: &AppHandle,
@@ -1085,13 +1107,14 @@ fn open_call_popup(
     // Close any active call pop-outs together with the opener's window (register once).
     if let Some(opener) = app.get_webview(opener_label) {
         let opener_win = opener.window();
-        let cleanup_key = format!("{}:{opener_label}", opener_win.label());
+        let cleanup_key = opener_cleanup_key(opener_win.label(), opener_label);
         let registered = OPENER_CLEANUP.get_or_init(|| Mutex::new(HashSet::new()));
-        if crate::lock::guard(registered).insert(cleanup_key) {
+        if register_opener_cleanup(registered, &cleanup_key) {
             let app = app.clone();
             let opener_id = opener_label.to_string();
             opener_win.on_window_event(move |event| {
                 if let tauri::WindowEvent::Destroyed = event {
+                    unregister_opener_cleanup(registered, &cleanup_key);
                     let victims: Vec<String> = app
                         .webview_windows()
                         .keys()
@@ -1218,9 +1241,8 @@ pub fn apply_zoom_all(app: &AppHandle, zoom: f64) {
 
 /// Whether WhatsApp's alert tones may play in this account's page: the global
 /// Notification sound setting and the account's own Notifications switch.
-fn sound_on(app: &AppHandle, label: &str) -> bool {
-    crate::settings::load(app).notification_sound
-        && accounts::notifications_on(&accounts::load(app), label)
+fn sound_on(app: &AppHandle, label: &str, notification_sound: bool) -> bool {
+    notification_sound && accounts::notifications_on(&accounts::load(app), label)
 }
 
 /// Apply the notification-sound setting to every open account page, so the
@@ -1684,6 +1706,21 @@ fn stream_one_file(
     }
 }
 
+fn format_streaming_notice(count: usize, planned_total: u64) -> (String, String) {
+    let noun = if count == 1 {
+        tr("arquivo")
+    } else {
+        tr("arquivos")
+    };
+    let mb = format!("{:.0}", planned_total as f64 / (1024.0 * 1024.0));
+    let title = tr("Anexando arquivos").into_owned();
+    let body = trf(
+        "Enviando {0} {1}, {2} MB — vídeos grandes levam um momento. A janela continua utilizável.",
+        &[&count, &noun, &mb],
+    );
+    (title, body)
+}
+
 /// Plan, stream, and commit one OS drop, then surface the outcome to the user.
 fn stream_drop(w: &tauri::Webview, drop_id: u64, paths: &[std::path::PathBuf]) {
     let (planned, mut skips) = plan_drop(paths);
@@ -1693,12 +1730,8 @@ fn stream_drop(w: &tauri::Webview, drop_id: u64, paths: &[std::path::PathBuf]) {
     // 500 MB video reads as "in progress" rather than "dead window". The skip-summary toast
     // at the end already covers partial failures.
     if planned_total > 32 * 1024 * 1024 {
-        let (count, mb) = (planned.len(), planned_total as f64 / (1024.0 * 1024.0));
-        crate::notify::show(
-            w.app_handle(),
-            "Attaching files",
-            &format!("Streaming {count} file(s), {mb:.0} MB — large videos take a moment. The window stays usable."),
-        );
+        let (title, body) = format_streaming_notice(planned.len(), planned_total);
+        crate::notify::show(w.app_handle(), &title, &body);
     }
     let mut streamed = 0usize;
     for (idx, f) in planned.iter().enumerate() {
@@ -2542,10 +2575,18 @@ pub fn show_active(app: &AppHandle) {
         show_account(app, &label);
         return;
     }
-    // Last resort: the settings window.
+    // Last resort: the settings window (standalone WebviewWindow, or the host
+    // window holding the child "settings" Webview in single-window mode).
     if let Some(w) = app.get_webview_window("settings") {
         let _ = w.show();
+        let _ = w.unminimize();
         let _ = w.set_focus();
+    } else if let Some(wv) = app.get_webview("settings") {
+        let owner = wv.window();
+        let _ = wv.show();
+        let _ = owner.show();
+        let _ = owner.unminimize();
+        let _ = owner.set_focus();
     }
 }
 
@@ -3199,5 +3240,57 @@ mod tests {
                 denied
             ));
         }
+    }
+
+    #[test]
+    fn opener_cleanup_allows_reregistration_after_window_destroyed() {
+        let registered = std::sync::Mutex::new(std::collections::HashSet::new());
+        let key = super::opener_cleanup_key("win-2", "wa-work");
+        assert_eq!(key, "win-2:wa-work");
+        assert!(super::register_opener_cleanup(&registered, &key));
+        // A second popup from the same still-live window does not register twice.
+        assert!(!super::register_opener_cleanup(&registered, &key));
+        // Destroying the opener window removes the key so re-detaching registers again.
+        assert!(super::unregister_opener_cleanup(&registered, &key));
+        assert!(!super::unregister_opener_cleanup(&registered, &key));
+        assert!(super::register_opener_cleanup(&registered, &key));
+    }
+
+    #[test]
+    fn streaming_notice_translations_cover_all_languages() {
+        use crate::i18n::{tr_in, trf_in, Lang};
+
+        let pattern =
+            "Enviando {0} {1}, {2} MB — vídeos grandes levam um momento. A janela continua utilizável.";
+        assert_eq!(tr_in(Lang::PtBr, "Anexando arquivos"), "Anexando arquivos");
+        assert_eq!(tr_in(Lang::En, "Anexando arquivos"), "Attaching files");
+        assert_eq!(tr_in(Lang::Es, "Anexando arquivos"), "Adjuntando archivos");
+        assert_eq!(tr_in(Lang::Ar, "Anexando arquivos"), "جارٍ إرفاق الملفات");
+        assert_eq!(tr_in(Lang::Id, "Anexando arquivos"), "Melampirkan berkas");
+
+        assert_eq!(
+            trf_in(
+                Lang::En,
+                pattern,
+                &[&1usize, &tr_in(Lang::En, "arquivo"), &"50"]
+            ),
+            "Streaming 1 file, 50 MB — large videos take a moment. The window stays usable."
+        );
+        assert_eq!(
+            trf_in(
+                Lang::En,
+                pattern,
+                &[&3usize, &tr_in(Lang::En, "arquivos"), &"120"]
+            ),
+            "Streaming 3 files, 120 MB — large videos take a moment. The window stays usable."
+        );
+        assert_eq!(
+            trf_in(
+                Lang::PtBr,
+                pattern,
+                &[&2usize, &tr_in(Lang::PtBr, "arquivos"), &"64"]
+            ),
+            "Enviando 2 arquivos, 64 MB — vídeos grandes levam um momento. A janela continua utilizável."
+        );
     }
 }
