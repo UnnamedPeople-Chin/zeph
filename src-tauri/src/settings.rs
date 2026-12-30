@@ -22,6 +22,9 @@ fn cut_at_word(s: &str, max: usize) -> String {
         return s.to_string();
     }
     let hard: String = s.chars().take(max).collect();
+    if s.chars().nth(max).is_some_and(char::is_whitespace) {
+        return hard.trim_end().to_string();
+    }
     match hard.rfind(char::is_whitespace) {
         Some(at) if at > 0 => hard[..at].trim_end().to_string(),
         _ => hard,
@@ -771,14 +774,21 @@ mod tests {
     #[test]
     fn a_long_unnamed_quick_reply_is_named_at_a_word_boundary() {
         let long = "word ".repeat(20);
-        let s: Settings = serde_json::from_str(&format!(
-            r#"{{"quick_replies":[{{"text":"{long}"}}]}}"#
-        ))
-        .unwrap();
+        let s: Settings =
+            serde_json::from_str(&format!(r#"{{"quick_replies":[{{"text":"{long}"}}]}}"#)).unwrap();
         let title = s.sanitized().quick_replies[0].title.clone();
         assert!(title.chars().count() <= 60, "{title}");
         assert!(long.starts_with(title.as_str()), "{title}");
         assert!(title.ends_with("word"), "{title}");
+
+        // Exact word boundary at max keeps the final complete word intact.
+        let exact = format!("{}exact tail", "word ".repeat(11));
+        let s: Settings =
+            serde_json::from_str(&format!(r#"{{"quick_replies":[{{"text":"{exact}"}}]}}"#))
+                .unwrap();
+        let title = s.sanitized().quick_replies[0].title.clone();
+        assert_eq!(title.chars().count(), 60);
+        assert!(title.ends_with("exact"), "{title}");
 
         // No space to cut at: the plain character limit still applies.
         let s: Settings = serde_json::from_str(&format!(
