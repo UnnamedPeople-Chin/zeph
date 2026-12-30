@@ -2112,7 +2112,11 @@ struct NativeNotification {
     closed: bool,
 }
 #[cfg(windows)]
-thread_local! { static NATIVE_NOTIFICATIONS: std::cell::RefCell<std::collections::HashMap<String, NativeNotification>> = std::cell::RefCell::new(std::collections::HashMap::new()); }
+thread_local! {
+    static NATIVE_NOTIFICATIONS: std::cell::RefCell<
+        crate::notification_queue::NotificationQueue<NativeNotification, 256>,
+    > = Default::default();
+}
 #[cfg(windows)]
 pub fn native_report(app: &AppHandle, id: &str, action: &str) {
     let id = id.to_string();
@@ -2397,13 +2401,7 @@ fn enable_media_windows(webview: tauri::webview::PlatformWebview, app: AppHandle
                 let mut close_token = 0;
                 let _ = notification.add_CloseRequested(&close, &mut close_token);
                 NATIVE_NOTIFICATIONS.with(|items| {
-                    let mut items = items.borrow_mut();
-                    if items.len() >= 256 {
-                        if let Some(key) = items.keys().next().cloned() {
-                            items.remove(&key);
-                        }
-                    }
-                    items.insert(
+                    items.borrow_mut().insert(
                         identity.clone(),
                         NativeNotification {
                             notification,
@@ -2411,7 +2409,7 @@ fn enable_media_windows(webview: tauri::webview::PlatformWebview, app: AppHandle
                             clicked: false,
                             closed: false,
                         },
-                    );
+                    )
                 });
                 let icon = if !crate::lock::is_unlocked(&app) {
                     None

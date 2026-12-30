@@ -55,7 +55,10 @@ struct Inner {
     native: HashSet<String>,
     records: VecDeque<Notice>,
     #[cfg(windows)]
-    toasts: HashMap<String, windows::UI::Notifications::ToastNotification>,
+    toasts: crate::notification_queue::NotificationQueue<
+        windows::UI::Notifications::ToastNotification,
+        100,
+    >,
 }
 static NEXT: AtomicU64 = AtomicU64::new(1);
 pub fn event_id() -> String {
@@ -1049,20 +1052,11 @@ fn windows_toast(
         if let Ok(toast) = &send {
             let retired = {
                 let mut inner = crate::lock::guard(&recent.inner);
-                let retired = if inner.toasts.len() >= 100 {
-                    inner
-                        .toasts
-                        .keys()
-                        .next()
-                        .cloned()
-                        .and_then(|key| inner.toasts.remove(&key))
+                if still_allowed() {
+                    inner.toasts.insert(toast_key, toast.clone())
                 } else {
                     None
-                };
-                if still_allowed() {
-                    inner.toasts.insert(toast_key, toast.clone());
                 }
-                retired
             };
             drop(retired); // Never release an external COM object while holding our state lock.
         }
