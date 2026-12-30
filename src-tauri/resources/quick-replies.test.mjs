@@ -70,3 +70,9 @@ test('"/" is left alone without replies, in a started message and with modifiers
 test('nothing in it can send a message', () => {
   assert.doesNotMatch(source, /\.click\(|\.submit\(|KeyboardEvent|data-icon|send['"]/);
 });
+
+test('the search bar shows where the focus is, in both colour modes', () => {
+  assert.match(source, /\.search:focus-within\{outline:2px solid var\(--zeph-ink/);
+  const forced = source.slice(source.indexOf('@media(forced-colors:active)'));
+  assert.match(forced, /\.search:focus-within\{outline-color:Highlight\}/);
+});
