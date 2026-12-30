@@ -192,7 +192,13 @@ macro_rules! account_webview {
             // there. The handler is what hands us the dropped paths via `WindowEvent::DragDrop`.
             // Belt-and-braces: cancel any `file://` navigation so a stray drop can never
             // navigate the window away and tear down the live WhatsApp session.
-            .on_navigation(|url| url.scheme() != "file")
+            .on_navigation(|url| {
+                if url.scheme() == "file" {
+                    return false;
+                }
+                crate::whatsnew::note_navigation();
+                true
+            })
             // Links (issue #30). WhatsApp opens every chat link in a new tab
             // (`target="_blank"` / `window.open`). Unanswered, the system webview drops
             // that request (WKWebView, WebKitGTK) or opens nothing useful, so a click
