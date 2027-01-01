@@ -276,3 +276,30 @@ jobs:
 
           # Publishing also creates the tag when a manual run cut the release.
           gh release edit "$RELEASE_TAG" --draft=false --latest
+
+  winget:
+    name: Update WinGet manifest
+    if: needs.prepare.outputs.tag != ''
+    needs: [prepare, publish-flatpak]
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    steps:
+      - name: Check WINGET_TOKEN
+        id: check
+        env:
+          WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+        run: |
+          if [ -n "$WINGET_TOKEN" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "WINGET_TOKEN secret is not set; skipping automatic WinGet update."
+          fi
+      - name: Publish to microsoft/winget-pkgs
+        if: steps.check.outputs.enabled == 'true'
+        uses: vedantmgoyal9/winget-releaser@b7370d4d152efdce803a26cc6ca9eee58cb2ad54 # v2
+        with:
+          identifier: UnnamedPeople-Chin.Zeph
+          release-tag: ${{ needs.prepare.outputs.tag }}
+          token: ${{ secrets.WINGET_TOKEN }}
+          installers-regex: '\.(exe|msi)$'

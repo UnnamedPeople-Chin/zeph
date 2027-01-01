@@ -51,6 +51,12 @@ Get the file for your system from the **[latest release](https://github.com/Unna
 | **macOS** | `…_aarch64.dmg` (Apple Silicon) or `…_x64.dmg` (Intel) | See [macOS says it cannot open Zeph](#macos-says-it-cannot-open-zeph). |
 | **Linux** | `.AppImage`, `.deb`, `.rpm` or `.flatpak` | Each one for x64 and ARM. |
 
+On Windows you can also install via [WinGet](https://github.com/microsoft/winget-pkgs):
+
+```powershell
+winget install UnnamedPeople-Chin.Zeph
+```
+
 Zeph tells you when there is an update. To check a download yourself, compare it with `SHA256SUMS` in the same release.
 
 ---
