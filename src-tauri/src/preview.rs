@@ -24,11 +24,11 @@ use quick_xml::Reader;
 use serde::Serialize;
 use sheet::SheetData;
 use slides::Deck;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager, Webview, WebviewUrl, WebviewWindowBuilder};
 
@@ -41,7 +41,7 @@ const MAX_RTF_BYTES: usize = 24 * 1024 * 1024;
 const ARMED_TTL: Duration = Duration::from_secs(60);
 
 #[derive(Default)]
-pub struct PreviewState(Mutex<PreviewInner>);
+pub struct PreviewState(Arc<Mutex<PreviewInner>>);
 
 #[derive(Default)]
 struct PreviewInner {
@@ -49,6 +49,69 @@ struct PreviewInner {
     current: Option<PreviewSession>,
     armed: HashMap<String, Instant>,
     temps_until_exit: Vec<PathBuf>,
+    in_use: HashMap<PathBuf, usize>,
+    pending_discard: HashSet<PathBuf>,
+}
+
+struct StagedLease {
+    inner: Arc<Mutex<PreviewInner>>,
+    path: Option<PathBuf>,
+}
+
+impl Drop for StagedLease {
+    fn drop(&mut self) {
+        if let Some(path) = self.path.take() {
+            release_staged_path(&self.inner, &path);
+        }
+    }
+}
+
+fn retire_temp_path(
+    inner: &mut PreviewInner,
+    path: PathBuf,
+    keep_until_exit: bool,
+) -> Option<PathBuf> {
+    if keep_until_exit {
+        if !inner.temps_until_exit.iter().any(|p| p == &path) {
+            inner.temps_until_exit.push(path);
+        }
+        None
+    } else if inner.in_use.get(&path).copied().unwrap_or(0) > 0 {
+        inner.pending_discard.insert(path);
+        None
+    } else {
+        inner.pending_discard.remove(&path);
+        Some(path)
+    }
+}
+
+fn release_staged_path(state: &Arc<Mutex<PreviewInner>>, path: &Path) {
+    let discard = {
+        let mut inner = state.lock().unwrap_or_else(|e| e.into_inner());
+        let remaining = match inner.in_use.get_mut(path) {
+            Some(count) if *count > 1 => {
+                *count -= 1;
+                *count
+            }
+            Some(_) => {
+                inner.in_use.remove(path);
+                0
+            }
+            None => 0,
+        };
+        if remaining == 0
+            && inner.pending_discard.remove(path)
+            && !inner.temps_until_exit.iter().any(|p| p == path)
+            && inner.current.as_ref().is_none_or(|s| s.path != path)
+        {
+            Some(path.to_path_buf())
+        } else {
+            None
+        }
+    };
+    if let Some(old) = discard {
+        crate::downloads::discard_staged(&old);
+    }
 }
 
 #[derive(Clone)]
@@ -85,6 +148,59 @@ impl PreviewState {
             .is_some_and(|t| t.elapsed() < ARMED_TTL)
     }
 
+    fn acquire_current_session(&self) -> Option<(PreviewSession, StagedLease)> {
+        let mut inner = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        let session = inner.current.clone()?;
+        let lease_path = if session.is_temp {
+            *inner.in_use.entry(session.path.clone()).or_insert(0) += 1;
+            Some(session.path.clone())
+        } else {
+            None
+        };
+        Some((
+            session,
+            StagedLease {
+                inner: Arc::clone(&self.0),
+                path: lease_path,
+            },
+        ))
+    }
+
+    fn finish_save(
+        &self,
+        session_id: u64,
+        src_path: &Path,
+        was_temp: bool,
+        dest: PathBuf,
+        new_name: String,
+    ) -> bool {
+        let mut inner = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        let same_path = dest == src_path;
+        let mut keep_until_exit = false;
+        let still_current = if let Some(s) = inner.current.as_mut().filter(|s| s.id == session_id) {
+            keep_until_exit = s.keep_until_exit;
+            s.path = dest;
+            s.name = new_name;
+            s.is_temp = false;
+            s.keep_until_exit = false;
+            true
+        } else {
+            false
+        };
+        if same_path {
+            inner.pending_discard.remove(src_path);
+        } else if still_current && was_temp && crate::downloads::is_staged(src_path) {
+            if keep_until_exit {
+                if !inner.temps_until_exit.iter().any(|p| p == src_path) {
+                    inner.temps_until_exit.push(src_path.to_path_buf());
+                }
+            } else {
+                inner.pending_discard.insert(src_path.to_path_buf());
+            }
+        }
+        still_current
+    }
+
     fn start_session(&self, path: PathBuf, is_temp: bool) -> (u64, String) {
         let name = path
             .file_name()
@@ -92,13 +208,10 @@ impl PreviewState {
             .unwrap_or_else(|| "preview".into());
         let mut discard = None;
         let mut inner = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        inner.pending_discard.remove(&path);
         if let Some(prev) = inner.current.take() {
             if prev.is_temp && prev.path != path {
-                if prev.keep_until_exit {
-                    inner.temps_until_exit.push(prev.path);
-                } else {
-                    discard = Some(prev.path);
-                }
+                discard = retire_temp_path(&mut inner, prev.path, prev.keep_until_exit);
             }
         }
         inner.next_id += 1;
@@ -124,11 +237,7 @@ impl PreviewState {
         let mut inner = self.0.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(prev) = inner.current.take() {
             if prev.is_temp {
-                if prev.keep_until_exit {
-                    inner.temps_until_exit.push(prev.path);
-                } else {
-                    discard = Some(prev.path);
-                }
+                discard = retire_temp_path(&mut inner, prev.path, prev.keep_until_exit);
             }
         }
         drop(inner);
@@ -147,6 +256,7 @@ impl PreviewState {
             }
         }
         paths.append(&mut inner.temps_until_exit);
+        paths.extend(inner.pending_discard.drain());
         drop(inner);
         for p in paths {
             crate::downloads::discard_staged(&p);
@@ -666,25 +776,21 @@ pub fn preview_download(window: Webview, app: AppHandle, id: u64) -> Result<(), 
 #[tauri::command]
 pub async fn get_preview_data(window: Webview, app: AppHandle) -> Result<PreviewPayload, String> {
     ensure_preview_window(&window, &app)?;
-    let session = {
-        let state = app.state::<PreviewState>();
-        let inner = state.0.lock().unwrap_or_else(|e| e.into_inner());
-        inner
-            .current
-            .clone()
-            .ok_or_else(|| tr("Arquivo não encontrado ou já removido.").into_owned())?
-    };
-    tauri::async_runtime::spawn_blocking(move || build_payload(&session))
-        .await
-        .map_err(|e| e.to_string())?
+    let (session, lease) = app
+        .state::<PreviewState>()
+        .acquire_current_session()
+        .ok_or_else(|| tr("Arquivo não encontrado ou já removido.").into_owned())?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let _lease = lease;
+        build_payload(&session)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
-fn copy_preview_file(src_path: &Path, dest: &Path, is_temp: bool) -> Result<(), String> {
+fn copy_preview_file(src_path: &Path, dest: &Path) -> Result<(), String> {
     if dest != src_path {
         std::fs::copy(src_path, dest).map_err(|e| e.to_string())?;
-        if is_temp && crate::downloads::is_staged(src_path) {
-            crate::downloads::discard_staged(src_path);
-        }
     }
     Ok(())
 }
@@ -696,23 +802,21 @@ pub async fn save_preview_as(
     app: AppHandle,
 ) -> Result<Option<SaveResult>, String> {
     ensure_preview_window(&window, &app)?;
-    let (session_id, src_path, suggested, is_temp) = {
-        let state = app.state::<PreviewState>();
-        let inner = state.0.lock().unwrap_or_else(|e| e.into_inner());
-        let s = inner
-            .current
-            .as_ref()
-            .ok_or_else(|| tr("Nenhum arquivo para salvar.").into_owned())?;
-        (s.id, s.path.clone(), s.name.clone(), s.is_temp)
-    };
+    let (session, lease) = app
+        .state::<PreviewState>()
+        .acquire_current_session()
+        .ok_or_else(|| tr("Nenhum arquivo para salvar.").into_owned())?;
+    let (session_id, src_path, suggested, is_temp) =
+        (session.id, session.path, session.name, session.is_temp);
 
     let app_clone = app.clone();
     let parent_win = window.window();
+    let src_for_copy = src_path.clone();
     let dest = tauri::async_runtime::spawn_blocking(move || -> Result<Option<PathBuf>, String> {
         let Some(dest) = crate::window::save_as_dialog(&app_clone, &parent_win, &suggested) else {
             return Ok(None);
         };
-        copy_preview_file(&src_path, &dest, is_temp)?;
+        copy_preview_file(&src_for_copy, &dest)?;
         Ok(Some(dest))
     })
     .await
@@ -727,16 +831,17 @@ pub async fn save_preview_as(
         .unwrap_or_else(|| "file".into());
     app.state::<crate::downloads::Downloads>()
         .record_finished(dest.clone());
-    {
-        let state = app.state::<PreviewState>();
-        let mut inner = state.0.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(s) = inner.current.as_mut().filter(|s| s.id == session_id) {
-            s.path = dest;
-            s.name = new_name.clone();
-            s.is_temp = false;
-        }
+    let still_current = app.state::<PreviewState>().finish_save(
+        session_id,
+        &src_path,
+        is_temp,
+        dest,
+        new_name.clone(),
+    );
+    drop(lease);
+    if still_current {
+        let _ = window.window().set_title(&format!("Zeph — {new_name}"));
     }
-    let _ = window.window().set_title(&format!("Zeph — {new_name}"));
     Ok(Some(SaveResult { name: new_name }))
 }
 
@@ -747,15 +852,11 @@ pub async fn extract_preview_zip(
     app: AppHandle,
 ) -> Result<Option<ExtractResultView>, String> {
     ensure_preview_window(&window, &app)?;
-    let (session_id, zip_path) = {
-        let state = app.state::<PreviewState>();
-        let inner = state.0.lock().unwrap_or_else(|e| e.into_inner());
-        let s = inner
-            .current
-            .as_ref()
-            .ok_or_else(|| tr("Arquivo não encontrado ou já removido.").into_owned())?;
-        (s.id, s.path.clone())
-    };
+    let (session, lease) = app
+        .state::<PreviewState>()
+        .acquire_current_session()
+        .ok_or_else(|| tr("Arquivo não encontrado ou já removido.").into_owned())?;
+    let (session_id, zip_path) = (session.id, session.path);
     let app_clone = app.clone();
     let parent_win = window.window();
     let chosen_dir = tauri::async_runtime::spawn_blocking(move || {
@@ -775,6 +876,7 @@ pub async fn extract_preview_zip(
         tauri::async_runtime::spawn_blocking(move || archive::extract_flat_to_dir(&zip_path, &dir))
             .await
             .map_err(|e| e.to_string())??;
+    drop(lease);
     let count = res.extracted.len();
     let sample = res.extracted.into_iter().next();
     if let Some(sample) = sample {
@@ -905,7 +1007,91 @@ mod tests {
         let dest = std::env::temp_dir().join("zeph-missing-preview-dest.bin");
         let _ = std::fs::remove_file(&missing);
         let _ = std::fs::remove_file(&dest);
-        assert!(copy_preview_file(&missing, &dest, false).is_err());
+        assert!(copy_preview_file(&missing, &dest).is_err());
+    }
+
+    #[test]
+    fn start_session_keeps_in_use_staged_file_until_released() {
+        let first = crate::downloads::stage_destination("first.txt");
+        let second = crate::downloads::stage_destination("second.txt");
+        std::fs::write(&first, b"first").unwrap();
+        std::fs::write(&second, b"second").unwrap();
+
+        let state = PreviewState::default();
+        state.start_session(first.clone(), true);
+        let (_, lease) = state.acquire_current_session().expect("first session");
+
+        state.start_session(second.clone(), true);
+        assert!(first.exists(), "in-use staged file must stay alive");
+        assert!(second.exists(), "new staged file must exist");
+
+        drop(lease);
+        assert!(
+            !first.exists(),
+            "staged file should be discarded on release"
+        );
+        assert!(second.exists(), "active staged file must remain");
+
+        crate::downloads::discard_staged(&second);
+    }
+
+    #[test]
+    fn overlapping_leases_and_cleanup_current_wait_for_last_release() {
+        let staged = crate::downloads::stage_destination("overlap.txt");
+        std::fs::write(&staged, b"overlap").unwrap();
+
+        let state = PreviewState::default();
+        state.start_session(staged.clone(), true);
+        let (_, lease1) = state.acquire_current_session().expect("lease 1");
+        let (_, lease2) = state.acquire_current_session().expect("lease 2");
+
+        state.cleanup_current();
+        assert!(staged.exists(), "staged file must stay alive during leases");
+
+        drop(lease1);
+        assert!(
+            staged.exists(),
+            "staged file must stay alive until last lease drops"
+        );
+
+        drop(lease2);
+        assert!(
+            !staged.exists(),
+            "staged file should be removed after last lease"
+        );
+    }
+
+    #[test]
+    fn finish_save_discards_old_staged_file_only_after_lease_release() {
+        let staged = crate::downloads::stage_destination("save-src.txt");
+        std::fs::write(&staged, b"saved content").unwrap();
+        let dest =
+            std::env::temp_dir().join(format!("zeph-preview-save-dest-{}.txt", std::process::id()));
+        let _ = std::fs::remove_file(&dest);
+
+        let state = PreviewState::default();
+        let (session_id, _) = state.start_session(staged.clone(), true);
+        let (_, lease1) = state.acquire_current_session().expect("lease 1");
+        let (_, lease2) = state.acquire_current_session().expect("lease 2");
+
+        copy_preview_file(&staged, &dest).unwrap();
+        assert!(state.finish_save(session_id, &staged, true, dest.clone(), "saved.txt".into()));
+
+        drop(lease1);
+        assert!(
+            staged.exists(),
+            "staged file must stay alive for remaining lease"
+        );
+        assert!(dest.exists(), "saved destination must exist");
+
+        drop(lease2);
+        assert!(
+            !staged.exists(),
+            "staged file should be removed after last lease"
+        );
+        assert!(dest.exists(), "saved destination must remain");
+
+        let _ = std::fs::remove_file(&dest);
     }
 
     #[test]
