@@ -529,9 +529,12 @@ pub(crate) fn pick_extract_folder_for_window(
     window: &tauri::Window,
 ) -> Option<std::path::PathBuf> {
     use tauri_plugin_dialog::DialogExt;
-    let custom_dir =
-        crate::downloads::configured_dir(crate::settings::load(app).download_dir.as_deref());
-    let initial = custom_dir.or_else(|| app.path().download_dir().ok());
+    let initial = app
+        .state::<crate::downloads::Downloads>()
+        .preferred_save_dir(
+            crate::settings::load(app).download_dir.as_deref(),
+            app.path().download_dir().ok(),
+        );
     let mut dialog = app
         .dialog()
         .file()
@@ -540,7 +543,10 @@ pub(crate) fn pick_extract_folder_for_window(
     if let Some(dir) = initial.filter(|d| d.is_dir()) {
         dialog = dialog.set_directory(dir);
     }
-    dialog.blocking_pick_folder()?.into_path().ok()
+    let dir = dialog.blocking_pick_folder()?.into_path().ok()?;
+    app.state::<crate::downloads::Downloads>()
+        .remember_save_folder(&dir);
+    Some(dir)
 }
 
 /// Prompt for a destination folder to extract a WhatsApp batch archive into.
@@ -557,37 +563,34 @@ pub(crate) fn save_as_dialog(
     window: &tauri::Window,
     suggested_name: &str,
 ) -> Option<std::path::PathBuf> {
+    let initial = app
+        .state::<crate::downloads::Downloads>()
+        .preferred_save_dir(
+            crate::settings::load(app).download_dir.as_deref(),
+            app.path().download_dir().ok(),
+        );
     #[cfg(windows)]
-    {
-        let custom_dir =
-            crate::downloads::configured_dir(crate::settings::load(app).download_dir.as_deref());
-        choose_download_destination(
-            suggested_name,
-            custom_dir
-                .or_else(|| app.path().download_dir().ok())
-                .as_deref(),
-            window.hwnd().ok(),
-        )
-    }
+    let chosen =
+        choose_download_destination(suggested_name, initial.as_deref(), window.hwnd().ok());
     #[cfg(not(windows))]
-    {
+    let chosen = {
         use tauri_plugin_dialog::DialogExt;
-        let custom_dir =
-            crate::downloads::configured_dir(crate::settings::load(app).download_dir.as_deref());
         let mut dialog = app
             .dialog()
             .file()
             .set_title(tr("Salvar arquivo"))
             .set_file_name(suggested_name)
             .set_parent(window);
-        if let Some(dir) = custom_dir
-            .or_else(|| app.path().download_dir().ok())
-            .filter(|d| d.is_dir())
-        {
+        if let Some(dir) = initial.filter(|d| d.is_dir()) {
             dialog = dialog.set_directory(dir);
         }
         dialog.blocking_save_file()?.into_path().ok()
+    };
+    if let Some(path) = &chosen {
+        app.state::<crate::downloads::Downloads>()
+            .remember_save_dir(path);
     }
+    chosen
 }
 
 /// Show toast + notification (when unfocused) after extracting a batch ZIP.
@@ -655,19 +658,25 @@ fn save_staged_download(
         .file_name()
         .and_then(|n| n.to_str())
         .unwrap_or("download");
-    let custom_dir =
-        crate::downloads::configured_dir(crate::settings::load(app).download_dir.as_deref());
+    let initial = app
+        .state::<crate::downloads::Downloads>()
+        .preferred_save_dir(
+            crate::settings::load(app).download_dir.as_deref(),
+            app.path().download_dir().ok(),
+        );
     let Some(chosen) = choose_download_destination(
         suggested,
-        custom_dir
-            .or_else(|| app.path().download_dir().ok())
-            .as_deref(),
+        initial.as_deref(),
         owner.map(|h| windows::Win32::Foundation::HWND(h as *mut core::ffi::c_void)),
     ) else {
         return StagedSave::Cancelled;
     };
     match crate::downloads::move_staged(staged, &chosen) {
-        Ok(()) => StagedSave::Saved(chosen),
+        Ok(()) => {
+            app.state::<crate::downloads::Downloads>()
+                .remember_save_dir(&chosen);
+            StagedSave::Saved(chosen)
+        }
         Err(e) => {
             crate::dlog::log(&format!(
                 "download: move from staging failed: kind={:?} os={:?}",
@@ -858,7 +867,7 @@ fn choose_download_destination(
     initial_dir: Option<&std::path::Path>,
     owner: Option<windows::Win32::Foundation::HWND>,
 ) -> Option<std::path::PathBuf> {
-    use std::os::windows::ffi::OsStringExt;
+    use std::os::windows::ffi::{OsStrExt, OsStringExt};
     use windows::core::{PCWSTR, PWSTR};
     use windows::Win32::System::Com::{
         CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE,
@@ -883,11 +892,22 @@ fn choose_download_destination(
 
     let mut buffer = vec![0u16; 32_768];
     let max_units = buffer.len() - 1;
-    for (slot, unit) in buffer[..max_units]
-        .iter_mut()
-        .zip(suggested_name.encode_utf16())
-    {
-        *slot = unit;
+    // Windows 10/11 ignores `lpstrInitialDir` once the process has an MRU entry;
+    // prefilling `lpstrFile` with `<dir>\<name>` ensures the requested folder wins.
+    let prefill = crate::downloads::save_dialog_initial_path(suggested_name, initial_dir);
+    let prefill_wide: Vec<u16> = prefill.as_os_str().encode_wide().collect();
+    let use_prefill_dir =
+        initial_dir.is_some_and(|d| d.is_dir()) && prefill_wide.len() <= max_units;
+    if use_prefill_dir {
+        buffer[..prefill_wide.len()].copy_from_slice(&prefill_wide);
+    } else {
+        let fallback_name = crate::downloads::sanitize_stage_filename(suggested_name);
+        for (slot, unit) in buffer[..max_units]
+            .iter_mut()
+            .zip(fallback_name.encode_utf16())
+        {
+            *slot = unit;
+        }
     }
     // Issue #90: our own strings follow the app language (the dialog's buttons
     // follow Windows'). Filter is "<label>\0*.*\0\0"; title is NUL-terminated.
@@ -897,11 +917,11 @@ fn choose_download_destination(
     let title: Vec<u16> = format!("{}\0", crate::i18n::tr("Salvar arquivo"))
         .encode_utf16()
         .collect();
-    // The dialog opens in the configured download folder (issue #40) or else
-    // the user's Downloads folder; without an initial dir Windows falls back to
-    // the process folder (System32 when launched from autostart, issue #90).
-    let initial: Vec<u16> = {
-        use std::os::windows::ffi::OsStrExt;
+    // Fallback initial dir when `lpstrFile` does not carry the directory path
+    // (avoids System32 when launched from autostart, issue #90).
+    let initial: Vec<u16> = if use_prefill_dir {
+        Vec::new()
+    } else {
         initial_dir
             .map(|d| d.as_os_str().encode_wide().chain(Some(0)).collect())
             .unwrap_or_default()
