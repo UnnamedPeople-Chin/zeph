@@ -6,7 +6,7 @@ in English or Indonesian.
 ## Before you start
 
 - **Small fix?** Send the pull request straight away.
-- **Taking an open issue?** Leave a comment there before you start, so nobody else does the same work. You don't have to wait for an answer. If someone has already claimed it, please pick another one.
+- **Taking an open issue?** Leave a comment there before you start, so nobody else does the same work. You don't have to wait for an answer. If someone has already claimed it, please pick another one. Once an issue is assigned to you, please open a pull request or post a progress update within 24 hours; if there is no activity after 24 hours, a maintainer may unassign the issue and take over the fix so open issues do not stall.
 - **New feature, or a change to how Zeph looks or behaves?** Open an issue first and wait until we agree on it, so your work isn't wasted.
 - **Security problem?** Don't open a public issue. Follow [SECURITY.md](SECURITY.md).
 
