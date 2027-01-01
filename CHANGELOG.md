@@ -6,6 +6,68 @@ Zeph shows them in **Settings → System → About Zeph** when an update is read
 
 ## Unreleased
 
+## 1.5.0 — 2027-01-01
+
+### Added
+
+- **Sleep now and idle Settings unload.** **Settings → System** now has a
+  **Sleep now** action to free memory from inactive accounts on demand, and the
+  hidden Settings panel unloads automatically 30 seconds after closing.
+- **Shared WebView2 profiles on Windows (Tauri 2.13.1).** New non-default
+  accounts share the default WebView2 environment via `profile_identifier` to
+  lower memory and process overhead, while keeping existing account sessions
+  signed in.
+- **Clearer Settings empty states and translation shortcuts.** Quick replies and
+  Extensions now show helpful empty states, the reply count sits beside the
+  section heading, and translation shortcuts list `Alt+T`, `Alt+S` and
+  `Alt+Shift+T`. Thanks to [cxi09l](https://github.com/cxi09l).
+
+### Changed
+
+- **Remember the last Save As folder during a session.** Windows Save As and
+  extract dialogs now reopen in the last folder you saved into during the
+  current session instead of resetting to Downloads (changing your configured
+  download folder in Settings clears it).
+- **Lower idle memory and resource usage.** Tighter background throttling,
+  resource cleanup across windows, and caching the What's New script with
+  exponential backoff instead of a one-second poll loop. Thanks to
+  [j-w-i](https://github.com/j-w-i).
+- **Contributor review window.** `CONTRIBUTING.md` now notes that maintainers
+  may finish remaining review edits after 24 hours so pull requests do not
+  stall, keeping full author and changelog credit.
+
+### Fixed
+
+- **Windows Save As reliability.** Moving finished downloads from staging now
+  retries briefly on transient Windows file locks (for example Defender scans)
+  and reports a real save failure instead of false success when the destination
+  folder refuses the file.
+- **Windows notifications preserved after unlock.** Unlocking Zeph now removes
+  only generic locked-screen placeholder toasts instead of clearing unread real
+  notifications from Action Center on the next message. Thanks to
+  [j-w-i](https://github.com/j-w-i).
+- **Bounded notifications and downloads:** oldest tracked Windows notifications
+  and downloads are now evicted deterministically, stale staging folders from
+  crashed sessions are cleaned up on startup, and Windows reserved device names
+  (`CON`, `PRN`, `AUX`, `NUL`, `COM1`–`9`, `LPT1`–`9`) are sanitized. Thanks to
+  [rojhaturek](https://github.com/rojhaturek) and
+  [j-w-i](https://github.com/j-w-i).
+- **Quick-Peek previews:** vertical XLSX merges below the last text row are
+  preserved, and CSV delimiter detection respects quoted multiline fields.
+  Thanks to [rojhaturek](https://github.com/rojhaturek).
+- **Quick replies polish:** the search bar displays a visible focus ring
+  (including in forced-colours mode), and long unnamed reply titles break at
+  word boundaries instead of mid-word. Thanks to [cxi09l](https://github.com/cxi09l).
+- **Privacy blur panel:** the floating panel can be moved from the keyboard,
+  uses logical padding for right-to-left languages, and stops rearming on every
+  drag pixel. Thanks to [cxi09l](https://github.com/cxi09l).
+- **Window cleanup and single-window Settings fallback:** opener cleanup entries
+  are removed when windows close, the single-window Settings fallback opens the
+  child webview reliably, and large-attachment notices are localized across all
+  languages. Thanks to [j-w-i](https://github.com/j-w-i).
+- **Accessibility, contrast and layout polish:** WCAG contrast, keyboard and
+  layout refinements across Settings and the shell.
+
 ## 1.4.1 — 2026-12-27
 
 ### Added
