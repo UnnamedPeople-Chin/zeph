@@ -241,6 +241,21 @@ async function exportBackup() {
   } catch (e) { flash(String(e), 6000, "error"); }
 }
 
+async function sleepInactiveNow() {
+  const btn = document.getElementById("sleep_now");
+  if (btn) btn.disabled = true;
+  try {
+    const n = await invoke("sleep_inactive_accounts");
+    if (n === 0) flash("Nenhuma conta em segundo plano ativa", 2500);
+    else if (n === 1) flash("1 conta suspensa ✓", 2500);
+    else flash(t("{0} contas suspensas ✓", [String(n)]), 2500);
+  } catch (e) {
+    flash(String(e), 6000, "error");
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
 async function importBackup() {
   try {
     const added = await invoke("import_backup");
@@ -307,6 +322,8 @@ async function load({ keepProxy = false } = {}) {
   const sleep = document.getElementById("sleep_idle_hours");
   sleep.value = String(s.sleep_idle_hours || 0);
   if (sleep.value === "") sleep.value = "0";
+  const sleepNow = document.getElementById("sleep_now");
+  if (sleepNow) sleepNow.hidden = !s.single_window_active;
   document.getElementById("quiet_start").value = s.quiet_start || "22:00";
   document.getElementById("quiet_end").value = s.quiet_end || "08:00";
   syncQuietRow();
@@ -497,7 +514,12 @@ function readPage(s, proxy) {
 const REPLIES_MAX = 100; // settings.rs keeps no more
 let replyEdited = null; // the reply in the form; null for a new one
 
-function replyNote(text) { document.getElementById("replies-note").textContent = text; }
+function replyNote(text, tone = "") {
+  const n = document.getElementById("replies-note");
+  if (tone) n.dataset.tone = tone; else delete n.dataset.tone;
+  n.setAttribute("role", tone === "error" ? "alert" : "status");
+  n.textContent = text;
+}
 
 function openReplyForm(reply) {
   replyEdited = reply;
@@ -544,7 +566,7 @@ async function saveReply(e) {
   e.preventDefault();
   const reply = { title: document.getElementById("reply_title").value, text: document.getElementById("reply_text").value };
   if (!reply.text.trim()) {
-    replyNote("Escreva o texto da resposta.");
+    replyNote("Escreva o texto da resposta.", "error");
     document.getElementById("reply_text").focus();
     return;
   }
@@ -565,7 +587,26 @@ async function removeReply(reply) {
 }
 
 function renderReplies(list) {
-  document.getElementById("replies-list").replaceChildren(...list.map((reply) => {
+  const target = document.getElementById("replies-list"), count = document.getElementById("replies_count");
+  if (count) {
+    count.textContent = list.length + " / " + REPLIES_MAX;
+    count.hidden = !list.length;
+  }
+  if (!list.length) {
+    const empty = document.createElement("div"), text = document.createElement("span");
+    empty.className = "row";
+    text.className = "row-text";
+    for (const [part, value] of [["row-title", "Nenhuma resposta rápida ainda"], ["row-subtitle", "Crie uma resposta rápida para reenviar um texto pronto em qualquer conversa."]]) {
+      const line = document.createElement("span");
+      line.className = part;
+      line.textContent = value;
+      text.append(line);
+    }
+    empty.append(text);
+    target.replaceChildren(empty);
+    return;
+  }
+  target.replaceChildren(...list.map((reply) => {
     const row = document.createElement("div"), text = document.createElement("span");
     row.className = "reply-row";
     text.className = "row-text";
@@ -751,12 +792,12 @@ function renderAccounts(accounts) {
   for(const a of accounts){
     const option=document.createElement("option");option.value=a.id;option.textContent=a.name;option.selected=a.is_default;startup.appendChild(option);
     const row=document.createElement("div");row.className="account-row";
-    const avatar=document.createElement("span");avatar.className="account-avatar";avatar.setAttribute("aria-hidden","true");if(a.photo){const img=document.createElement("img");img.src=a.photo;img.alt="";avatar.classList.add("has-photo");avatar.appendChild(img);}else {avatar.dataset.tint=String(a.color??0);avatar.textContent=a.name.trim().split(/\s+/).slice(0,2).map(x=>x[0]).join("").toUpperCase();}
+    const avatar=document.createElement("span");avatar.className="account-avatar";avatar.setAttribute("aria-hidden","true");if(a.photo){const img=document.createElement("img");img.src=a.photo;img.alt="";avatar.classList.add("has-photo");avatar.appendChild(img);}else {avatar.dataset.tint=String(a.color??0);avatar.textContent=a.name.trim().split(/\s+/).slice(0,2).map(x=>Array.from(x)[0]||"").join("").toUpperCase();}
     const open=document.createElement("button");open.type="button";open.className="account-open";open.setAttribute("aria-label",t("Abrir {0}",[a.name]));
     const name=document.createElement("span");name.className="acct-name";name.textContent=a.name;
     const info=document.createElement("span");info.className="acct-subtitle";info.textContent=(a.detached?t("Em janela separada"):a.is_default?t("Conta ao iniciar"):"WhatsApp")+(a.work?" · "+t("Trabalho"):"");open.append(name,info);open.onclick=()=>accountAction(()=>invoke("open_account",{id:a.id}));
     row.append(avatar,open);
-    if(a.unread){const badge=document.createElement("span");badge.className="acct-unread";badge.textContent=a.unread;badge.title=t("{0} conversas não lidas",[a.unread]);row.appendChild(badge);}
+    if(a.unread){const badge=document.createElement("span");badge.className="acct-unread";badge.textContent=a.unread;badge.title=a.unread===1?t("1 conversa não lida"):t("{0} conversas não lidas",[a.unread]);row.appendChild(badge);}
     if(a.notifications===false){const off=document.createElement("span");off.className="acct-muted";off.title=t("Notificações desativadas para esta conta");off.setAttribute("role","img");off.setAttribute("aria-label",off.title);off.appendChild(svgIcon(["M8.7 3A6 6 0 0 1 18 8a21.3 21.3 0 0 0 .6 5","M17 17H3s3-2 3-9a4.67 4.67 0 0 1 .3-1.7","M10.3 21a1.94 1.94 0 0 0 3.4 0","M2 2l20 20"]));row.appendChild(off);}
     const more=document.createElement("button");more.type="button";more.className="account-more";more.setAttribute("aria-label",t("Opções de {0}",[a.name]));more.setAttribute("aria-haspopup","menu");more.setAttribute("aria-expanded","false");more.appendChild(svgIcon(["M12 5h.01","M12 12h.01","M12 19h.01"]));wireMenuButton(more,()=>accountMenu(a,accounts,more));row.appendChild(more);list.appendChild(row);
   }
@@ -767,7 +808,10 @@ async function loadAccounts() {
     const accounts = await invoke("list_accounts");
     renderAccounts(accounts);
   } catch (e) {
-    document.getElementById('accounts-note').textContent = t('Não foi possível carregar as contas: {0}', [String(e)]);
+    const note = document.getElementById('accounts-note');
+    note.dataset.tone = 'error';
+    note.setAttribute('role', 'alert');
+    note.textContent = t('Não foi possível carregar as contas: {0}', [String(e)]);
   }
 }
 
@@ -858,7 +902,10 @@ async function listAi() {
   } catch (error) {
     if (asked !== aiListed) return;
     aiListed = "";
-    aiField("note").textContent = String(error);
+    const n = aiField("note");
+    n.dataset.tone = "error";
+    n.setAttribute("role", "alert");
+    n.textContent = String(error);
   }
 }
 
@@ -918,7 +965,10 @@ async function saveAi(e) {
     await loadAi();
     aiField("note").textContent = t("Funcionou: {0}", [await invoke("test_ai")]);
   } catch (error) {
-    aiField("note").textContent = String(error);
+    const n = aiField("note");
+    n.dataset.tone = "error";
+    n.setAttribute("role", "alert");
+    n.textContent = String(error);
   }
   aiField("save").disabled = false;
 }
@@ -1049,6 +1099,7 @@ window.addEventListener("DOMContentLoaded", () => {
     if (e.target.value === "custom") document.getElementById("wordmark_text").focus();
   });
   document.getElementById("quiet_hours").addEventListener("change", syncQuietRow);
+  document.getElementById("sleep_now").addEventListener("click", sleepInactiveNow);
   document.getElementById("export_backup").addEventListener("click", exportBackup);
   document.getElementById("import_backup").addEventListener("click", importBackup);
   document.getElementById("link_app_choose").addEventListener("click", () => {
@@ -1074,14 +1125,20 @@ window.addEventListener("DOMContentLoaded", () => {
 // --- App lock ---
 
 async function loadLock() {
+  const disabled = document.getElementById("lock-disabled");
+  const enabled = document.getElementById("lock-enabled");
   let s;
   try {
     s = await invoke("get_lock_status");
   } catch (e) {
+    enabled.hidden = true;
+    disabled.hidden = false;
+    if (disabled.querySelectorAll) for (const el of disabled.querySelectorAll("input, button")) el.disabled = true;
+    const note = document.getElementById("note");
+    if (note) { note.dataset.tone = "error"; note.setAttribute("role", "alert"); note.textContent = String(e); }
     return;
   }
-  const disabled = document.getElementById("lock-disabled");
-  const enabled = document.getElementById("lock-enabled");
+  if (disabled.querySelectorAll) for (const el of disabled.querySelectorAll("input, button")) el.disabled = false;
   disabled.hidden = s.enabled;
   enabled.hidden = !s.enabled;
 
@@ -1222,6 +1279,7 @@ function stopRecording(restore) {
   const btn = document.getElementById(recordBtnId);
   btn.textContent = "Gravar";
   btn.classList.remove("recording");
+  btn.setAttribute("aria-pressed", "false");
   if (restore) document.getElementById(recordInputId).value = hotkeyPrev;
 }
 
@@ -1247,7 +1305,12 @@ function onRecordKeydown(e) {
 }
 
 function toggleRecording(inputId, btnId) {
-  if (recordingHotkey) { setHotkeyHint(""); stopRecording(true); return; }
+  const same = recordingHotkey && recordBtnId === btnId;
+  if (recordingHotkey) {
+    setHotkeyHint("");
+    stopRecording(true);
+    if (same) return;
+  }
   recordingHotkey = true;
   recordInputId = inputId;
   recordBtnId = btnId;
@@ -1255,6 +1318,7 @@ function toggleRecording(inputId, btnId) {
   const btn = document.getElementById(btnId);
   btn.textContent = "Pressione as teclas… (Esc cancela)";
   btn.classList.add("recording");
+  btn.setAttribute("aria-pressed", "true");
   setHotkeyHint("");
   window.addEventListener("keydown", onRecordKeydown, true);
   window.addEventListener("blur", onRecordBlur, true);

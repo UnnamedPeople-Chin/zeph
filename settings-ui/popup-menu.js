@@ -76,6 +76,7 @@ const Popup = (() => {
 
   // Everything is drawn: Zeph sizes the window to it, places it and shows it.
   function show(first) {
+    if (first && first.dataset && first.dataset.keys) document.documentElement.toggleAttribute("data-keys", true);
     if (first) first.focus();
     return invoke("mode_menu_ready", {
       page: {

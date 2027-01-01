@@ -610,7 +610,8 @@ pub fn open_preview_window(app: &AppHandle, path: PathBuf, is_temp: bool) {
                 .focused(true)
                 .initialization_script(crate::i18n::init_script())
                 .initialization_script(crate::theme::init_script())
-                .initialization_script(crate::look::init_script(&handle));
+                .initialization_script(crate::look::init_script(&handle))
+                .on_navigation(crate::integration::local_url);
         if let Some(dir) = handle
             .path()
             .app_data_dir()

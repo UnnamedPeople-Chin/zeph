@@ -44,8 +44,13 @@ fn icon(app: &AppHandle, unread: bool) -> tauri::Result<Image<'static>> {
     Ok(crate::appicon::small(Image::from_bytes(bytes)?))
 }
 
-/// `NSImage.isTemplate` is macOS-only; the flag is ignored elsewhere.
-const ICON_IS_TEMPLATE: bool = cfg!(target_os = "macos");
+/// Set the tray icon using macOS template tinting where appropriate.
+fn set_tray_icon(tray: &tauri::tray::TrayIcon, icon: Image<'static>) {
+    #[cfg(target_os = "macos")]
+    let _ = tray.set_icon_templated(Some(icon));
+    #[cfg(not(target_os = "macos"))]
+    let _ = tray.set_icon(Some(icon));
+}
 
 /// Scale factor for converting a tray-event rect into physical px.
 #[cfg(target_os = "macos")]
@@ -71,9 +76,11 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
     // Windows has none: a right click opens Zeph's own (mode_menu.rs).
     #[cfg(not(windows))]
     let tray = tray.menu(&MenuBuilder::new(app).build()?);
-    tray.icon(icon(app, false)?)
-        .icon_as_template(ICON_IS_TEMPLATE)
-        .tooltip("WhatsApp")
+    #[cfg(target_os = "macos")]
+    let tray = tray.icon_templated(icon(app, false)?);
+    #[cfg(not(target_os = "macos"))]
+    let tray = tray.icon(icon(app, false)?);
+    tray.tooltip("WhatsApp")
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| act(app, event.id().as_ref()))
         .on_tray_icon_event(|tray, event| {
@@ -295,16 +302,14 @@ pub fn update_badge(app: &AppHandle, count: u32) {
             let _ = tray.set_title(None::<String>);
             let _ = tray.set_tooltip(Some("WhatsApp"));
             if let Ok(icon) = icon(app, false) {
-                // Set image + template flag atomically: on macOS a set_icon followed
-                // by set_icon_as_template renders the icon twice and visibly flickers.
-                let _ = tray.set_icon_with_as_template(Some(icon), ICON_IS_TEMPLATE);
+                set_tray_icon(&tray, icon);
             }
         }
         BadgeState::Count(c) => {
             let _ = tray.set_title(Some(c.to_string()));
             let _ = tray.set_tooltip(Some(trf("{0} conversas não lidas — WhatsApp", &[&c])));
             if let Ok(icon) = icon(app, true) {
-                let _ = tray.set_icon_with_as_template(Some(icon), ICON_IS_TEMPLATE);
+                set_tray_icon(&tray, icon);
             }
         }
     }

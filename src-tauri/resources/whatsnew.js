@@ -19,7 +19,7 @@ var CSS =
   "@media(hover:hover){button:hover{filter:brightness(1.08)}}" +
   "@media(prefers-reduced-motion:no-preference){dialog[open]{animation:in var(--zeph-pulse,.25s) ease-out}path{animation:draw var(--zeph-pulse,.6s) ease-out both}}" +
   "@keyframes in{from{opacity:0;transform:translateY(8px)}}@keyframes draw{from{stroke-dashoffset:1}}";
-var host = null;
+var host = null, activeBox = null;
 
 function el(tag, className, text) {
   var e = document.createElement(tag);
@@ -46,6 +46,8 @@ function read() {
   if (t && t.core) t.core.invoke("whats_new_seen").catch(function () {});
 }
 function close() {
+  if (activeBox && activeBox.open) { try { activeBox.close(); } catch (e) {} }
+  activeBox = null;
   if (host) host.remove();
   host = null;
 }
@@ -73,6 +75,8 @@ window.__zephWhatsNew = function (info) {
   notes.lang = "en";
   notes.dir = "ltr";
   notes.tabIndex = 0;
+  notes.setAttribute("role", "region");
+  notes.setAttribute("aria-label", info.title || "Zeph " + info.version);
   ReleaseNotes.render(document, notes, info.notes);
   ok.type = "button";
   ok.autofocus = true;
@@ -86,6 +90,7 @@ window.__zephWhatsNew = function (info) {
   box.append(head, title, notes, end);
   root.append(el("style", "", CSS), box);
   document.documentElement.appendChild(host);
+  activeBox = box;
   box.showModal();
   ok.focus();
 };

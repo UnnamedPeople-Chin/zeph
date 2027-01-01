@@ -814,8 +814,9 @@ pub async fn open_extension_options(
         let store = load(&app);
         let item = store.items.iter().find(|i| i.slot == slot);
         let start = START.get().cloned().unwrap_or_default();
+        let failed = guard(&FAILED).clone();
         let item = item
-            .filter(|i| row_state(&store, &start, i, false) == "on")
+            .filter(|i| row_state(&store, &start, i, failed.contains(&i.slot)) == "on")
             .ok_or("unknown extension")?;
         let url = options_page(&root(&app)?, item).ok_or("no options page")?;
         // The account in the window that shows Settings, or the menu's button.

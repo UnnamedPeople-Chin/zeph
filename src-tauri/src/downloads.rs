@@ -19,46 +19,65 @@ pub struct Downloads(Mutex<Inner>);
 #[derive(Default)]
 struct Inner {
     next_id: u64,
+    next_seq: u64,
     finished: HashMap<u64, PathBuf>,
-    /// Destination chosen at request time, by URL. macOS reports no path when a
-    /// download finishes, so the toast needs the one we picked.
-    requested: HashMap<String, PathBuf>,
-    /// Windows staged destination by URL (issue #151): avoids relying solely on
-    /// engine-reported path string matching when a download finishes.
+    /// Destination chosen at request time, by URL, paired with insertion order.
+    /// macOS reports no path when a download finishes, so the toast needs the one we picked.
+    requested: HashMap<String, (u64, PathBuf)>,
+    /// Windows staged destination by URL (issue #151), paired with insertion order:
+    /// avoids relying solely on engine-reported path string matching when a download finishes.
     #[cfg(any(windows, test))]
-    staged: HashMap<String, PathBuf>,
+    staged: HashMap<String, (u64, PathBuf)>,
+    /// Last folder the user saved or extracted a file into during this session.
+    last_save_dir: Option<PathBuf>,
 }
 
 /// How many finished downloads stay openable from their toast.
 const KEEP: usize = 200;
 
+fn insert_bounded(
+    map: &mut HashMap<String, (u64, PathBuf)>,
+    next_seq: &mut u64,
+    url: &str,
+    destination: &Path,
+) {
+    if !map.contains_key(url) && map.len() >= KEEP {
+        if let Some(oldest) = map
+            .iter()
+            .min_by_key(|(_, (seq, _))| *seq)
+            .map(|(k, _)| k.clone())
+        {
+            map.remove(&oldest);
+        }
+    }
+    *next_seq += 1;
+    let seq = *next_seq;
+    map.insert(url.to_string(), (seq, destination.to_path_buf()));
+}
+
 impl Downloads {
     #[cfg(any(not(windows), test))]
     pub fn requested(&self, url: &str, destination: &Path) {
         let mut inner = self.0.lock().unwrap_or_else(|e| e.into_inner());
-        if inner.requested.len() >= KEEP {
-            inner.requested.clear();
-        }
-        inner
-            .requested
-            .insert(url.to_string(), destination.to_path_buf());
+        let Inner {
+            next_seq,
+            requested,
+            ..
+        } = &mut *inner;
+        insert_bounded(requested, next_seq, url, destination);
     }
 
     #[cfg(any(windows, test))]
     pub fn requested_staged(&self, url: &str, destination: &Path) {
         let mut inner = self.0.lock().unwrap_or_else(|e| e.into_inner());
-        if inner.requested.len() >= KEEP {
-            inner.requested.clear();
-        }
-        if inner.staged.len() >= KEEP {
-            inner.staged.clear();
-        }
-        inner
-            .requested
-            .insert(url.to_string(), destination.to_path_buf());
-        inner
-            .staged
-            .insert(url.to_string(), destination.to_path_buf());
+        let Inner {
+            next_seq,
+            requested,
+            staged,
+            ..
+        } = &mut *inner;
+        insert_bounded(requested, next_seq, url, destination);
+        insert_bounded(staged, next_seq, url, destination);
     }
 
     /// Resolve a staged Windows download when `Finished` fires: accepts either an
@@ -69,7 +88,7 @@ impl Downloads {
     pub fn take_staged(&self, url: &str, reported: Option<&Path>) -> Option<PathBuf> {
         let tracked = {
             let mut inner = self.0.lock().unwrap_or_else(|e| e.into_inner());
-            inner.staged.remove(url)
+            inner.staged.remove(url).map(|(_, p)| p)
         };
         if let Some(p) = reported.filter(|p| is_staged(p)) {
             return Some(p.to_path_buf());
@@ -87,7 +106,7 @@ impl Downloads {
     /// reported; without it, the destination chosen at request time is used.
     pub fn finished(&self, url: &str, path: Option<PathBuf>) -> Option<(u64, PathBuf)> {
         let mut inner = self.0.lock().unwrap_or_else(|e| e.into_inner());
-        let requested = inner.requested.remove(url);
+        let requested = inner.requested.remove(url).map(|(_, p)| p);
         let path = path.or(requested)?;
         let path = add_sniffed_extension(path);
         inner.next_id += 1;
@@ -126,6 +145,51 @@ impl Downloads {
     pub fn path(&self, id: u64) -> Option<PathBuf> {
         let inner = self.0.lock().unwrap_or_else(|e| e.into_inner());
         inner.finished.get(&id).cloned()
+    }
+
+    /// Remember a folder the user picked for saving or extracting during this session.
+    pub fn remember_save_folder(&self, dir: &Path) {
+        if dir.is_dir() {
+            let mut inner = self.0.lock().unwrap_or_else(|e| e.into_inner());
+            inner.last_save_dir = Some(strip_verbatim(dir));
+        }
+    }
+
+    /// Remember the parent folder of a file path the user chose to save to.
+    pub fn remember_save_dir(&self, file_path: &Path) {
+        if let Some(parent) = file_path.parent() {
+            self.remember_save_folder(parent);
+        }
+    }
+
+    /// Forget the session's last Save As folder (e.g. when the configured default changes).
+    pub fn clear_last_save_dir(&self) {
+        let mut inner = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        inner.last_save_dir = None;
+    }
+
+    /// Choose the initial folder for a save or extract dialog: last folder used in
+    /// this session (if it still exists), else the configured download folder, else
+    /// `fallback` (the OS Downloads folder).
+    pub fn preferred_save_dir(
+        &self,
+        configured: Option<&str>,
+        fallback: Option<PathBuf>,
+    ) -> Option<PathBuf> {
+        let remembered = {
+            let mut inner = self.0.lock().unwrap_or_else(|e| e.into_inner());
+            match inner.last_save_dir.as_deref() {
+                Some(dir) if dir.is_dir() => Some(dir.to_path_buf()),
+                Some(_) => {
+                    inner.last_save_dir = None;
+                    None
+                }
+                None => None,
+            }
+        };
+        remembered
+            .or_else(|| configured_dir(configured))
+            .or(fallback)
     }
 }
 
@@ -189,6 +253,15 @@ pub fn batch_toast_js(id: u64, count: usize, folder_name: &str) -> String {
         "canPreview": false,
         "batchCount": count,
     });
+    format!("window.__zephDownloadDone&&window.__zephDownloadDone({payload});")
+}
+
+/// Toast when a download finished staging but could not be saved to the
+/// destination folder (e.g. Windows Controlled Folder Access or permission
+/// error). Never reports false success.
+#[cfg(any(windows, test))]
+pub fn save_failed_toast_js() -> String {
+    let payload = serde_json::json!({ "ok": false, "saveFailed": true });
     format!("window.__zephDownloadDone&&window.__zephDownloadDone({payload});")
 }
 
@@ -423,7 +496,7 @@ pub fn add_sniffed_extension(path: PathBuf) -> PathBuf {
     renamed
 }
 
-fn strip_verbatim(path: &Path) -> PathBuf {
+pub(crate) fn strip_verbatim(path: &Path) -> PathBuf {
     let s = path.as_os_str().to_string_lossy();
     if let Some(rest) = s.strip_prefix(r"\\?\UNC\") {
         PathBuf::from(format!(r"\\{rest}"))
@@ -458,7 +531,23 @@ fn normalize_existing_or_parent(path: &Path) -> PathBuf {
 }
 
 #[cfg(any(windows, test))]
-fn sanitize_stage_filename(name: &str) -> String {
+fn is_windows_reserved_name(name: &str) -> bool {
+    let stem = name.split('.').next().unwrap_or("").trim_end_matches(' ');
+    if stem.eq_ignore_ascii_case("CON")
+        || stem.eq_ignore_ascii_case("PRN")
+        || stem.eq_ignore_ascii_case("AUX")
+        || stem.eq_ignore_ascii_case("NUL")
+    {
+        return true;
+    }
+    let bytes = stem.as_bytes();
+    bytes.len() == 4
+        && (bytes[..3].eq_ignore_ascii_case(b"COM") || bytes[..3].eq_ignore_ascii_case(b"LPT"))
+        && matches!(bytes[3], b'1'..=b'9')
+}
+
+#[cfg(any(windows, test))]
+pub(crate) fn sanitize_stage_filename(name: &str) -> String {
     let base = name.rsplit(['/', '\\']).next().unwrap_or("");
     let cleaned: String = base
         .chars()
@@ -469,6 +558,8 @@ fn sanitize_stage_filename(name: &str) -> String {
     let trimmed = cleaned.trim().trim_end_matches(['.', ' ']);
     if trimmed.is_empty() || trimmed == "." || trimmed == ".." {
         "download".to_string()
+    } else if is_windows_reserved_name(trimmed) {
+        format!("_{trimmed}")
     } else {
         trimmed.to_string()
     }
@@ -534,16 +625,79 @@ pub fn is_staged(path: &Path) -> bool {
     path_starts_with(path, &staging_dir())
 }
 
-/// Move a finished file to where the user chose (rename, or copy + delete across
-/// drives), then drop its staging folder.
 #[cfg(any(windows, test))]
-pub fn move_staged(from: &Path, to: &Path) -> std::io::Result<()> {
+fn is_retryable_move_error(err: &std::io::Error) -> bool {
+    if err.kind() == std::io::ErrorKind::NotFound {
+        return false;
+    }
+    // Windows ERROR_ACCESS_DENIED (5), ERROR_SHARING_VIOLATION (32),
+    // ERROR_LOCK_VIOLATION (33), plus PermissionDenied across platforms.
+    err.kind() == std::io::ErrorKind::PermissionDenied
+        || matches!(err.raw_os_error(), Some(5 | 32 | 33))
+}
+
+#[cfg(any(windows, test))]
+fn move_staged_once(from: &Path, to: &Path) -> std::io::Result<()> {
+    if path_starts_with(from, to) && path_starts_with(to, from) {
+        return Ok(());
+    }
     if std::fs::rename(from, to).is_err() {
         std::fs::copy(from, to)?;
         let _ = std::fs::remove_file(from);
     }
     discard_staged(from);
     Ok(())
+}
+
+#[cfg(any(windows, test))]
+fn move_staged_with_retries(
+    from: &Path,
+    to: &Path,
+    max_attempts: usize,
+    base_delay: std::time::Duration,
+) -> std::io::Result<()> {
+    let attempts = max_attempts.max(1);
+    let mut last_err = None;
+    for attempt in 0..attempts {
+        match move_staged_once(from, to) {
+            Ok(()) => return Ok(()),
+            Err(e) => {
+                let retryable = is_retryable_move_error(&e);
+                last_err = Some(e);
+                if !retryable || attempt + 1 >= attempts {
+                    break;
+                }
+                if !base_delay.is_zero() {
+                    std::thread::sleep(base_delay * (attempt as u32 + 1));
+                }
+            }
+        }
+    }
+    Err(last_err.expect("at least one attempt ran"))
+}
+
+/// Move a finished file to where the user chose (rename, or copy + delete across
+/// drives), retrying briefly on transient Windows file locks (Defender / WebView2),
+/// then drop its staging folder.
+#[cfg(any(windows, test))]
+pub fn move_staged(from: &Path, to: &Path) -> std::io::Result<()> {
+    move_staged_with_retries(from, to, 5, std::time::Duration::from_millis(60))
+}
+
+/// Build the initial `lpstrFile` value for Windows `GetSaveFileNameW`. Passing the
+/// full path (with `lpstrInitialDir` left null) ensures Windows 10/11 opens in
+/// `initial_dir` instead of overriding it with the process MRU history.
+#[cfg(any(windows, test))]
+pub(crate) fn save_dialog_initial_path(
+    suggested_name: &str,
+    initial_dir: Option<&Path>,
+) -> PathBuf {
+    let clean = sanitize_stage_filename(suggested_name);
+    if let Some(dir) = initial_dir.filter(|d| d.is_dir()) {
+        strip_verbatim(dir).join(clean)
+    } else {
+        PathBuf::from(clean)
+    }
 }
 
 /// Delete a staged file and its (now empty) staging folder.
@@ -555,6 +709,54 @@ pub fn discard_staged(path: &Path) {
             let _ = std::fs::remove_dir(dir);
         }
     }
+}
+
+fn is_stale_staging_folder(name: &str, current_pid: u32) -> bool {
+    let mut parts = name.split('-');
+    let (Some(pid_str), Some(nanos), Some(counter), None) =
+        (parts.next(), parts.next(), parts.next(), parts.next())
+    else {
+        return false;
+    };
+    let Ok(pid) = pid_str.parse::<u32>() else {
+        return false;
+    };
+    pid != current_pid
+        && !nanos.is_empty()
+        && nanos.bytes().all(|b| b.is_ascii_digit())
+        && !counter.is_empty()
+        && counter.bytes().all(|b| b.is_ascii_digit())
+}
+
+fn sweep_staging_dir_in(root: &Path, current_pid: u32) {
+    let Ok(entries) = std::fs::read_dir(root) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let Ok(ft) = entry.file_type() else {
+            continue;
+        };
+        if !ft.is_dir() || ft.is_symlink() {
+            continue;
+        }
+        let name = entry.file_name();
+        let Some(name_str) = name.to_str() else {
+            continue;
+        };
+        if !is_stale_staging_folder(name_str, current_pid) {
+            continue;
+        }
+        let path = entry.path();
+        if path_starts_with(&path, root) && !path_starts_with(root, &path) {
+            let _ = std::fs::remove_dir_all(&path);
+        }
+    }
+}
+
+/// Best-effort startup sweep of leftover per-download staging folders from
+/// earlier processes (e.g. after a crash or forced quit).
+pub fn sweep_stale_staging() {
+    sweep_staging_dir_in(&staging_dir(), std::process::id());
 }
 
 #[cfg(test)]
@@ -964,5 +1166,245 @@ mod tests {
         }
         assert!(!is_previewable(Path::new("installer.exe")));
         assert!(!is_previewable(Path::new("README")));
+    }
+
+    #[test]
+    fn save_failed_toast_marks_save_failure_without_success() {
+        let js = save_failed_toast_js();
+        assert!(js.starts_with("window.__zephDownloadDone&&"));
+        assert!(js.contains("\"ok\":false"), "{js}");
+        assert!(js.contains("\"saveFailed\":true"), "{js}");
+        assert!(!js.contains("\"ok\":true"), "{js}");
+    }
+
+    #[test]
+    fn move_staged_retries_transient_errors_and_surfaces_failures() {
+        let not_found = std::io::Error::from(std::io::ErrorKind::NotFound);
+        assert!(!is_retryable_move_error(&not_found));
+        let denied = std::io::Error::from(std::io::ErrorKind::PermissionDenied);
+        assert!(is_retryable_move_error(&denied));
+        let sharing = std::io::Error::from_raw_os_error(32);
+        assert!(is_retryable_move_error(&sharing));
+
+        let src = stage_destination("missing-dir.bin");
+        std::fs::write(&src, b"hello").unwrap();
+        let missing_target = scratch("missing-parent")
+            .join("does-not-exist")
+            .join("out.bin");
+        let _ = std::fs::remove_dir_all(missing_target.parent().unwrap());
+        let err = move_staged_with_retries(&src, &missing_target, 3, std::time::Duration::ZERO);
+        assert!(err.is_err(), "missing destination directory must fail");
+        assert!(
+            src.exists(),
+            "failed move keeps staged file for caller cleanup"
+        );
+
+        // Same-path move must not truncate or delete the file.
+        move_staged_with_retries(&src, &src, 2, std::time::Duration::ZERO).unwrap();
+        assert_eq!(std::fs::read(&src).unwrap(), b"hello");
+
+        discard_staged(&src);
+        let _ = std::fs::remove_dir_all(scratch("missing-parent"));
+    }
+
+    #[test]
+    fn requested_and_staged_evict_oldest_entries_deterministically() {
+        let d = Downloads::default();
+        for i in 0..KEEP {
+            d.requested(
+                &format!("https://example.com/r/{i}"),
+                Path::new(&format!("/dl/r-{i}.bin")),
+            );
+        }
+        // Refreshing entry 0 makes entry 1 the oldest.
+        d.requested("https://example.com/r/0", Path::new("/dl/r-0-new.bin"));
+        // Inserting two more entries must evict only 1 and 2, keeping 0 and 3..KEEP+2.
+        d.requested(
+            &format!("https://example.com/r/{KEEP}"),
+            Path::new("/dl/r-extra-1.bin"),
+        );
+        d.requested(
+            &format!("https://example.com/r/{}", KEEP + 1),
+            Path::new("/dl/r-extra-2.bin"),
+        );
+
+        assert_eq!(d.finished("https://example.com/r/1", None), None);
+        assert_eq!(d.finished("https://example.com/r/2", None), None);
+        assert_eq!(
+            d.finished("https://example.com/r/0", None).map(|(_, p)| p),
+            Some(PathBuf::from("/dl/r-0-new.bin"))
+        );
+        assert_eq!(
+            d.finished("https://example.com/r/3", None).map(|(_, p)| p),
+            Some(PathBuf::from("/dl/r-3.bin"))
+        );
+        assert_eq!(
+            d.finished(&format!("https://example.com/r/{}", KEEP + 1), None)
+                .map(|(_, p)| p),
+            Some(PathBuf::from("/dl/r-extra-2.bin"))
+        );
+
+        let staged = Downloads::default();
+        for i in 0..KEEP {
+            staged.requested_staged(
+                &format!("blob:https://web.whatsapp.com/s/{i}"),
+                Path::new(&format!("/tmp/zeph-downloads/1-1-{i}/f.bin")),
+            );
+        }
+        staged.requested_staged(
+            &format!("blob:https://web.whatsapp.com/s/{KEEP}"),
+            Path::new("/tmp/zeph-downloads/1-1-extra/f.bin"),
+        );
+
+        assert_eq!(
+            staged.take_staged("blob:https://web.whatsapp.com/s/0", None),
+            None
+        );
+        assert_eq!(
+            staged.take_staged("blob:https://web.whatsapp.com/s/1", None),
+            Some(PathBuf::from("/tmp/zeph-downloads/1-1-1/f.bin"))
+        );
+        assert_eq!(
+            staged.take_staged(&format!("blob:https://web.whatsapp.com/s/{KEEP}"), None),
+            Some(PathBuf::from("/tmp/zeph-downloads/1-1-extra/f.bin"))
+        );
+    }
+
+    #[test]
+    fn sweep_stale_staging_removes_leftover_folders_and_keeps_active_or_unrelated() {
+        let root = scratch("sweep-staging");
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+
+        let current_pid = 424242u32;
+        let stale = root.join("999999-1700000000000-0");
+        std::fs::create_dir_all(&stale).unwrap();
+        std::fs::write(stale.join("leftover.pdf"), b"pdf").unwrap();
+
+        let active = root.join(format!("{current_pid}-1700000000000-1"));
+        std::fs::create_dir_all(&active).unwrap();
+        std::fs::write(active.join("in-flight.pdf"), b"pdf").unwrap();
+
+        let unrelated = root.join("not-a-stage-folder");
+        std::fs::create_dir_all(&unrelated).unwrap();
+        std::fs::write(unrelated.join("keep.txt"), b"keep").unwrap();
+
+        let stray_file = root.join("note.txt");
+        std::fs::write(&stray_file, b"note").unwrap();
+
+        #[cfg(unix)]
+        let outside = {
+            let out = scratch("sweep-staging-outside");
+            let _ = std::fs::remove_dir_all(&out);
+            std::fs::create_dir_all(&out).unwrap();
+            std::fs::write(out.join("victim.txt"), b"safe").unwrap();
+            std::os::unix::fs::symlink(&out, root.join("888888-1700000000000-2")).unwrap();
+            out
+        };
+
+        sweep_staging_dir_in(&root, current_pid);
+
+        assert!(!stale.exists(), "stale staging folder should be removed");
+        assert!(active.exists(), "current process staging folder must stay");
+        assert!(unrelated.exists(), "unrelated folder must stay");
+        assert!(stray_file.exists(), "plain files must stay");
+        #[cfg(unix)]
+        {
+            assert!(
+                outside.join("victim.txt").exists(),
+                "symlink target outside staging_dir must never be removed"
+            );
+            let _ = std::fs::remove_dir_all(&outside);
+        }
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn sanitize_stage_filename_guards_windows_reserved_device_names() {
+        for (input, expected) in [
+            ("CON", "_CON"),
+            ("prn", "_prn"),
+            ("Aux", "_Aux"),
+            ("NUL", "_NUL"),
+            ("COM1", "_COM1"),
+            ("com9", "_com9"),
+            ("LPT1", "_LPT1"),
+            ("lpt9", "_lpt9"),
+            ("CON.txt", "_CON.txt"),
+            ("nul.tar.gz", "_nul.tar.gz"),
+            ("LPT3 .pdf", "_LPT3 .pdf"),
+            ("path/to/CON.pdf", "_CON.pdf"),
+            ("COM0.txt", "COM0.txt"),
+            ("COM10.txt", "COM10.txt"),
+            ("LPT0", "LPT0"),
+            ("LPT10.bin", "LPT10.bin"),
+            ("console.log", "console.log"),
+            ("null.json", "null.json"),
+            ("normal.pdf", "normal.pdf"),
+        ] {
+            assert_eq!(sanitize_stage_filename(input), expected, "input={input}");
+        }
+    }
+
+    #[test]
+    fn preferred_save_dir_remembers_last_folder_and_resets_on_clear_or_removal() {
+        let configured = scratch("pref-configured");
+        let fallback = scratch("pref-fallback");
+        let chosen = scratch("pref-chosen");
+        let downloads = Downloads::default();
+
+        // Without a remembered folder, configured wins over fallback; fallback is used alone.
+        assert_eq!(
+            downloads.preferred_save_dir(None, Some(fallback.clone())),
+            Some(fallback.clone())
+        );
+        assert_eq!(
+            downloads.preferred_save_dir(configured.to_str(), Some(fallback.clone())),
+            Some(configured.clone())
+        );
+
+        // Remembering a saved file path overrides configured and fallback during the session.
+        downloads.remember_save_dir(&chosen.join("photo.png"));
+        assert_eq!(
+            downloads.preferred_save_dir(configured.to_str(), Some(fallback.clone())),
+            Some(chosen.clone())
+        );
+
+        // Clearing forgets the remembered folder and reverts to configured.
+        downloads.clear_last_save_dir();
+        assert_eq!(
+            downloads.preferred_save_dir(configured.to_str(), Some(fallback.clone())),
+            Some(configured.clone())
+        );
+
+        // Removing the remembered folder on disk also clears it cleanly.
+        downloads.remember_save_folder(&chosen);
+        std::fs::remove_dir_all(&chosen).unwrap();
+        assert_eq!(
+            downloads.preferred_save_dir(configured.to_str(), Some(fallback.clone())),
+            Some(configured.clone())
+        );
+
+        let _ = std::fs::remove_dir_all(&configured);
+        let _ = std::fs::remove_dir_all(&fallback);
+    }
+
+    #[test]
+    fn save_dialog_initial_path_joins_existing_dir_and_sanitizes_name() {
+        let dir = scratch("dialog-init");
+        assert_eq!(
+            save_dialog_initial_path("path/to/CON.pdf", Some(&dir)),
+            strip_verbatim(&dir).join("_CON.pdf")
+        );
+        assert_eq!(
+            save_dialog_initial_path("report.pdf", None),
+            PathBuf::from("report.pdf")
+        );
+        let missing = dir.join("does-not-exist");
+        assert_eq!(
+            save_dialog_initial_path("report.pdf", Some(&missing)),
+            PathBuf::from("report.pdf")
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

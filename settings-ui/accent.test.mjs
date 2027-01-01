@@ -90,5 +90,32 @@ check("no colour depends on light-dark()", () => {
   }
 });
 
+check("glass backdrop keeps WCAG AA contrast over the top-left glow", () => {
+  const glass = read("./glass.css");
+  const cardDrop = Number(glass.match(/calc\(100% - (\d+)% \* var\(--glass/)[1]) / 100;
+  const whiteA = Number(glass.match(/rgb\(255 255 255 \/ (\.\d+|\d+(?:\.\d+)?)\)/)[1]);
+  const glowA = Number(glass.match(/var\(--accent\) calc\((\d+)% \* var\(--glass/)[1]) / 100;
+  const parse = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const over = (fg, bg, a) => fg.map((v, i) => v * a + bg[i] * (1 - a));
+  const hexOf = (rgb) => "#" + rgb.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("");
+  const bg = parse("#0d1119"), cardBase = parse("#1b2231"), white = [255, 255, 255];
+  for (const name of names) {
+    const { fill, text } = colours(':root[data-theme="dark"]' + suffix(name));
+    for (const g of [0.6, 1.0]) {
+      const glowBg = over(parse(fill), bg, glowA * g);
+      const baseW = 1 - cardDrop * g, whiteW = 1 - baseW;
+      const effA = baseW + whiteW * whiteA;
+      const cardMix = [0, 1, 2].map((i) => (cardBase[i] * baseW + white[i] * whiteW * whiteA) / effA);
+      const eff = hexOf(over(cardMix, glowBg, effA));
+      assert.ok(contrast("#eef2fa", eff) >= 4.5, `${name} g=${g} fg`);
+      assert.ok(contrast("#c4cde0", eff) >= 4.5, `${name} g=${g} dim`);
+      assert.ok(contrast(text, eff) >= 4.5, `${name} g=${g} accent-text`);
+      assert.ok(contrast("#ff8a8f", eff) >= 4.5, `${name} g=${g} danger`);
+      assert.ok(contrast("#f0b44c", eff) >= 4.5, `${name} g=${g} warn`);
+      assert.ok(contrast("#7482a0", eff) >= 3.0, `${name} g=${g} input-border`);
+    }
+  }
+});
+
 if (failures) { console.log(`\n${failures} accent test(s) failed`); process.exit(1); }
 console.log("\nall accent tests passed");

@@ -143,12 +143,16 @@ pub fn set_unread(
         (previous, accounts::aggregate_unread(&map))
     };
 
+    // Short-circuit unchanged counts so background polling avoids redundant
+    // PNG icon decodes, tray rebuilds, and IPC broadcasts to every account.
+    if previous == Some(count) {
+        return;
+    }
+
     crate::tray::update_badge(&app, total);
     crate::tray::rebuild_menu(&app);
-    if previous != Some(count) {
-        let ui = app.clone();
-        let _ = app.run_on_main_thread(move || crate::sessions::refresh_titles(&ui));
-    }
+    let ui = app.clone();
+    let _ = app.run_on_main_thread(move || crate::sessions::refresh_titles(&ui));
     crate::integration::broadcast(&app);
 
     // A new unread chat while the window is in the background: make sure the
@@ -248,10 +252,11 @@ pub fn set_settings(
     lock::require_unlocked(&app)?;
     let mut settings = settings.sanitized();
     let stored = crate::settings::load(&app);
+    let download_dir_changed = settings.download_dir != stored.download_dir;
     // A newly chosen download folder must work now. An unchanged one is not
     // re-checked: if it has since gone away, downloads fall back to Downloads
     // (see downloads::configured_dir) and other settings must still save.
-    if settings.download_dir != stored.download_dir {
+    if download_dir_changed {
         if let Some(dir) = &settings.download_dir {
             crate::downloads::validate_dir(std::path::Path::new(dir))?;
         }
@@ -269,6 +274,10 @@ pub fn set_settings(
     settings.chat_list_width = stored.chat_list_width;
     crate::proxy::validate(&mut settings)?;
     crate::settings::save(&app, &settings).map_err(|e| e.to_string())?;
+    if download_dir_changed {
+        app.state::<crate::downloads::Downloads>()
+            .clear_last_save_dir();
+    }
     Ok(crate::settings::apply(&app, &settings))
 }
 
@@ -600,6 +609,28 @@ pub fn open_privacy_blur(window: tauri::Webview, app: tauri::AppHandle) -> Resul
             .map_err(|e| e.to_string())?;
     }
     Ok(())
+}
+
+/// Immediately unload inactive background account views in the main window.
+#[tauri::command]
+pub async fn sleep_inactive_accounts(
+    window: tauri::Webview,
+    app: tauri::AppHandle,
+) -> Result<usize, String> {
+    if is_remote(&window) {
+        return Err("forbidden".into());
+    }
+    lock::require_unlocked(&app)?;
+    if !crate::sessions::enabled() {
+        return Ok(0);
+    }
+    let (tx, rx) = std::sync::mpsc::channel();
+    let ui = app.clone();
+    app.run_on_main_thread(move || {
+        let _ = tx.send(crate::sessions::sleep_inactive_now(&ui));
+    })
+    .map_err(|e| e.to_string())?;
+    rx.recv().map_err(|e| e.to_string())
 }
 
 /// The notes were read; do not show them again for this version. WhatsApp's page
@@ -989,7 +1020,7 @@ pub async fn add_account(
         return Err("forbidden".into());
     }
     lock::require_unlocked(&app)?;
-    // macOS < 14 cannot isolate additional accounts (no data_store_identifier).
+    // macOS < 14 cannot isolate additional accounts (no profile_identifier).
     crate::window::ensure_isolation_supported()?;
 
     let name = name.trim();
@@ -1055,60 +1086,66 @@ pub async fn remove_account(
     }
     lock::require_unlocked(&app)?;
 
-    let _guard = accounts::lock_mutations();
-    let mut f = accounts::load(&app);
-    let removed = accounts::remove(&mut f, &id)?;
-    accounts::save(&app, &f).map_err(|e| e.to_string())?;
+    let removed = {
+        let _guard = accounts::lock_mutations();
+        let mut f = accounts::load(&app);
+        let removed = accounts::remove(&mut f, &id)?;
+        accounts::save(&app, &f).map_err(|e| e.to_string())?;
 
-    // Close the window if open.
-    if let Some(_w) = app.get_webview(&accounts::window_label(&removed.id)) {
-        let _ = _w.clear_all_browsing_data();
-        #[cfg(windows)]
-        crate::sessions::remove_view(&app, &removed.id).map_err(|e| e.to_string())?;
-        #[cfg(not(windows))]
+        // Close the window if open.
+        if let Some(_w) = app.get_webview(&accounts::window_label(&removed.id)) {
+            let _ = _w.clear_all_browsing_data();
+            #[cfg(windows)]
+            crate::sessions::remove_view(&app, &removed.id).map_err(|e| e.to_string())?;
+            #[cfg(not(windows))]
+            {
+                if crate::sessions::enabled() {
+                    crate::sessions::remove_view(&app, &removed.id).map_err(|e| e.to_string())?;
+                } else {
+                    let _ = _w.close();
+                }
+            }
+        }
+        // Drop the per-account unread count.
         {
-            if crate::sessions::enabled() {
-                crate::sessions::remove_view(&app, &removed.id).map_err(|e| e.to_string())?;
-            } else {
-                let _ = _w.close();
+            let state = app.state::<UnreadMap>();
+            let mut map = crate::lock::guard(&state);
+            map.remove(&removed.id);
+        }
+        crate::extensions::close_options(&app);
+        crate::accountphoto::clear(&app, &removed.id);
+
+        // If the removed account was the active one, point at a surviving account
+        // so toggle/show don't target a window that no longer exists. (On Windows
+        // the active view is tracked by sessions.rs instead.)
+        #[cfg(not(windows))]
+        if let (false, Some(active)) =
+            (crate::sessions::enabled(), app.try_state::<ActiveAccount>())
+        {
+            let mut label = active.lock().unwrap_or_else(|e| e.into_inner());
+            if *label == accounts::window_label(&removed.id) {
+                if let Some(next) = accounts::startup_account(&f) {
+                    *label = accounts::window_label(&next.id);
+                }
             }
         }
-    }
-    // Drop the per-account unread count.
-    {
-        let state = app.state::<UnreadMap>();
-        let mut map = crate::lock::guard(&state);
-        map.remove(&removed.id);
-    }
-    crate::extensions::close_options(&app);
-    accounts::delete_profile(&app, &removed.id);
-    crate::accountphoto::clear(&app, &removed.id);
 
-    // If the removed account was the active one, point at a surviving account
-    // so toggle/show don't target a window that no longer exists. (On Windows
-    // the active view is tracked by sessions.rs instead.)
-    #[cfg(not(windows))]
-    if let (false, Some(active)) = (crate::sessions::enabled(), app.try_state::<ActiveAccount>()) {
-        let mut label = active.lock().unwrap_or_else(|e| e.into_inner());
-        if *label == accounts::window_label(&removed.id) {
-            if let Some(next) = accounts::startup_account(&f) {
-                *label = accounts::window_label(&next.id);
-            }
-        }
-    }
-
-    // Recompute the aggregate badge and the menu.
-    let total = {
-        let state = app.state::<UnreadMap>();
-        let map = crate::lock::guard(&state);
-        accounts::aggregate_unread(&map)
+        // Recompute the aggregate badge and the menu.
+        let total = {
+            let state = app.state::<UnreadMap>();
+            let map = crate::lock::guard(&state);
+            accounts::aggregate_unread(&map)
+        };
+        crate::tray::update_badge(&app, total);
+        crate::tray::rebuild_menu(&app);
+        // The other windows show their account's colour only while there are several.
+        let ui = app.clone();
+        let _ = app.run_on_main_thread(move || crate::sessions::refresh_titles(&ui));
+        crate::integration::broadcast(&app);
+        removed
     };
-    crate::tray::update_badge(&app, total);
-    crate::tray::rebuild_menu(&app);
-    // The other windows show their account's colour only while there are several.
-    let ui = app.clone();
-    let _ = app.run_on_main_thread(move || crate::sessions::refresh_titles(&ui));
-    crate::integration::broadcast(&app);
+    // Release the mutation lock before awaiting profile file cleanup.
+    accounts::delete_profile(&app, &removed.id, removed.store_uuid).await;
     Ok(())
 }
 
@@ -1502,6 +1539,8 @@ pub async fn unlock_password(
         lock::unlock(&app);
         return Ok(true);
     };
+    // Serialize check -> verify -> record so parallel calls cannot bypass THROTTLE.
+    let _gate = lock::UNLOCK_GATE.lock().await;
     {
         let t = lock::guard(&lock::THROTTLE);
         if let Some(Err(secs)) = t.as_ref().map(|t| t.check(std::time::Instant::now())) {

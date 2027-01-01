@@ -31,6 +31,8 @@ mod menubar;
 mod mode_menu;
 mod native_icon;
 mod notif_icon;
+#[cfg(any(windows, test))]
+mod notification_queue;
 mod notify;
 mod opener;
 mod preview;
@@ -328,6 +330,7 @@ pub fn run() {
             commands::open_log_folder,
             commands::set_auto_unlock,
             commands::open_privacy_blur,
+            commands::sleep_inactive_accounts,
             commands::whats_new_seen,
             commands::quick_replies,
             commands::unlock_password,
@@ -352,6 +355,7 @@ pub fn run() {
             // way to see notification failures on a Windows GUI build with no
             // console. See dlog.rs.
             dlog::init();
+            downloads::sweep_stale_staging();
             report::offer_after_crash(handle);
             whatsnew::init(handle);
             #[cfg(target_os = "macos")]

@@ -67,7 +67,7 @@
           badge.className = "badge";
           badge.textContent = count;
           b.appendChild(badge);
-          b.setAttribute("aria-label", `${a.name} · ${a.unread} ${t("conversas não lidas")}`);
+          b.setAttribute("aria-label", a.unread === 1 ? `${a.name} · ${t("1 conversa não lida")}` : `${a.name} · ${a.unread} ${t("conversas não lidas")}`);
         }
         b.onclick = pick("acct:" + a.id);
       }

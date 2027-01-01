@@ -60,7 +60,7 @@ pub struct DisplayAccount {
 }
 pub fn display_accounts(app: &AppHandle) -> Vec<DisplayAccount> {
     let f = accounts::load(app);
-    let counts = app.state::<accounts::UnreadMap>().lock().unwrap().clone();
+    let counts = crate::lock::guard(&app.state::<accounts::UnreadMap>()).clone();
     let startup = accounts::startup_account(&f).map(|a| a.id.clone());
     let mut list = f.accounts.clone();
     list.sort_by_key(|a| a.order);
@@ -89,26 +89,37 @@ pub struct BridgeState {
     pub accent: String,
     pub motion: String,
 }
-fn bridge_state(app: &AppHandle, label: &str) -> BridgeState {
-    let settings = crate::settings::load(app);
+fn bridge_state_with(
+    app: &AppHandle,
+    label: &str,
+    settings: &crate::settings::Settings,
+    accounts: &[DisplayAccount],
+    unlocked: bool,
+) -> BridgeState {
     BridgeState {
-        accounts: if crate::lock::is_unlocked(app) {
-            display_accounts(app)
-        } else {
-            vec![]
-        },
+        accounts: if unlocked { accounts.to_vec() } else { vec![] },
         current_id: accounts::id_from_label(label).unwrap_or("").into(),
         // Route page Notification() through commands::notify -> windows_toast
         // (with click dispatch) so WebView2's built-in popup cannot leak;
         // NotificationReceived stays active for workers and native_ready reports it.
         native_notifications: false,
         notification_epoch: app.state::<notify::Recent>().epoch(),
-        notifications_locked: !crate::lock::is_unlocked(app),
+        notifications_locked: !unlocked,
         notify_when_locked: settings.notify_when_locked,
         windows: cfg!(windows),
-        motion: crate::look::motion(&settings).into(),
-        accent: settings.accent,
+        motion: crate::look::motion(settings).into(),
+        accent: settings.accent.clone(),
     }
+}
+fn bridge_state(app: &AppHandle, label: &str) -> BridgeState {
+    let settings = crate::settings::load(app);
+    let unlocked = crate::lock::is_unlocked(app);
+    let accounts = if unlocked {
+        display_accounts(app)
+    } else {
+        vec![]
+    };
+    bridge_state_with(app, label, &settings, &accounts, unlocked)
 }
 #[tauri::command]
 pub fn integration_state(window: Webview, app: AppHandle) -> Result<BridgeState, String> {
@@ -116,9 +127,17 @@ pub fn integration_state(window: Webview, app: AppHandle) -> Result<BridgeState,
     Ok(bridge_state(&app, window.label()))
 }
 pub fn broadcast(app: &AppHandle) {
+    let settings = crate::settings::load(app);
+    let unlocked = crate::lock::is_unlocked(app);
+    let accounts = if unlocked {
+        display_accounts(app)
+    } else {
+        vec![]
+    };
     for (label, v) in app.webviews() {
         if label.starts_with("wa-") {
-            if let Ok(json) = serde_json::to_string(&bridge_state(app, &label)) {
+            let state = bridge_state_with(app, &label, &settings, &accounts, unlocked);
+            if let Ok(json) = serde_json::to_string(&state) {
                 let _ = v.eval(format!("window.__zephState && window.__zephState({json})"));
             }
         } else if label == "settings" {
@@ -143,20 +162,12 @@ pub fn report_integration(
 ) -> Result<(), String> {
     let loaded = loaded.unwrap_or(false);
     remote(&window)?;
-    app.state::<Integration>()
-        .0
-        .lock()
-        .unwrap()
-        .entry(window.label().into())
-        .or_default()
-        .clone_from(&Adapter {
-            mounted,
-            detector,
-            loaded,
-            theme: theme.filter(|t| matches!(t.as_str(), "dark" | "light")),
-            last_signal: None,
-            signals: 0,
-        });
+    {
+        let state = app.state::<Integration>();
+        let mut m = crate::lock::guard(&state.0);
+        let a = m.entry(window.label().into()).or_default();
+        update_adapter(a, mounted, detector, loaded, theme);
+    }
     // Fallback chrome only when the chat list loaded but our controls could not
     // attach; while WhatsApp is still loading the window keeps a single title bar.
     crate::sessions::integration_changed(&app, window.label(), mounted || !loaded);
@@ -198,7 +209,7 @@ pub fn report_message_signal(
         return Err("invalid signal".into());
     }
     let state = app.state::<Integration>();
-    let mut m = state.0.lock().unwrap();
+    let mut m = crate::lock::guard(&state.0);
     let a = m.entry(window.label().into()).or_default();
     // Bound abusive/faulty adapters independently of the JavaScript limiter.
     if a.last_signal
@@ -383,7 +394,7 @@ pub fn notification_diagnostics(window: Webview, app: AppHandle) -> Result<Diagn
     Ok(Diagnostics {
         version: app.package_info().version.to_string(),
         accounts,
-        adapters: app.state::<Integration>().0.lock().unwrap().clone(),
+        adapters: crate::lock::guard(&app.state::<Integration>().0).clone(),
         native,
         recent: app.state::<notify::Recent>().records(),
         recording: app.state::<notify::Recent>().recording(),
@@ -395,11 +406,7 @@ pub fn test_notification(window: Webview, app: AppHandle) -> Result<String, Stri
     if !crate::settings::load(&app).notifications {
         return Err(tr("Ative as notificações antes do teste.").into());
     }
-    let label = app
-        .state::<accounts::ActiveAccount>()
-        .lock()
-        .unwrap()
-        .clone();
+    let label = crate::lock::guard(&app.state::<accounts::ActiveAccount>()).clone();
     notify::from_account(
         &app,
         &label,
@@ -455,9 +462,37 @@ fn open_windows_settings(page: &str) -> Result<(), String> {
     }
     Ok(())
 }
+fn update_adapter(
+    a: &mut Adapter,
+    mounted: bool,
+    detector: bool,
+    loaded: bool,
+    theme: Option<String>,
+) {
+    a.mounted = mounted;
+    a.detector = detector;
+    a.loaded = loaded;
+    a.theme = theme.filter(|t| matches!(t.as_str(), "dark" | "light"));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn updating_adapter_metadata_preserves_rate_limit() {
+        let now = Instant::now();
+        let mut a = Adapter {
+            last_signal: Some(now),
+            signals: 420,
+            ..Default::default()
+        };
+        update_adapter(&mut a, true, true, true, Some("dark".into()));
+        assert!(a.mounted && a.detector && a.loaded);
+        assert_eq!(a.theme.as_deref(), Some("dark"));
+        assert_eq!(a.signals, 420);
+        assert_eq!(a.last_signal, Some(now));
+    }
     #[test]
     fn local_origin_allowlist_is_exact() {
         for u in [

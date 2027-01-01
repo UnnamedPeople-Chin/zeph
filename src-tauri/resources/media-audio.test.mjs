@@ -290,3 +290,12 @@ test('inside an iframe nothing is held or copied', async () => {
   assert.equal(engine.streams.size, 1);
   assert.ok(logs.includes('media: alert sounds: not installed here'));
 });
+
+test('alert copy stays muted when notification sound is off', async () => {
+  const { window, copies } = harness({ top: true });
+  window.__zephSound = false;
+  const a = new window.Audio(NOTIFICATION);
+  await a.play();
+  assert.equal(copies.length, 1);
+  assert.equal(copies[0].muted, true);
+});

@@ -9,7 +9,7 @@ const source = readFileSync(new URL('./privacy.js', import.meta.url), 'utf8');
 // Minimal DOM: enough for privacy.js to build its style and panel.
 function node(tag) {
   return {
-    tag, children: [], attrs: {}, hidden: false, textContent: '', style: {},
+    tag, children: [], attrs: {}, hidden: false, textContent: '', style: {}, offsetWidth: 360, offsetHeight: 320,
     setAttribute(k, v) { this.attrs[k] = String(v); if (k === 'hidden') this.hidden = true; },
     removeAttribute(k) { delete this.attrs[k]; },
     getAttribute(k) { return this.attrs[k]; },
@@ -32,13 +32,14 @@ function harness({ stored = null, storedKey = 'zeph.privacy.v2', documentElement
     createElement: node,
     addEventListener(ev, fn) { docListeners[ev] = fn; },
   };
-  const window = { addEventListener(ev, fn) { listeners[ev] = fn; }, __WR_LANG: lang, location: { origin: 'https://web.whatsapp.com' } };
+  const timers = { count: 0 };
+  const window = { addEventListener(ev, fn) { listeners[ev] = fn; }, __WR_LANG: lang, innerWidth: 1280, innerHeight: 800, location: { origin: 'https://web.whatsapp.com' } };
   runInNewContext(source, {
     window, document,
     localStorage: { getItem: k => store.has(k) ? store.get(k) : null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k) },
-    setTimeout: () => 0, clearTimeout() {}, console,
+    setTimeout: () => { timers.count += 1; return 0; }, clearTimeout() {}, console,
   });
-  return { window, document, html, listeners, docListeners, store };
+  return { window, document, html, listeners, docListeners, store, timers };
 }
 
 function walk(root, out = []) {
@@ -204,4 +205,41 @@ test('blur settings saved under the old whatRust key move to the new key', () =>
 test('saved blur settings load from the current key', () => {
   const { window } = harness({ stored: { on: true } });
   assert.equal(window.__zephPrivacy.mask('Alice', { body: 'hi' }).title, 'WhatsApp');
+});
+
+test('the panel header and amount rows pad logically, so RTL needs no override', () => {
+  const h = opened();
+  const css = h.nodes().find((n) => n.tag === 'style').textContent;
+  assert.ok(css.includes('padding-inline:16px 10px'), 'header padding is logical');
+  assert.ok(css.includes('padding-inline:38px 12px'), 'amount row padding is logical');
+  assert.ok(!css.includes('[dir=rtl] .head{padding'), 'no physical RTL header override');
+  assert.ok(!css.includes('[dir=rtl] .amt{padding'), 'no physical RTL amount override');
+});
+
+test('the panel can be moved from the keyboard, not only by dragging', () => {
+  const h = opened();
+  const head = h.nodes().find((n) => n.attrs.class === 'head');
+  assert.equal(head.attrs.tabindex, '0', 'the header is reachable with Tab');
+  assert.ok(head.attrs['aria-label'], 'the header says what the keys do');
+  const key = (k, shiftKey = false) => ({ key: k, shiftKey, prevented: false, preventDefault() { this.prevented = true; } });
+  const right = key('ArrowRight');
+  head.on.keydown(right);
+  assert.equal(right.prevented, true, 'the arrow key does not scroll the chat');
+  assert.equal(h.panel.style.inset, '12px auto auto 28px');
+  head.on.keydown(key('ArrowDown'));
+  assert.equal(h.panel.style.inset, '28px auto auto 28px');
+  head.on.keydown(key('ArrowLeft', true));
+  assert.equal(h.panel.style.inset, '28px auto auto 12px', 'Shift takes a bigger step and stops at the edge');
+  head.on.keydown(key('Tab'));
+  assert.equal(h.panel.style.inset, '28px auto auto 12px', 'other keys leave the panel alone');
+});
+
+test('moving the mouse rearms the idle timer once, not once per pixel', () => {
+  const h = harness({ stored: { on: true, idle: { on: true, secs: 60 } } });
+  const before = h.timers.count;
+  for (let i = 0; i < 20; i += 1) h.listeners.mousemove();
+  assert.equal(h.timers.count - before, 1, 'twenty mousemove events in a row rearm once');
+  const afterMoves = h.timers.count;
+  h.listeners.mousedown();
+  assert.equal(h.timers.count - afterMoves, 1, 'other input still rearms straight away');
 });

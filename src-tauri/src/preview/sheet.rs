@@ -354,7 +354,8 @@ impl Book {
     }
 
     fn sheet(&self, name: String, xml: &[u8]) -> Result<SheetData, String> {
-        let (xml, mut truncated) = first_rows(xml);
+        let (xml, cut) = first_rows(xml);
+        let mut truncated = cut;
         let root = Node::parse(&xml)?;
         let Some(root) = root.kid("worksheet") else {
             return Err("missing worksheet".into());
@@ -440,10 +441,32 @@ impl Book {
             filled.next().map(|(col, _)| *col)
         });
         let mut last_col = used.max().unwrap_or(0);
-        for ((col, row), (to, _)) in &merges {
+        let mut last_row = last;
+        for ((col, row), (to, bottom)) in &merges {
             let has_text = rows.get(row).and_then(|r| r.get(col));
             if has_text.is_some_and(|c| !c.text.is_empty()) {
                 last_col = last_col.max((*to).min(MAX_COLS - 1));
+                if col <= to && !hidden_rows.contains(row) && !hidden_cols.contains(col) {
+                    last_row = last_row.max(*bottom);
+                }
+            }
+        }
+        // A merge can cover rows omitted from sheetData. Never infer visibility
+        // beyond the XML we read or expand a distant endpoint into a huge gap.
+        if last_row > last {
+            let mut end = last_row.min(last.saturating_add(MAX_GAP));
+            if cut {
+                end = end.min(next_row.saturating_sub(1));
+            }
+            truncated |= end < last_row;
+            for n in last + 1..=end {
+                if !hidden_rows.contains(&n) {
+                    if shown_rows.len() >= MAX_ROWS {
+                        truncated = true;
+                        break;
+                    }
+                    shown_rows.push(n);
+                }
             }
         }
         let shown_cols: Vec<usize> = (0..=last_col)
@@ -580,25 +603,75 @@ pub fn parse_xlsx(path: &Path) -> Result<Vec<SheetData>, String> {
 
 // ----------------------------------------------------------------------- CSV
 
-/// The separator that splits the first lines into the most columns every time.
+/// Sample up to five nonblank records. A quoted field constrains the
+/// delimiter at both its opening and closing boundary.
 pub fn detect_csv_delimiter(raw: &str) -> char {
-    let lines: Vec<&str> = raw
-        .lines()
-        .filter(|l| !l.trim().is_empty())
-        .take(5)
-        .collect();
-    let mut best = (0, ',');
-    for sep in [',', ';', '\t', '|'] {
-        // Separators inside quotes do not count.
-        let count = |l: &&str| {
-            l.split('"')
-                .step_by(2)
-                .map(|p| p.matches(sep).count())
-                .sum()
-        };
-        let least: usize = lines.iter().map(count).min().unwrap_or(0);
-        if least > best.0 {
-            best = (least, sep);
+    let separators = [',', ';', '\t', '|'];
+    let mut valid = [true; 4];
+    let mut least = [usize::MAX; 4];
+    let mut chars = raw.chars().peekable();
+    for _ in 0..5 {
+        let mut counts = [0; 4];
+        let mut blank = true;
+        let mut previous = '\n';
+        'record: while let Some(c) = chars.next() {
+            if matches!(c, '\r' | '\n') {
+                if !blank {
+                    break;
+                }
+                counts = [0; 4];
+                previous = '\n';
+                continue;
+            }
+            blank &= c.is_whitespace();
+            if c == '"' && (previous == '\n' || separators.contains(&previous)) {
+                // Only join lines if we find the closing quote. Otherwise a
+                // literal quote or a preview cut could swallow the next row.
+                let mut next_line = None;
+                loop {
+                    match chars.next() {
+                        Some('"') if chars.peek() == Some(&'"') => {
+                            chars.next();
+                        }
+                        Some('"') => break,
+                        Some('\r' | '\n') if next_line.is_none() => next_line = Some(chars.clone()),
+                        None => {
+                            valid.fill(false);
+                            if let Some(rest) = next_line {
+                                chars = rest;
+                            }
+                            break 'record;
+                        }
+                        _ => {}
+                    }
+                }
+                let next = chars.peek().copied().unwrap_or('\n');
+                for (i, sep) in separators.iter().enumerate() {
+                    valid[i] &= (previous == '\n' || previous == *sep)
+                        && (matches!(next, '\r' | '\n') || next == *sep);
+                }
+            } else if c == '"' {
+                // A mid-field quote is stray for every candidate. Compare widths.
+                valid.fill(false);
+            } else if let Some(i) = separators.iter().position(|&sep| sep == c) {
+                counts[i] += 1;
+            }
+            previous = c;
+        }
+        if blank {
+            break;
+        }
+        for (min, count) in least.iter_mut().zip(counts) {
+            *min = (*min).min(count);
+        }
+    }
+
+    // Prefer clean field boundaries, then width. Ties keep the earlier separator.
+    let mut best = ((false, 0), ',');
+    for (i, sep) in separators.into_iter().enumerate() {
+        let score = (valid[i], least[i]);
+        if score > best.0 {
+            best = (score, sep);
         }
     }
     best.1
@@ -801,6 +874,52 @@ mod tests {
     }
 
     #[test]
+    fn vertical_merge_keeps_visible_rows_below_the_last_text() {
+        let sheets = book(
+            r#"<worksheet><sheetData><row r="1"><c r="A1"><v>1</v></c></row>
+<row r="2" hidden="1"/><row r="3"/><row r="9"/></sheetData>
+<mergeCells><mergeCell ref="A1:A4"/><mergeCell ref="B5:B9"/></mergeCells></worksheet>"#,
+        );
+        let rows = &sheets[0].rows;
+        assert_eq!(rows.iter().map(|r| r.n).collect::<Vec<_>>(), [1, 3, 4]);
+        assert_eq!(rows[0].cells[0].rows, 3);
+        assert!(rows[1..].iter().all(|r| r.cells[0].covered));
+    }
+
+    #[test]
+    fn distant_merge_ends_do_not_expand_the_whole_sheet() {
+        let sheets = book(
+            r#"<worksheet><sheetData><row r="1"><c r="A1"><v>1</v></c></row></sheetData>
+<mergeCells><mergeCell ref="A1:A1048576"/></mergeCells></worksheet>"#,
+        );
+        assert!(sheets[0].truncated);
+        assert_eq!(sheets[0].rows.len(), MAX_GAP as usize + 1);
+    }
+
+    #[test]
+    fn merge_stops_at_the_preview_boundary() {
+        let mut xml = String::from("<worksheet><sheetData>");
+        for n in 1..MAX_ROWS {
+            xml.push_str(&format!(r#"<row r="{n}"><c><v>1</v></c></row>"#));
+        }
+        let tail = format!(
+            r#"</sheetData><mergeCells><mergeCell ref="A{}:A{}"/></mergeCells></worksheet>"#,
+            MAX_ROWS - 1,
+            MAX_ROWS + 2
+        );
+        let sheets = book(&format!("{xml}{tail}"));
+        assert!(sheets[0].truncated);
+        assert_eq!(sheets[0].rows.len(), MAX_ROWS);
+        assert_eq!(sheets[0].rows[MAX_ROWS - 2].cells[0].rows, 2);
+
+        // The discarded row's visibility is unknown, even with space left.
+        xml.push_str(r#"<row hidden="1"></row><row></row>"#);
+        let cut = book(&format!("{xml}{tail}"));
+        assert!(cut[0].truncated);
+        assert_eq!(cut[0].rows.len(), MAX_ROWS - 1);
+    }
+
+    #[test]
     fn merged_cells_cover_only_what_is_visible() {
         let sheets = book(
             r#"<worksheet><cols><col min="1" max="1" hidden="1"/></cols><sheetData><row r="1"><c r="A1" t="str"><v>Judul</v></c></row><row r="2"><c r="C2"><v>1</v></c></row></sheetData><mergeCells><mergeCell ref="A1:D1"/></mergeCells></worksheet>"#,
@@ -837,6 +956,67 @@ mod tests {
         }
         assert_eq!(cell_ref("$B$12"), Some((1, 12)));
         assert_eq!(cell_ref("12"), None);
+    }
+
+    #[test]
+    fn csv_samples_complete_records_with_escaped_quotes() {
+        for sep in [',', ';', '\t', '|'] {
+            let raw = format!("name{sep}note\r\na{sep}\"café\r\ntwo, \"\"three\"\"\"\r\nb{sep}end");
+            let detected = detect_csv_delimiter(&raw);
+            assert_eq!(detected, sep);
+            let (rows, more) = parse_csv(&raw, detected, MAX_ROWS);
+            assert!(!more);
+            assert_eq!(rows.len(), 3);
+            assert_eq!(rows[1], ["a", "café\r\ntwo, \"three\""]);
+        }
+    }
+
+    #[test]
+    fn csv_punctuation_inside_long_fields_does_not_win() {
+        for raw in [
+            "a,\"x;y;z\np;q;r\ns;t;u\nv;w;x\ny;z;a\"\nb,plain",
+            "a,\"x;y;z\np;q;r\"\nb,\"s;t;u\nv;w;x\"",
+        ] {
+            let sep = detect_csv_delimiter(raw);
+            assert_eq!(sep, ',');
+            let (rows, more) = parse_csv(raw, sep, MAX_ROWS);
+            assert!(!more);
+            assert_eq!(rows.len(), 2);
+            assert!(rows.iter().all(|row| row.len() == 2));
+        }
+    }
+
+    #[test]
+    fn csv_prefers_valid_quotes_then_width_then_separator_order() {
+        assert_eq!(detect_csv_delimiter("a,b;c\nd;\"x,e\nf,g\""), ';');
+        assert_eq!(detect_csv_delimiter("a,b;c;d\ne;f;\"x,y\nz,w\""), ';');
+        assert_eq!(detect_csv_delimiter("a,b;c;d\nx,y;z;w"), ';');
+        assert_eq!(detect_csv_delimiter("a,b;c\td|e"), ',');
+        assert_eq!(detect_csv_delimiter("b;c\td|e"), ';');
+        assert_eq!(detect_csv_delimiter("c\td|e"), '\t');
+    }
+
+    #[test]
+    fn stray_quote_cancels_the_preference_for_quoted_fields() {
+        let raw = "a|b\n1|5\" x,\"y\"";
+        let sep = detect_csv_delimiter(raw);
+        assert_eq!(sep, '|');
+        let (rows, more) = parse_csv(raw, sep, MAX_ROWS);
+        assert!(!more);
+        assert_eq!(rows, [["a", "b"], ["1", "5\" x,\"y\""]]);
+    }
+
+    #[test]
+    fn csv_handles_literal_and_incomplete_quotes() {
+        assert_eq!(detect_csv_delimiter("5\" pipe|x\n6\" pipe|y"), '|');
+        for raw in [
+            "a;b,\"x\nz;y\n",
+            "a;\"open",
+            "a;\"one,two,three",
+            "a;b;c,\"x\nz;y;w\n",
+        ] {
+            assert_eq!(detect_csv_delimiter(raw), ';');
+        }
     }
 
     #[test]

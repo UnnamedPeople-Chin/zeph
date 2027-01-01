@@ -1,34 +1,42 @@
 (function () {
   "use strict";
-  function L(pt, en, id) { return window.__WR_LANG === "id" && id ? id : (!window.__WR_LANG || window.__WR_LANG === "pt-BR" ? pt : en); }
+  function L(pt, en, id, es, ar) {
+    var lang = window.__WR_LANG;
+    if (!lang || lang === "pt-BR") return pt;
+    if (lang === "id" && id !== undefined) return id;
+    if (lang === "es" && es !== undefined) return es;
+    if (lang === "ar" && ar !== undefined) return ar;
+    return en;
+  }
   if (location.origin !== "https://web.whatsapp.com") return;
   var state = { accounts: [], current_id: "", native_notifications: false };
   var misses = 0, host, root, menu, gear, accountButton, accountName, accountBadge, status, lastReport = "", observer, scheduled, resizeObserver, resizeTarget, themeObserver;
   function call(cmd, args) { var t=window.__TAURI__;if(!t||!t.core)return Promise.resolve(null);return t.core.invoke(cmd, args).catch(function () { return null; }); }
   function button(text, fn) { var b=document.createElement("button");b.type="button";b.textContent=text;b.addEventListener("click",function(e){e.stopPropagation();fn();});return b; }
   function openPanel() { if(menu.open)menu.close();call("open_app_panel"); }
-  function positionMenu(){var r=accountButton.getBoundingClientRect(),below=Math.max(0,innerHeight-12-r.bottom-8),above=Math.max(0,r.top-20),natural=menu.scrollHeight+2,down=below>=natural||below>=above;menu.style.maxHeight=Math.max(40,Math.min(innerHeight-24,down?below:above))+"px";var height=menu.offsetHeight;menu.style.top=Math.max(12,Math.min(down?r.bottom+8:r.top-height-8,innerHeight-height-12))+"px";menu.style.left=Math.max(12,Math.min(r.left,innerWidth-menu.offsetWidth-12))+"px";}
+  function positionMenu(){var r=accountButton.getBoundingClientRect(),below=Math.max(0,innerHeight-12-r.bottom-8),above=Math.max(0,r.top-20),natural=menu.scrollHeight+2,down=below>=natural||below>=above;menu.style.maxHeight=Math.max(40,Math.min(innerHeight-24,down?below:above))+"px";var height=menu.offsetHeight;menu.style.top=Math.max(12,Math.min(down?r.bottom+8:r.top-height-8,innerHeight-height-12))+"px";var edge=document.documentElement.dir==="rtl"?r.right-menu.offsetWidth:r.left;menu.style.left=Math.max(12,Math.min(edge,innerWidth-menu.offsetWidth-12))+"px";}
 
   function draw() {
     if(!accountButton)return;
     var focusKey=root.activeElement && root.activeElement.dataset.item;
     var keepFocus=menu.open && !!focusKey;
     var own=state.accounts.find(function(a){return a.id===state.current_id;});
-    accountName.textContent=own ? own.name : L("Contas","Accounts","Akun");
+    accountName.textContent=own ? own.name : L("Contas","Accounts","Akun","Cuentas","الحسابات");
     // The open account's own unread chats are in the list right below; what cannot be
     // seen from here is that another account has some.
     var elsewhere=state.accounts.reduce(function(n,a){return a===own?n:n+a.unread;},0);
     accountBadge.textContent=elsewhere ? String(elsewhere>99?"99+":elsewhere) : "";
     accountBadge.hidden=!accountBadge.textContent;
-    accountButton.setAttribute("aria-label",L("Trocar conta","Switch account","Ganti akun")+(own?": "+own.name:"")+(elsewhere?" · "+elsewhere+L(" conversas não lidas em outras contas"," unread chats in other accounts"," chat belum dibaca di akun lain"):""));
-    accountButton.title=own ? L("Conta: ","Account: ","Akun: ")+own.name+L(" — Trocar conta"," — Switch account"," — Ganti akun") : L("Trocar conta do WhatsApp","Switch WhatsApp account","Ganti akun WhatsApp");
-    gear.setAttribute("aria-label",L("Configurações do Zeph","Zeph settings","Pengaturan Zeph"));gear.title=L("Configurações do Zeph","Zeph settings","Pengaturan Zeph");menu.setAttribute("aria-label",L("Contas do Zeph","Zeph accounts","Akun Zeph"));
+    var elsewhereText=elsewhere===1?L("1 conversa não lida em outras contas","1 unread chat in other accounts","1 chat belum dibaca di akun lain","1 chat sin leer en otras cuentas","محادثة واحدة غير مقروءة في حسابات أخرى"):elsewhere+L(" conversas não lidas em outras contas"," unread chats in other accounts"," chat belum dibaca di akun lain"," chats sin leer en otras cuentas"," محادثات غير مقروءة في حسابات أخرى");
+    accountButton.setAttribute("aria-label",L("Trocar conta","Switch account","Ganti akun","Cambiar de cuenta","تبديل الحساب")+(own?": "+own.name:"")+(elsewhere?" · "+elsewhereText:""));
+    accountButton.title=own ? L("Conta: ","Account: ","Akun: ","Cuenta: ","الحساب: ")+own.name+L(" — Trocar conta"," — Switch account"," — Ganti akun"," — Cambiar de cuenta"," — تبديل الحساب") : L("Trocar conta do WhatsApp","Switch WhatsApp account","Ganti akun WhatsApp","Cambiar cuenta de WhatsApp","تبديل حساب WhatsApp");
+    gear.setAttribute("aria-label",L("Configurações do Zeph","Zeph settings","Pengaturan Zeph","Ajustes de Zeph","إعدادات Zeph"));gear.title=L("Configurações do Zeph","Zeph settings","Pengaturan Zeph","Ajustes de Zeph","إعدادات Zeph");menu.setAttribute("aria-label",L("Contas do Zeph","Zeph accounts","Akun Zeph","Cuentas de Zeph","حسابات Zeph"));
     menu.replaceChildren();
-    var title=document.createElement("h2");title.textContent=L("Suas contas","Your accounts","Akun Anda");menu.appendChild(title);
-    state.accounts.forEach(function(a){var b=button(a.name+(a.unread?" · "+a.unread+L(" conversas não lidas"," unread chats"," chat belum dibaca"):""),function(){menu.close();call("switch_account",{id:a.id});});b.setAttribute("aria-current",String(a.id===state.current_id));b.dataset.item=a.id;menu.appendChild(b);});
-    var manage=button(L("Gerenciar contas e configurações","Manage accounts and settings","Kelola akun dan pengaturan"),openPanel);manage.dataset.item="manage";menu.appendChild(manage);
-    var close=button(L("Fechar","Close","Tutup"),function(){menu.close();});close.dataset.item="close";menu.appendChild(close);
-    status=document.createElement("p");status.setAttribute("role","status");status.textContent=own?L("Conta atual: ","Current account: ","Akun saat ini: ")+own.name:L("Escolha uma conta","Choose an account","Pilih akun");menu.appendChild(status);
+    var title=document.createElement("h2");title.textContent=L("Suas contas","Your accounts","Akun Anda","Tus cuentas","حساباتك");menu.appendChild(title);
+    state.accounts.forEach(function(a){var unreadText=a.unread===1?L("1 conversa não lida","1 unread chat","1 chat belum dibaca","1 chat sin leer","محادثة واحدة غير مقروءة"):a.unread+L(" conversas não lidas"," unread chats"," chat belum dibaca"," chats sin leer"," محادثات غير مقروءة");var b=button(a.name+(a.unread?" · "+unreadText:""),function(){menu.close();call("switch_account",{id:a.id});});b.setAttribute("aria-current",String(a.id===state.current_id));b.dataset.item=a.id;menu.appendChild(b);});
+    var manage=button(L("Gerenciar contas e configurações","Manage accounts and settings","Kelola akun dan pengaturan","Administrar cuentas y ajustes","إدارة الحسابات والإعدادات"),openPanel);manage.dataset.item="manage";menu.appendChild(manage);
+    var close=button(L("Fechar","Close","Tutup","Cerrar","إغلاق"),function(){menu.close();});close.dataset.item="close";menu.appendChild(close);
+    status=document.createElement("p");status.setAttribute("role","status");status.textContent=own?L("Conta atual: ","Current account: ","Akun saat ini: ","Cuenta actual: ","الحساب الحالي: ")+own.name:L("Escolha uma conta","Choose an account","Pilih akun","Elige una cuenta","اختر حسابًا");menu.appendChild(status);
     if(menu.open)positionMenu();
     if(keepFocus){var restore=Array.from(menu.querySelectorAll("button")).find(function(b){return b.dataset.item===focusKey;})||menu.querySelector("button");if(restore)restore.focus();}
   }
@@ -37,9 +45,12 @@
   // Settings -> Look. One tone per accent, readable on WhatsApp's light and dark
   // pages. Shadow roots inherit it; bridge.js uses it too.
   var ACCENTS={breeze:"#06b6d4",ember:"#f2805c",iris:"#a08bf5",moss:"#8dbf3a"};
-  function paintAccent(name){
+  var ACCENTS_LIGHT={breeze:"#0b6580",ember:"#a33a17",iris:"#5a3fc0",moss:"#476712"};
+  function paintAccent(name,theme){
     var style=document.documentElement.style,colour=ACCENTS[name]||ACCENTS.breeze;
+    var focus=(theme||resolvedTheme())==="light"?(ACCENTS_LIGHT[name]||ACCENTS_LIGHT.breeze):colour;
     if(style.getPropertyValue("--zeph-accent")!==colour)style.setProperty("--zeph-accent",colour);
+    if(style.getPropertyValue("--zeph-focus")!==focus)style.setProperty("--zeph-focus",focus);
   }
   // Settings -> Look -> Animations, for the preview button (bridge.js).
   function paintMotion(mode){
@@ -55,13 +66,13 @@
     var style=document.createElement("style");style.textContent=`
       :host{color:inherit;font:13px system-ui}*{box-sizing:border-box}
       button{font:inherit;cursor:pointer;border:0;background:transparent;color:inherit}
-      button:hover{background:#8080801f;background:light-dark(#0a0a0a0a,#ffffff14)}button:focus-visible{outline:2px solid var(--zeph-accent,#06b6d4);outline-offset:2px}
+      button:hover{background:#8080801f;background:light-dark(#0a0a0a0a,#ffffff14)}button:focus-visible{outline:2px solid var(--zeph-focus,var(--zeph-accent,#0891b2));outline-offset:2px}
       .bar{display:flex;align-items:center;gap:4px;flex:none;height:40px}
       .bar>button{display:inline-flex;align-items:center;justify-content:center;flex:none;height:40px;min-width:40px;padding:8px;border-radius:50%}
       .bar>.account{position:relative;gap:6px;border-radius:20px}
       .account-name{max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
       :host([data-compact="true"]) .account-name{display:none}
-      .badge{flex:none;min-width:16px;height:16px;padding:0 4px;border-radius:9px;background:var(--zeph-accent,#06b6d4);color:#0a0a0a;font:10px/16px system-ui;text-align:center}
+      .badge{flex:none;min-width:16px;height:16px;padding:0 4px;border-radius:9px;background:var(--zeph-accent,#06b6d4);color:#0a0a0a;font:11px/16px system-ui;font-variant-numeric:tabular-nums;text-align:center}
       :host([data-compact="true"]) .badge{position:absolute;inset-inline-end:0;top:0}
       [hidden]{display:none!important}svg{width:24px;height:24px;flex:none;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
       dialog{color:var(--zeph-fg,light-dark(#101b2d,#e8eef8));background:var(--zeph-panel,var(--zeph-card,light-dark(#fff,#131e31)));backdrop-filter:var(--zeph-blur,none);border:1px solid #8884;border-radius:12px;box-shadow:0 8px 28px #0005;width:320px;max-width:calc(100vw - 24px);max-height:calc(100vh - 24px);overflow:auto;overscroll-behavior:contain;padding:12px 6px 6px;inset:auto;margin:0;scrollbar-width:thin;scrollbar-color:rgba(134,150,160,.45) transparent}
@@ -88,7 +99,7 @@
     if(rgb&&rgb.length>=3)return .2126*+rgb[0]+.7152*+rgb[1]+.0722*+rgb[2]>140?"dark":"light";
     return matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";
   }
-  function report(mounted,detector){var theme=resolvedTheme();if(root){root.host.style.colorScheme=theme;}var loaded=!!document.getElementById("pane-side");var value=mounted+":"+detector+":"+loaded+":"+theme;if(value===lastReport)return;lastReport=value;if(mounted&&host){var h=host.closest("header").getBoundingClientRect(),r=host.getBoundingClientRect();call("dlog",{msg:"controls: safe horizontal header="+Math.round(h.width)+"x"+Math.round(h.height)+" controls="+Math.round(r.width)+"x"+Math.round(r.height)});}var t=window.__TAURI__;if(!t||!t.core){lastReport="";return;}t.core.invoke("report_integration",{mounted:mounted,detector:detector,loaded:loaded,theme:theme}).catch(function(){lastReport="";});}
+  function report(mounted,detector){var theme=resolvedTheme();paintAccent(state.accent,theme);if(root){root.host.style.colorScheme=theme;}var loaded=!!document.getElementById("pane-side");var value=mounted+":"+detector+":"+loaded+":"+theme;if(value===lastReport)return;lastReport=value;if(mounted&&host){var h=host.closest("header").getBoundingClientRect(),r=host.getBoundingClientRect();call("dlog",{msg:"controls: safe horizontal header="+Math.round(h.width)+"x"+Math.round(h.height)+" controls="+Math.round(r.width)+"x"+Math.round(r.height)});}var t=window.__TAURI__;if(!t||!t.core){lastReport="";return;}t.core.invoke("report_integration",{mounted:mounted,detector:detector,loaded:loaded,theme:theme}).catch(function(){lastReport="";});}
   function horizontal(e){
     var r=e.getBoundingClientRect(),style=getComputedStyle(e);
     return r.width>=260 && r.height>=36 && r.height<=100 && r.width>r.height*2 && style.visibility!=="hidden" && style.display!=="none";
@@ -151,7 +162,7 @@
     if(observer)observer.takeRecords();
   }
   function schedule(){if(scheduled)return;scheduled=setTimeout(function(){scheduled=0;mount();},200);}
-  function onVisibility(){if(!document.hidden){misses=0;mount();}}
+  function onVisibility(){if(!document.hidden){misses=0;call("integration_state").then(window.__zephState);mount();}}
   window.__zephRemount=function(){misses=0;lastReport="";mount();};
   // Adapter contract: only mounted message IDs/direction and explicit mute state.
   // No React internals, message text, chat names, or contacts are read.
@@ -166,8 +177,8 @@
     // bounded labels belong to this adapter, never to the mounting algorithm.
     var actions=Array.from(document.querySelectorAll('[role="menuitem"],[role="menu"] button,[role="menu"] [role="button"]')).filter(function(e){return e.getClientRects().length;});
     var text=actions.map(function(e){return e.textContent.trim().toLowerCase();}).join("|");
-    if(menuChat===chat && Date.now()-menuTime<5000 && text){lastMenuText=text;if(actions.some(function(e){return /^(unmute notifications|reativar notificações|ativar notificações)$/.test(e.textContent.trim().toLowerCase());}))muteKnown=true;
-      else if(actions.some(function(e){return /^(mute notifications|silenciar notificações)$/.test(e.textContent.trim().toLowerCase());}))muteKnown=false;}
+    if(menuChat===chat && Date.now()-menuTime<5000 && text){lastMenuText=text;if(actions.some(function(e){return /^(unmute notifications|reativar notificações|ativar notificações|desactivar silencio|activar notificaciones|إلغاء كتم الإشعارات|bunyikan notifikasi)$/.test(e.textContent.trim().toLowerCase());}))muteKnown=true;
+      else if(actions.some(function(e){return /^(mute notifications|silenciar notificações|silenciar notificaciones|كتم الإشعارات|bisukan notifikasi)$/.test(e.textContent.trim().toLowerCase());}))muteKnown=false;}
     return muteKnown;
   }
   async function send(row,muted){
@@ -200,8 +211,8 @@
     window.addEventListener("resize",mount);
     document.addEventListener("visibilitychange",onVisibility);
     mount();call("integration_state").then(window.__zephState);
-    setInterval(function(){call("integration_state").then(window.__zephState);mount();},10000);
-    window.addEventListener("pagehide",function(){observer.disconnect();if(resizeObserver)resizeObserver.disconnect();themeObserver.disconnect();window.removeEventListener("resize",mount);document.removeEventListener("visibilitychange",onVisibility);});
+    var pollTimer=setInterval(function(){if(document.hidden)return;call("integration_state").then(window.__zephState);mount();},10000);
+    window.addEventListener("pagehide",function(){clearInterval(pollTimer);if(scheduled){clearTimeout(scheduled);scheduled=0;}observer.disconnect();if(resizeObserver)resizeObserver.disconnect();themeObserver.disconnect();window.removeEventListener("resize",mount);document.removeEventListener("visibilitychange",onVisibility);});
   }
   if(document.body)start();else document.addEventListener("DOMContentLoaded",start,{once:true});
 })();

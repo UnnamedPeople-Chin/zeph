@@ -44,8 +44,19 @@ pub struct Recent {
     paused: AtomicBool,
     #[cfg(windows)]
     delivery_gate: Mutex<()>,
-    #[cfg(windows)]
-    cleared_generation: AtomicU64,
+    #[cfg(any(windows, test))]
+    lock_clear_generation: AtomicU64,
+    #[cfg(any(windows, test))]
+    cleared_lock_generation: AtomicU64,
+    #[cfg(any(windows, test))]
+    locked_group_clear_generation: AtomicU64,
+    #[cfg(any(windows, test))]
+    cleared_locked_group_generation: AtomicU64,
+}
+#[cfg(windows)]
+struct ActiveToast {
+    toast: windows::UI::Notifications::ToastNotification,
+    locked_private: bool,
 }
 #[derive(Default)]
 struct Inner {
@@ -55,8 +66,30 @@ struct Inner {
     native: HashSet<String>,
     records: VecDeque<Notice>,
     #[cfg(windows)]
-    toasts: HashMap<String, windows::UI::Notifications::ToastNotification>,
+    toasts: crate::notification_queue::NotificationQueue<ActiveToast, 100>,
 }
+#[cfg(any(windows, test))]
+const MESSAGES_TOAST_GROUP: &str = "messages";
+#[cfg(any(windows, test))]
+const LOCKED_TOAST_GROUP: &str = "locked";
+
+#[cfg(any(windows, test))]
+fn toast_group(locked_private: bool) -> &'static str {
+    if locked_private {
+        LOCKED_TOAST_GROUP
+    } else {
+        MESSAGES_TOAST_GROUP
+    }
+}
+
+#[cfg(any(windows, test))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum HistoryClear {
+    None,
+    LockedGroupOnly,
+    All,
+}
+
 static NEXT: AtomicU64 = AtomicU64::new(1);
 pub fn event_id() -> String {
     format!("event-{}", NEXT.fetch_add(1, Ordering::Relaxed))
@@ -66,6 +99,45 @@ pub const FALLBACK_WAIT: Duration = Duration::from_secs(3);
 impl Recent {
     pub fn epoch(&self) -> u64 {
         self.generation.load(Ordering::SeqCst)
+    }
+    fn begin_lock(&self) -> u64 {
+        let generation = self.generation.fetch_add(1, Ordering::SeqCst) + 1;
+        #[cfg(any(windows, test))]
+        self.lock_clear_generation
+            .fetch_max(generation, Ordering::SeqCst);
+        generation
+    }
+    fn begin_unlock(&self) -> u64 {
+        let generation = self.generation.fetch_add(1, Ordering::SeqCst) + 1;
+        #[cfg(any(windows, test))]
+        self.locked_group_clear_generation
+            .fetch_max(generation, Ordering::SeqCst);
+        generation
+    }
+    #[cfg(any(windows, test))]
+    fn take_history_clear(&self, generation: u64) -> HistoryClear {
+        let lock_gen = self.lock_clear_generation.load(Ordering::SeqCst);
+        if lock_gen <= generation && self.cleared_lock_generation.load(Ordering::SeqCst) < lock_gen
+        {
+            self.cleared_lock_generation
+                .fetch_max(lock_gen, Ordering::SeqCst);
+            let unlock_gen = self
+                .locked_group_clear_generation
+                .load(Ordering::SeqCst)
+                .min(generation);
+            self.cleared_locked_group_generation
+                .fetch_max(unlock_gen, Ordering::SeqCst);
+            return HistoryClear::All;
+        }
+        let unlock_gen = self.locked_group_clear_generation.load(Ordering::SeqCst);
+        if unlock_gen <= generation
+            && self.cleared_locked_group_generation.load(Ordering::SeqCst) < unlock_gen
+        {
+            self.cleared_locked_group_generation
+                .fetch_max(unlock_gen, Ordering::SeqCst);
+            return HistoryClear::LockedGroupOnly;
+        }
+        HistoryClear::None
     }
     #[cfg(any(windows, test))]
     fn cancel_pending(&self, label: &str, id: &str, identity: &str) {
@@ -330,10 +402,42 @@ pub fn from_page(
 }
 /// Advance again on unlock so work detected during initial locked startup
 /// cannot become deliverable merely because authentication just completed.
+/// On Windows, remove only generic locked-screen placeholder notifications so
+/// unread real Action Center notifications stay intact.
 pub fn on_unlock(app: &AppHandle) {
-    app.state::<Recent>()
-        .generation
-        .fetch_add(1, Ordering::SeqCst);
+    let recent = app.state::<Recent>();
+    let generation = recent.begin_unlock();
+    #[cfg(not(windows))]
+    let _ = generation;
+    #[cfg(windows)]
+    {
+        let locked_toasts: Vec<windows::UI::Notifications::ToastNotification> = {
+            let mut inner = crate::lock::guard(&recent.inner);
+            inner
+                .toasts
+                .take_where(|active| active.locked_private)
+                .into_iter()
+                .map(|active| active.toast)
+                .collect()
+        };
+        let handle = app.clone();
+        tauri::async_runtime::spawn_blocking(move || {
+            let recent = handle.state::<Recent>();
+            let _gate = crate::lock::guard(&recent.delivery_gate);
+            use windows::{core::HSTRING, UI::Notifications::ToastNotificationManager};
+            if !locked_toasts.is_empty() {
+                let notifier = ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(
+                    &handle.config().identifier,
+                ));
+                if let Ok(notifier) = notifier {
+                    for toast in locked_toasts {
+                        let _ = notifier.Hide(&toast);
+                    }
+                }
+            }
+            clear_history_before_delivery(&handle, generation);
+        });
+    }
 }
 
 pub fn from_account(
@@ -753,14 +857,21 @@ fn toast_xml(title: &str, body: &str, image: &str, silent: bool) -> String {
 #[cfg(windows)]
 fn clear_history_before_delivery(app: &AppHandle, generation: u64) {
     use windows::{core::HSTRING, UI::Notifications::ToastNotificationManager};
-    let recent = app.state::<Recent>();
-    if recent.cleared_generation.load(Ordering::SeqCst) < generation {
-        if let Ok(history) = ToastNotificationManager::History() {
-            let _ = history.ClearWithId(&HSTRING::from(&app.config().identifier));
+    let action = app.state::<Recent>().take_history_clear(generation);
+    if action == HistoryClear::None {
+        return;
+    }
+    if let Ok(history) = ToastNotificationManager::History() {
+        let app_id = HSTRING::from(&app.config().identifier);
+        match action {
+            HistoryClear::All => {
+                let _ = history.ClearWithId(&app_id);
+            }
+            HistoryClear::LockedGroupOnly => {
+                let _ = history.RemoveGroupWithId(&HSTRING::from(LOCKED_TOAST_GROUP), &app_id);
+            }
+            HistoryClear::None => {}
         }
-        recent
-            .cleared_generation
-            .store(generation, Ordering::SeqCst);
     }
 }
 
@@ -768,10 +879,11 @@ fn clear_history_before_delivery(app: &AppHandle, generation: u64) {
 /// even if the user unlocks before its timer or icon conversion finishes.
 pub fn on_lock(app: &AppHandle) {
     let recent = app.state::<Recent>();
-    recent.generation.fetch_add(1, Ordering::SeqCst);
+    let generation = recent.begin_lock();
+    #[cfg(not(windows))]
+    let _ = generation;
     #[cfg(windows)]
     {
-        let generation = recent.epoch();
         let toasts = std::mem::take(&mut crate::lock::guard(&recent.inner).toasts);
         let handle = app.clone();
         tauri::async_runtime::spawn_blocking(move || {
@@ -781,8 +893,8 @@ pub fn on_lock(app: &AppHandle) {
             if let Ok(notifier) = ToastNotificationManager::CreateToastNotifierWithId(
                 &HSTRING::from(&handle.config().identifier),
             ) {
-                for toast in toasts.into_values() {
-                    let _ = notifier.Hide(&toast);
+                for active in toasts.into_values() {
+                    let _ = notifier.Hide(&active.toast);
                 }
             }
             clear_history_before_delivery(&handle, generation);
@@ -858,11 +970,12 @@ pub fn cancel_native(app: &AppHandle, identity: &str) {
     tauri::async_runtime::spawn_blocking(move || {
         use windows::{core::HSTRING, UI::Notifications::ToastNotificationManager};
         if let Ok(history) = ToastNotificationManager::History() {
-            let _ = history.RemoveGroupedTagWithId(
-                &HSTRING::from(&identity),
-                &HSTRING::from("messages"),
-                &HSTRING::from(&handle.config().identifier),
-            );
+            let tag = HSTRING::from(&identity);
+            let app_id = HSTRING::from(&handle.config().identifier);
+            let _ =
+                history.RemoveGroupedTagWithId(&tag, &HSTRING::from(MESSAGES_TOAST_GROUP), &app_id);
+            let _ =
+                history.RemoveGroupedTagWithId(&tag, &HSTRING::from(LOCKED_TOAST_GROUP), &app_id);
         }
         native_report_if_needed(&handle, &identity, "closed");
     });
@@ -909,7 +1022,6 @@ fn windows_toast(
     std::thread::spawn(move || {
         let recent = app.state::<Recent>();
         let _gate = crate::lock::guard(&recent.delivery_gate);
-        clear_history_before_delivery(&app, epoch);
         let still_allowed = || {
             delivery_still_allowed(
                 crate::lock::is_unlocked(&app),
@@ -929,6 +1041,7 @@ fn windows_toast(
             }
             return;
         }
+        clear_history_before_delivery(&app, epoch);
         let send = (|| -> windows::core::Result<ToastNotification> {
             let document = XmlDocument::new()?;
             let image = icon
@@ -947,7 +1060,7 @@ fn windows_toast(
                 toast.SetTag(&HSTRING::from(
                     d.identity.chars().take(64).collect::<String>(),
                 ))?;
-                toast.SetGroup(&HSTRING::from("messages"))?;
+                toast.SetGroup(&HSTRING::from(toast_group(locked_private)))?;
             }
             let click = app.clone();
             let clicked = delivery.clone();
@@ -1049,20 +1162,17 @@ fn windows_toast(
         if let Ok(toast) = &send {
             let retired = {
                 let mut inner = crate::lock::guard(&recent.inner);
-                let retired = if inner.toasts.len() >= 100 {
-                    inner
-                        .toasts
-                        .keys()
-                        .next()
-                        .cloned()
-                        .and_then(|key| inner.toasts.remove(&key))
+                if still_allowed() {
+                    inner.toasts.insert(
+                        toast_key,
+                        ActiveToast {
+                            toast: toast.clone(),
+                            locked_private,
+                        },
+                    )
                 } else {
                     None
-                };
-                if still_allowed() {
-                    inner.toasts.insert(toast_key, toast.clone());
                 }
-                retired
             };
             drop(retired); // Never release an external COM object while holding our state lock.
         }
@@ -1311,5 +1421,64 @@ mod tests {
         assert!(!delivery_still_allowed(false, false, false));
         assert!(delivery_still_allowed(false, true, true));
         assert!(!delivery_still_allowed(false, true, false));
+    }
+    #[test]
+    fn unlock_does_not_wipe_unread_real_notifications_on_next_message() {
+        let recent = Recent::default();
+        let initial_epoch = recent.epoch();
+
+        // Unlocking still advances the epoch to cancel stale locked-state work,
+        // but schedules only locked-placeholder cleanup rather than a full clear.
+        let unlock_gen = recent.begin_unlock();
+        assert_ne!(unlock_gen, initial_epoch);
+        assert_eq!(recent.epoch(), unlock_gen);
+        assert_eq!(
+            recent.take_history_clear(unlock_gen),
+            HistoryClear::LockedGroupOnly
+        );
+
+        // Next real messages arriving after unlock must not trigger any clear.
+        assert_eq!(recent.take_history_clear(unlock_gen), HistoryClear::None);
+        assert_eq!(recent.take_history_clear(unlock_gen), HistoryClear::None);
+
+        // Locked-screen placeholders stay isolated from real message notifications.
+        assert_eq!(toast_group(true), LOCKED_TOAST_GROUP);
+        assert_eq!(toast_group(false), MESSAGES_TOAST_GROUP);
+        assert_ne!(toast_group(true), toast_group(false));
+    }
+    #[test]
+    fn lock_clears_all_once_and_subsequent_unlock_clears_only_locked_group() {
+        let recent = Recent::default();
+
+        // Locking requests a full Action Center wipe to hide unlocked previews.
+        let lock_gen = recent.begin_lock();
+        assert_eq!(recent.take_history_clear(lock_gen), HistoryClear::All);
+        // A locked placeholder delivered afterward does not clear again.
+        assert_eq!(recent.take_history_clear(lock_gen), HistoryClear::None);
+
+        // Unlocking clears only the locked placeholder group; even if a real
+        // message races ahead of on_unlock's background task, it never wipes
+        // unread real notifications.
+        let unlock_gen = recent.begin_unlock();
+        assert_eq!(
+            recent.take_history_clear(unlock_gen),
+            HistoryClear::LockedGroupOnly
+        );
+        // Delayed unlock cleanup and subsequent messages become no-ops.
+        assert_eq!(recent.take_history_clear(unlock_gen), HistoryClear::None);
+        assert_eq!(recent.take_history_clear(unlock_gen), HistoryClear::None);
+    }
+    #[test]
+    fn delayed_lock_clear_runs_before_next_unlocked_delivery_not_after() {
+        let recent = Recent::default();
+        let lock_gen = recent.begin_lock();
+        let unlock_gen = recent.begin_unlock();
+
+        // If a message after unlock runs before on_lock's blocking task, it
+        // drains the pending lock wipe before showing itself so the delayed
+        // lock/unlock tasks cannot later wipe the newly delivered alert.
+        assert_eq!(recent.take_history_clear(unlock_gen), HistoryClear::All);
+        assert_eq!(recent.take_history_clear(lock_gen), HistoryClear::None);
+        assert_eq!(recent.take_history_clear(unlock_gen), HistoryClear::None);
     }
 }

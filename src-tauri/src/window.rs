@@ -119,11 +119,12 @@ pub fn open_deferred_accounts(app: &AppHandle) {
 
 // Keep navigation, injection and download hooks identical across platform builders.
 macro_rules! account_webview {
-    ($builder:expr, $app:ident, $label:ident) => {
+    ($builder:expr, $app:ident, $label:ident) => {{
+        let settings = crate::settings::load($app);
         // Proxy (issue #52): every account webview gets the same proxy, so no
         // account bypasses it and WebView2 sees identical browser arguments on
         // every webview that shares an environment.
-        (match crate::proxy::webview_url(&crate::settings::load($app)) {
+        (match crate::proxy::webview_url(&settings) {
             Some(url) => $builder.proxy_url(url),
             None => $builder,
         })
@@ -144,7 +145,7 @@ macro_rules! account_webview {
                     "window.__ZEPH_WINDOWS__=true;window.__zephNotificationEpoch={};window.__zephLocked={};window.__zephNotifyWhenLocked={};",
                     $app.state::<crate::notify::Recent>().epoch(),
                     !crate::lock::is_unlocked($app),
-                    crate::settings::load($app).notify_when_locked,
+                    settings.notify_when_locked,
                 )
             } else if crate::sessions::enabled() {
                 // Linux/macOS single-window mode; notifications keep their own path.
@@ -152,7 +153,7 @@ macro_rules! account_webview {
             } else {
                 String::new()
             })
-            .initialization_script(if crate::settings::load($app).page_overlays {
+            .initialization_script(if settings.page_overlays {
                 ""
             } else {
                 // Issue #95: keep the page's header untouched.
@@ -162,13 +163,13 @@ macro_rules! account_webview {
             // the page's sound modules create their Audio elements.
             .initialization_script(format!(
                 "window.__zephSound={};",
-                sound_on($app, &$label)
+                sound_on($app, &$label, settings.notification_sound)
             ))
             .initialization_script(crate::look::page_script($app))
             .initialization_script(include_str!("../resources/integration.js"))
             .initialization_script(BRIDGE_JS)
             // Opt-in: block only automatic page chimes, not native OS notifications.
-            .initialization_script(if crate::settings::load($app).suppress_web_notification_sounds {
+            .initialization_script(if settings.suppress_web_notification_sounds {
                 include_str!("../resources/suppress-web-notification-sounds.js")
             } else {
                 ""
@@ -177,7 +178,7 @@ macro_rules! account_webview {
             .initialization_script(include_str!("../resources/translate.js"))
             .initialization_script(include_str!("../resources/privacy.js"))
             .initialization_script(include_str!("../resources/quick-replies.js"))
-            .initialization_script(if crate::settings::load($app).hide_app_banner {
+            .initialization_script(if settings.hide_app_banner {
                 UPSELL_JS
             } else {
                 ""
@@ -192,7 +193,13 @@ macro_rules! account_webview {
             // there. The handler is what hands us the dropped paths via `WindowEvent::DragDrop`.
             // Belt-and-braces: cancel any `file://` navigation so a stray drop can never
             // navigate the window away and tear down the live WhatsApp session.
-            .on_navigation(|url| url.scheme() != "file")
+            .on_navigation(|url| {
+                if url.scheme() == "file" {
+                    return false;
+                }
+                crate::whatsnew::note_navigation();
+                true
+            })
             // Links (issue #30). WhatsApp opens every chat link in a new tab
             // (`target="_blank"` / `window.open`). Unanswered, the system webview drops
             // that request (WKWebView, WebKitGTK) or opens nothing useful, so a click
@@ -358,16 +365,19 @@ macro_rules! account_webview {
                                                 }
                                             }
                                         }
-                                        let chosen = save_staged_download(&app, &staged, owner);
-                                        if chosen.is_none() {
-                                            crate::dlog::log("download: save dialog cancelled");
-                                            crate::downloads::discard_staged(&staged);
-                                        }
-                                        match chosen {
-                                            Some(path) => {
-                                                finish_download(&webview, &url, true, Some(path), false)
+                                        match save_staged_download(&app, &staged, owner) {
+                                            StagedSave::Saved(path) => {
+                                                finish_download(&webview, &url, true, Some(path), false);
                                             }
-                                            None => finish_download(&webview, &url, false, None, true),
+                                            StagedSave::Cancelled => {
+                                                crate::dlog::log("download: save dialog cancelled");
+                                                crate::downloads::discard_staged(&staged);
+                                                finish_download(&webview, &url, false, None, true);
+                                            }
+                                            StagedSave::MoveFailed => {
+                                                crate::downloads::discard_staged(&staged);
+                                                finish_download_save_failed(&webview, &url);
+                                            }
                                         }
                                     });
                                     return true;
@@ -425,7 +435,7 @@ macro_rules! account_webview {
                 }
                 true
             })
-    };
+    }};
 }
 
 /// Toast + system notification after a download ends. `quiet` (the user
@@ -491,15 +501,40 @@ fn finish_download(
     }
 }
 
+/// Toast + system notification when a staged download could not be moved into
+/// the folder the user picked (e.g. Controlled Folder Access or permission error).
+#[cfg(windows)]
+fn finish_download_save_failed(webview: &tauri::Webview, url: &tauri::Url) {
+    let app = webview.app_handle();
+    app.state::<crate::downloads::Downloads>()
+        .failed(url.as_str());
+    let shown = webview
+        .eval(crate::downloads::save_failed_toast_js())
+        .is_ok();
+    let focused = crate::sessions::account_focused(app, webview.label());
+    if !shown || !focused {
+        crate::notify::show_for_account(
+            app,
+            webview.label(),
+            tr("Falha no download").as_ref(),
+            tr("Não foi possível salvar na pasta escolhida. Tente outra pasta, como Downloads.")
+                .as_ref(),
+        );
+    }
+}
+
 /// Prompt for a destination folder targeting a specific window.
 pub(crate) fn pick_extract_folder_for_window(
     app: &AppHandle,
     window: &tauri::Window,
 ) -> Option<std::path::PathBuf> {
     use tauri_plugin_dialog::DialogExt;
-    let custom_dir =
-        crate::downloads::configured_dir(crate::settings::load(app).download_dir.as_deref());
-    let initial = custom_dir.or_else(|| app.path().download_dir().ok());
+    let initial = app
+        .state::<crate::downloads::Downloads>()
+        .preferred_save_dir(
+            crate::settings::load(app).download_dir.as_deref(),
+            app.path().download_dir().ok(),
+        );
     let mut dialog = app
         .dialog()
         .file()
@@ -508,7 +543,10 @@ pub(crate) fn pick_extract_folder_for_window(
     if let Some(dir) = initial.filter(|d| d.is_dir()) {
         dialog = dialog.set_directory(dir);
     }
-    dialog.blocking_pick_folder()?.into_path().ok()
+    let dir = dialog.blocking_pick_folder()?.into_path().ok()?;
+    app.state::<crate::downloads::Downloads>()
+        .remember_save_folder(&dir);
+    Some(dir)
 }
 
 /// Prompt for a destination folder to extract a WhatsApp batch archive into.
@@ -525,37 +563,34 @@ pub(crate) fn save_as_dialog(
     window: &tauri::Window,
     suggested_name: &str,
 ) -> Option<std::path::PathBuf> {
+    let initial = app
+        .state::<crate::downloads::Downloads>()
+        .preferred_save_dir(
+            crate::settings::load(app).download_dir.as_deref(),
+            app.path().download_dir().ok(),
+        );
     #[cfg(windows)]
-    {
-        let custom_dir =
-            crate::downloads::configured_dir(crate::settings::load(app).download_dir.as_deref());
-        choose_download_destination(
-            suggested_name,
-            custom_dir
-                .or_else(|| app.path().download_dir().ok())
-                .as_deref(),
-            window.hwnd().ok(),
-        )
-    }
+    let chosen =
+        choose_download_destination(suggested_name, initial.as_deref(), window.hwnd().ok());
     #[cfg(not(windows))]
-    {
+    let chosen = {
         use tauri_plugin_dialog::DialogExt;
-        let custom_dir =
-            crate::downloads::configured_dir(crate::settings::load(app).download_dir.as_deref());
         let mut dialog = app
             .dialog()
             .file()
             .set_title(tr("Salvar arquivo"))
             .set_file_name(suggested_name)
             .set_parent(window);
-        if let Some(dir) = custom_dir
-            .or_else(|| app.path().download_dir().ok())
-            .filter(|d| d.is_dir())
-        {
+        if let Some(dir) = initial.filter(|d| d.is_dir()) {
             dialog = dialog.set_directory(dir);
         }
         dialog.blocking_save_file()?.into_path().ok()
+    };
+    if let Some(path) = &chosen {
+        app.state::<crate::downloads::Downloads>()
+            .remember_save_dir(path);
     }
+    chosen
 }
 
 /// Show toast + notification (when unfocused) after extracting a batch ZIP.
@@ -604,34 +639,51 @@ fn finish_batch_extract(
     }
 }
 
+#[cfg(windows)]
+enum StagedSave {
+    Saved(std::path::PathBuf),
+    Cancelled,
+    MoveFailed,
+}
+
 /// Windows (issue #122): Save As for a download that finished in the staging
-/// folder, then move it there. `None` when the user cancelled (the staged file
-/// is the caller's to delete). If the move fails the file stays staged and is
-/// returned, so it can still be opened.
+/// folder, then move it there. Never reports false success when moving fails.
 #[cfg(windows)]
 fn save_staged_download(
     app: &AppHandle,
     staged: &std::path::Path,
     owner: Option<isize>,
-) -> Option<std::path::PathBuf> {
+) -> StagedSave {
     let suggested = staged
         .file_name()
         .and_then(|n| n.to_str())
         .unwrap_or("download");
-    let custom_dir =
-        crate::downloads::configured_dir(crate::settings::load(app).download_dir.as_deref());
-    let chosen = choose_download_destination(
+    let initial = app
+        .state::<crate::downloads::Downloads>()
+        .preferred_save_dir(
+            crate::settings::load(app).download_dir.as_deref(),
+            app.path().download_dir().ok(),
+        );
+    let Some(chosen) = choose_download_destination(
         suggested,
-        custom_dir
-            .or_else(|| app.path().download_dir().ok())
-            .as_deref(),
+        initial.as_deref(),
         owner.map(|h| windows::Win32::Foundation::HWND(h as *mut core::ffi::c_void)),
-    )?;
+    ) else {
+        return StagedSave::Cancelled;
+    };
     match crate::downloads::move_staged(staged, &chosen) {
-        Ok(()) => Some(chosen),
+        Ok(()) => {
+            app.state::<crate::downloads::Downloads>()
+                .remember_save_dir(&chosen);
+            StagedSave::Saved(chosen)
+        }
         Err(e) => {
-            crate::dlog::log(&format!("download: move from staging failed: {e}"));
-            Some(staged.to_path_buf())
+            crate::dlog::log(&format!(
+                "download: move from staging failed: kind={:?} os={:?}",
+                e.kind(),
+                e.raw_os_error()
+            ));
+            StagedSave::MoveFailed
         }
     }
 }
@@ -739,7 +791,12 @@ pub(crate) fn build_account_view(
     let builder = {
         let mut builder = builder;
         if account.id != "default" {
-            builder = builder.data_directory(accounts::profile_dir(app, &account.id)?);
+            if accounts::has_legacy_profile_dir(app, &account.id) {
+                builder = builder.data_directory(accounts::profile_dir(app, &account.id)?);
+            } else {
+                let uuid = account.store_uuid.unwrap_or_else(accounts::gen_store_uuid);
+                builder = builder.profile_identifier(uuid);
+            }
         }
         builder.browser_extensions_enabled(crate::extensions::active())
     };
@@ -798,7 +855,7 @@ fn apply_view_isolation(
     {
         let _ = app;
         let uuid = account.store_uuid.unwrap_or_else(accounts::gen_store_uuid);
-        builder.data_store_identifier(uuid)
+        builder.profile_identifier(uuid)
     }
 }
 
@@ -810,7 +867,7 @@ fn choose_download_destination(
     initial_dir: Option<&std::path::Path>,
     owner: Option<windows::Win32::Foundation::HWND>,
 ) -> Option<std::path::PathBuf> {
-    use std::os::windows::ffi::OsStringExt;
+    use std::os::windows::ffi::{OsStrExt, OsStringExt};
     use windows::core::{PCWSTR, PWSTR};
     use windows::Win32::System::Com::{
         CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE,
@@ -835,11 +892,22 @@ fn choose_download_destination(
 
     let mut buffer = vec![0u16; 32_768];
     let max_units = buffer.len() - 1;
-    for (slot, unit) in buffer[..max_units]
-        .iter_mut()
-        .zip(suggested_name.encode_utf16())
-    {
-        *slot = unit;
+    // Windows 10/11 ignores `lpstrInitialDir` once the process has an MRU entry;
+    // prefilling `lpstrFile` with `<dir>\<name>` ensures the requested folder wins.
+    let prefill = crate::downloads::save_dialog_initial_path(suggested_name, initial_dir);
+    let prefill_wide: Vec<u16> = prefill.as_os_str().encode_wide().collect();
+    let use_prefill_dir =
+        initial_dir.is_some_and(|d| d.is_dir()) && prefill_wide.len() <= max_units;
+    if use_prefill_dir {
+        buffer[..prefill_wide.len()].copy_from_slice(&prefill_wide);
+    } else {
+        let fallback_name = crate::downloads::sanitize_stage_filename(suggested_name);
+        for (slot, unit) in buffer[..max_units]
+            .iter_mut()
+            .zip(fallback_name.encode_utf16())
+        {
+            *slot = unit;
+        }
     }
     // Issue #90: our own strings follow the app language (the dialog's buttons
     // follow Windows'). Filter is "<label>\0*.*\0\0"; title is NUL-terminated.
@@ -849,11 +917,11 @@ fn choose_download_destination(
     let title: Vec<u16> = format!("{}\0", crate::i18n::tr("Salvar arquivo"))
         .encode_utf16()
         .collect();
-    // The dialog opens in the configured download folder (issue #40) or else
-    // the user's Downloads folder; without an initial dir Windows falls back to
-    // the process folder (System32 when launched from autostart, issue #90).
-    let initial: Vec<u16> = {
-        use std::os::windows::ffi::OsStrExt;
+    // Fallback initial dir when `lpstrFile` does not carry the directory path
+    // (avoids System32 when launched from autostart, issue #90).
+    let initial: Vec<u16> = if use_prefill_dir {
+        Vec::new()
+    } else {
         initial_dir
             .map(|d| d.as_os_str().encode_wide().chain(Some(0)).collect())
             .unwrap_or_default()
@@ -960,6 +1028,27 @@ fn is_call_popup_for_opener(label: &str, opener_label: &str) -> bool {
         || label.starts_with(&call_popup_prefix(opener_label))
 }
 
+#[cfg(any(windows, test))]
+fn opener_cleanup_key(win_label: &str, opener_label: &str) -> String {
+    format!("{win_label}:{opener_label}")
+}
+
+#[cfg(any(windows, test))]
+fn register_opener_cleanup(
+    registered: &std::sync::Mutex<std::collections::HashSet<String>>,
+    key: &str,
+) -> bool {
+    crate::lock::guard(registered).insert(key.to_string())
+}
+
+#[cfg(any(windows, test))]
+fn unregister_opener_cleanup(
+    registered: &std::sync::Mutex<std::collections::HashSet<String>>,
+    key: &str,
+) -> bool {
+    crate::lock::guard(registered).remove(key)
+}
+
 #[cfg(windows)]
 fn open_call_popup(
     app: &AppHandle,
@@ -1044,13 +1133,14 @@ fn open_call_popup(
     // Close any active call pop-outs together with the opener's window (register once).
     if let Some(opener) = app.get_webview(opener_label) {
         let opener_win = opener.window();
-        let cleanup_key = format!("{}:{opener_label}", opener_win.label());
+        let cleanup_key = opener_cleanup_key(opener_win.label(), opener_label);
         let registered = OPENER_CLEANUP.get_or_init(|| Mutex::new(HashSet::new()));
-        if crate::lock::guard(registered).insert(cleanup_key) {
+        if register_opener_cleanup(registered, &cleanup_key) {
             let app = app.clone();
             let opener_id = opener_label.to_string();
             opener_win.on_window_event(move |event| {
                 if let tauri::WindowEvent::Destroyed = event {
+                    unregister_opener_cleanup(registered, &cleanup_key);
                     let victims: Vec<String> = app
                         .webview_windows()
                         .keys()
@@ -1177,9 +1267,8 @@ pub fn apply_zoom_all(app: &AppHandle, zoom: f64) {
 
 /// Whether WhatsApp's alert tones may play in this account's page: the global
 /// Notification sound setting and the account's own Notifications switch.
-fn sound_on(app: &AppHandle, label: &str) -> bool {
-    crate::settings::load(app).notification_sound
-        && accounts::notifications_on(&accounts::load(app), label)
+fn sound_on(app: &AppHandle, label: &str, notification_sound: bool) -> bool {
+    notification_sound && accounts::notifications_on(&accounts::load(app), label)
 }
 
 /// Apply the notification-sound setting to every open account page, so the
@@ -1643,6 +1732,21 @@ fn stream_one_file(
     }
 }
 
+fn format_streaming_notice(count: usize, planned_total: u64) -> (String, String) {
+    let noun = if count == 1 {
+        tr("arquivo")
+    } else {
+        tr("arquivos")
+    };
+    let mb = format!("{:.0}", planned_total as f64 / (1024.0 * 1024.0));
+    let title = tr("Anexando arquivos").into_owned();
+    let body = trf(
+        "Enviando {0} {1}, {2} MB — vídeos grandes levam um momento. A janela continua utilizável.",
+        &[&count, &noun, &mb],
+    );
+    (title, body)
+}
+
 /// Plan, stream, and commit one OS drop, then surface the outcome to the user.
 fn stream_drop(w: &tauri::Webview, drop_id: u64, paths: &[std::path::PathBuf]) {
     let (planned, mut skips) = plan_drop(paths);
@@ -1652,12 +1756,8 @@ fn stream_drop(w: &tauri::Webview, drop_id: u64, paths: &[std::path::PathBuf]) {
     // 500 MB video reads as "in progress" rather than "dead window". The skip-summary toast
     // at the end already covers partial failures.
     if planned_total > 32 * 1024 * 1024 {
-        let (count, mb) = (planned.len(), planned_total as f64 / (1024.0 * 1024.0));
-        crate::notify::show(
-            w.app_handle(),
-            "Attaching files",
-            &format!("Streaming {count} file(s), {mb:.0} MB — large videos take a moment. The window stays usable."),
-        );
+        let (title, body) = format_streaming_notice(planned.len(), planned_total);
+        crate::notify::show(w.app_handle(), &title, &body);
     }
     let mut streamed = 0usize;
     for (idx, f) in planned.iter().enumerate() {
@@ -1915,12 +2015,11 @@ fn focus_webview_windows(win: &WebviewWindow) {
 
 /// Apply per-account session isolation to a window builder.
 ///
-/// The `default` account uses the default webview store (no override) so the
+/// The `default` account uses the shared default store (no override) so the
 /// pre-multi-account login is preserved. Additional accounts get an isolated store:
-/// `data_directory` on Linux/Windows, `data_store_identifier` (the persisted v4 UUID)
-/// on macOS. `data_directory`/`data_store_identifier` compile on every platform in
-/// tauri; only *which* one is called is cfg-gated, with a `compile_error!()` catch-all
-/// so a future platform can't silently skip isolation.
+/// `data_directory` on Linux (and legacy Windows `profiles/<id>` folders so existing
+/// DPAPI-encrypted sessions stay signed in), or `profile_identifier` (the persisted
+/// v4 UUID) on new Windows profiles and macOS >= 14.
 fn apply_isolation<'a>(
     builder: WebviewWindowBuilder<'a, tauri::Wry, tauri::AppHandle<tauri::Wry>>,
     account: &Account,
@@ -1931,14 +2030,23 @@ fn apply_isolation<'a>(
         return builder;
     }
 
-    #[cfg(any(target_os = "linux", windows))]
+    #[cfg(target_os = "linux")]
     {
-        let _ = app;
         if let Ok(dir) = accounts::profile_dir(app, &account.id) {
             let _ = std::fs::create_dir_all(&dir);
             return builder.data_directory(dir);
         }
         builder
+    }
+    #[cfg(windows)]
+    {
+        if accounts::has_legacy_profile_dir(app, &account.id) {
+            if let Ok(dir) = accounts::profile_dir(app, &account.id) {
+                return builder.data_directory(dir);
+            }
+        }
+        let uuid = account.store_uuid.unwrap_or_else(accounts::gen_store_uuid);
+        builder.profile_identifier(uuid)
     }
     #[cfg(target_os = "macos")]
     {
@@ -1946,7 +2054,7 @@ fn apply_isolation<'a>(
         // Non-default accounts carry a persisted, non-nil v4 UUID. Fall back to a
         // freshly generated non-nil UUID rather than risk the nil-UUID exception.
         let uuid = account.store_uuid.unwrap_or_else(accounts::gen_store_uuid);
-        builder.data_store_identifier(uuid)
+        builder.profile_identifier(uuid)
     }
     #[cfg(not(any(target_os = "linux", windows, target_os = "macos")))]
     {
@@ -1956,13 +2064,13 @@ fn apply_isolation<'a>(
 }
 
 /// Whether the platform can isolate additional accounts. macOS needs >= 14 for
-/// `data_store_identifier`. Linux/Windows always can. Returns an `Err` message
+/// `profile_identifier`. Linux/Windows always can. Returns an `Err` message
 /// suitable for surfacing in the Accounts UI.
 pub fn ensure_isolation_supported() -> Result<(), String> {
     #[cfg(target_os = "macos")]
     {
         use objc2_foundation::{NSOperatingSystemVersion, NSProcessInfo};
-        // data_store_identifier requires macOS >= 14.
+        // profile_identifier requires macOS >= 14.
         let required = NSOperatingSystemVersion {
             majorVersion: 14,
             minorVersion: 0,
@@ -2063,7 +2171,11 @@ struct NativeNotification {
     closed: bool,
 }
 #[cfg(windows)]
-thread_local! { static NATIVE_NOTIFICATIONS: std::cell::RefCell<std::collections::HashMap<String, NativeNotification>> = std::cell::RefCell::new(std::collections::HashMap::new()); }
+thread_local! {
+    static NATIVE_NOTIFICATIONS: std::cell::RefCell<
+        crate::notification_queue::NotificationQueue<NativeNotification, 256>,
+    > = Default::default();
+}
 #[cfg(windows)]
 pub fn native_report(app: &AppHandle, id: &str, action: &str) {
     let id = id.to_string();
@@ -2348,13 +2460,7 @@ fn enable_media_windows(webview: tauri::webview::PlatformWebview, app: AppHandle
                 let mut close_token = 0;
                 let _ = notification.add_CloseRequested(&close, &mut close_token);
                 NATIVE_NOTIFICATIONS.with(|items| {
-                    let mut items = items.borrow_mut();
-                    if items.len() >= 256 {
-                        if let Some(key) = items.keys().next().cloned() {
-                            items.remove(&key);
-                        }
-                    }
-                    items.insert(
+                    items.borrow_mut().insert(
                         identity.clone(),
                         NativeNotification {
                             notification,
@@ -2362,7 +2468,7 @@ fn enable_media_windows(webview: tauri::webview::PlatformWebview, app: AppHandle
                             clicked: false,
                             closed: false,
                         },
-                    );
+                    )
                 });
                 let icon = if !crate::lock::is_unlocked(&app) {
                     None
@@ -2493,10 +2599,18 @@ pub fn show_active(app: &AppHandle) {
         show_account(app, &label);
         return;
     }
-    // Last resort: the settings window.
+    // Last resort: the settings window (standalone WebviewWindow, or the host
+    // window holding the child "settings" Webview in single-window mode).
     if let Some(w) = app.get_webview_window("settings") {
         let _ = w.show();
+        let _ = w.unminimize();
         let _ = w.set_focus();
+    } else if let Some(wv) = app.get_webview("settings") {
+        let owner = wv.window();
+        let _ = wv.show();
+        let _ = owner.show();
+        let _ = owner.unminimize();
+        let _ = owner.set_focus();
     }
 }
 
@@ -3150,5 +3264,57 @@ mod tests {
                 denied
             ));
         }
+    }
+
+    #[test]
+    fn opener_cleanup_allows_reregistration_after_window_destroyed() {
+        let registered = std::sync::Mutex::new(std::collections::HashSet::new());
+        let key = super::opener_cleanup_key("win-2", "wa-work");
+        assert_eq!(key, "win-2:wa-work");
+        assert!(super::register_opener_cleanup(&registered, &key));
+        // A second popup from the same still-live window does not register twice.
+        assert!(!super::register_opener_cleanup(&registered, &key));
+        // Destroying the opener window removes the key so re-detaching registers again.
+        assert!(super::unregister_opener_cleanup(&registered, &key));
+        assert!(!super::unregister_opener_cleanup(&registered, &key));
+        assert!(super::register_opener_cleanup(&registered, &key));
+    }
+
+    #[test]
+    fn streaming_notice_translations_cover_all_languages() {
+        use crate::i18n::{tr_in, trf_in, Lang};
+
+        let pattern =
+            "Enviando {0} {1}, {2} MB — vídeos grandes levam um momento. A janela continua utilizável.";
+        assert_eq!(tr_in(Lang::PtBr, "Anexando arquivos"), "Anexando arquivos");
+        assert_eq!(tr_in(Lang::En, "Anexando arquivos"), "Attaching files");
+        assert_eq!(tr_in(Lang::Es, "Anexando arquivos"), "Adjuntando archivos");
+        assert_eq!(tr_in(Lang::Ar, "Anexando arquivos"), "جارٍ إرفاق الملفات");
+        assert_eq!(tr_in(Lang::Id, "Anexando arquivos"), "Melampirkan berkas");
+
+        assert_eq!(
+            trf_in(
+                Lang::En,
+                pattern,
+                &[&1usize, &tr_in(Lang::En, "arquivo"), &"50"]
+            ),
+            "Streaming 1 file, 50 MB — large videos take a moment. The window stays usable."
+        );
+        assert_eq!(
+            trf_in(
+                Lang::En,
+                pattern,
+                &[&3usize, &tr_in(Lang::En, "arquivos"), &"120"]
+            ),
+            "Streaming 3 files, 120 MB — large videos take a moment. The window stays usable."
+        );
+        assert_eq!(
+            trf_in(
+                Lang::PtBr,
+                pattern,
+                &[&2usize, &tr_in(Lang::PtBr, "arquivos"), &"64"]
+            ),
+            "Enviando 2 arquivos, 64 MB — vídeos grandes levam um momento. A janela continua utilizável."
+        );
     }
 }

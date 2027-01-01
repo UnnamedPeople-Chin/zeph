@@ -157,7 +157,7 @@ async function tryPassword() {
   if (busy || isThrottled() || !invoke) return;
   const password = pwd.value;
   if (!password) {
-    markInvalid("");
+    markInvalid(translate("Informe sua senha."));
     pwd.focus();
     return;
   }
