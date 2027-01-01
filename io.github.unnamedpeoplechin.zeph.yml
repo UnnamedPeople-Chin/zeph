@@ -40,15 +40,15 @@ modules:
         TAURI_CONFIG: '{"identifier":"io.github.unnamedpeoplechin.zeph"}'
     sources:
       - type: archive
-        url: https://static.rust-lang.org/dist/2025-11-10/rust-1.91.1-x86_64-unknown-linux-gnu.tar.xz
-        sha256: db178028da493a663b2e344a142076fb0f72adea4120043983f488de9cf95214
+        url: https://static.rust-lang.org/dist/2026-12-24/rust-1.101.0-x86_64-unknown-linux-gnu.tar.xz
+        sha256: 1ca5a637c974ee38f38baf6d2bc697d87dc9c221579982d00b44a179f67a8858
         dest: rust-toolchain
         strip-components: 1
         only-arches:
           - x86_64
       - type: archive
-        url: https://static.rust-lang.org/dist/2025-11-10/rust-1.91.1-aarch64-unknown-linux-gnu.tar.xz
-        sha256: be340c296bd18ad50a8af4f6c22fc744018f269f94474bdaf705da946803d64a
+        url: https://static.rust-lang.org/dist/2026-12-24/rust-1.101.0-aarch64-unknown-linux-gnu.tar.xz
+        sha256: e220bb96590b2916669dc431dda267366907fdedfc5a9e6877cf47cb70e93d17
         dest: rust-toolchain
         strip-components: 1
         only-arches:
