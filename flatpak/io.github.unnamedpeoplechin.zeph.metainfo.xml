@@ -70,6 +70,12 @@
   </screenshots>
 
   <releases>
+    <release type="stable" version="1.5.0" date="2027-01-01">
+      <url type="details">https://github.com/UnnamedPeople-Chin/zeph/releases/tag/v1.5.0</url>
+      <description>
+        <p>Lower multi-account memory usage on Windows with shared WebView2 profiles and Sleep now, more reliable Windows Save As retries with session folder memory, preserved notifications after unlock, and fixes from three contributors.</p>
+      </description>
+    </release>
     <release type="stable" version="1.4.1" date="2026-12-27">
       <url type="details">https://github.com/UnnamedPeople-Chin/zeph/releases/tag/v1.4.1</url>
       <description>
