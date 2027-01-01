@@ -252,10 +252,11 @@ pub fn set_settings(
     lock::require_unlocked(&app)?;
     let mut settings = settings.sanitized();
     let stored = crate::settings::load(&app);
+    let download_dir_changed = settings.download_dir != stored.download_dir;
     // A newly chosen download folder must work now. An unchanged one is not
     // re-checked: if it has since gone away, downloads fall back to Downloads
     // (see downloads::configured_dir) and other settings must still save.
-    if settings.download_dir != stored.download_dir {
+    if download_dir_changed {
         if let Some(dir) = &settings.download_dir {
             crate::downloads::validate_dir(std::path::Path::new(dir))?;
         }
@@ -273,6 +274,10 @@ pub fn set_settings(
     settings.chat_list_width = stored.chat_list_width;
     crate::proxy::validate(&mut settings)?;
     crate::settings::save(&app, &settings).map_err(|e| e.to_string())?;
+    if download_dir_changed {
+        app.state::<crate::downloads::Downloads>()
+            .clear_last_save_dir();
+    }
     Ok(crate::settings::apply(&app, &settings))
 }
 

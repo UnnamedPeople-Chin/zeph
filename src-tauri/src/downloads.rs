@@ -28,6 +28,8 @@ struct Inner {
     /// avoids relying solely on engine-reported path string matching when a download finishes.
     #[cfg(any(windows, test))]
     staged: HashMap<String, (u64, PathBuf)>,
+    /// Last folder the user saved or extracted a file into during this session.
+    last_save_dir: Option<PathBuf>,
 }
 
 /// How many finished downloads stay openable from their toast.
@@ -143,6 +145,51 @@ impl Downloads {
     pub fn path(&self, id: u64) -> Option<PathBuf> {
         let inner = self.0.lock().unwrap_or_else(|e| e.into_inner());
         inner.finished.get(&id).cloned()
+    }
+
+    /// Remember a folder the user picked for saving or extracting during this session.
+    pub fn remember_save_folder(&self, dir: &Path) {
+        if dir.is_dir() {
+            let mut inner = self.0.lock().unwrap_or_else(|e| e.into_inner());
+            inner.last_save_dir = Some(strip_verbatim(dir));
+        }
+    }
+
+    /// Remember the parent folder of a file path the user chose to save to.
+    pub fn remember_save_dir(&self, file_path: &Path) {
+        if let Some(parent) = file_path.parent() {
+            self.remember_save_folder(parent);
+        }
+    }
+
+    /// Forget the session's last Save As folder (e.g. when the configured default changes).
+    pub fn clear_last_save_dir(&self) {
+        let mut inner = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        inner.last_save_dir = None;
+    }
+
+    /// Choose the initial folder for a save or extract dialog: last folder used in
+    /// this session (if it still exists), else the configured download folder, else
+    /// `fallback` (the OS Downloads folder).
+    pub fn preferred_save_dir(
+        &self,
+        configured: Option<&str>,
+        fallback: Option<PathBuf>,
+    ) -> Option<PathBuf> {
+        let remembered = {
+            let mut inner = self.0.lock().unwrap_or_else(|e| e.into_inner());
+            match inner.last_save_dir.as_deref() {
+                Some(dir) if dir.is_dir() => Some(dir.to_path_buf()),
+                Some(_) => {
+                    inner.last_save_dir = None;
+                    None
+                }
+                None => None,
+            }
+        };
+        remembered
+            .or_else(|| configured_dir(configured))
+            .or(fallback)
     }
 }
 
@@ -449,7 +496,7 @@ pub fn add_sniffed_extension(path: PathBuf) -> PathBuf {
     renamed
 }
 
-fn strip_verbatim(path: &Path) -> PathBuf {
+pub(crate) fn strip_verbatim(path: &Path) -> PathBuf {
     let s = path.as_os_str().to_string_lossy();
     if let Some(rest) = s.strip_prefix(r"\\?\UNC\") {
         PathBuf::from(format!(r"\\{rest}"))
@@ -500,7 +547,7 @@ fn is_windows_reserved_name(name: &str) -> bool {
 }
 
 #[cfg(any(windows, test))]
-fn sanitize_stage_filename(name: &str) -> String {
+pub(crate) fn sanitize_stage_filename(name: &str) -> String {
     let base = name.rsplit(['/', '\\']).next().unwrap_or("");
     let cleaned: String = base
         .chars()
@@ -635,6 +682,22 @@ fn move_staged_with_retries(
 #[cfg(any(windows, test))]
 pub fn move_staged(from: &Path, to: &Path) -> std::io::Result<()> {
     move_staged_with_retries(from, to, 5, std::time::Duration::from_millis(60))
+}
+
+/// Build the initial `lpstrFile` value for Windows `GetSaveFileNameW`. Passing the
+/// full path (with `lpstrInitialDir` left null) ensures Windows 10/11 opens in
+/// `initial_dir` instead of overriding it with the process MRU history.
+#[cfg(any(windows, test))]
+pub(crate) fn save_dialog_initial_path(
+    suggested_name: &str,
+    initial_dir: Option<&Path>,
+) -> PathBuf {
+    let clean = sanitize_stage_filename(suggested_name);
+    if let Some(dir) = initial_dir.filter(|d| d.is_dir()) {
+        strip_verbatim(dir).join(clean)
+    } else {
+        PathBuf::from(clean)
+    }
 }
 
 /// Delete a staged file and its (now empty) staging folder.
@@ -1281,5 +1344,67 @@ mod tests {
         ] {
             assert_eq!(sanitize_stage_filename(input), expected, "input={input}");
         }
+    }
+
+    #[test]
+    fn preferred_save_dir_remembers_last_folder_and_resets_on_clear_or_removal() {
+        let configured = scratch("pref-configured");
+        let fallback = scratch("pref-fallback");
+        let chosen = scratch("pref-chosen");
+        let downloads = Downloads::default();
+
+        // Without a remembered folder, configured wins over fallback; fallback is used alone.
+        assert_eq!(
+            downloads.preferred_save_dir(None, Some(fallback.clone())),
+            Some(fallback.clone())
+        );
+        assert_eq!(
+            downloads.preferred_save_dir(configured.to_str(), Some(fallback.clone())),
+            Some(configured.clone())
+        );
+
+        // Remembering a saved file path overrides configured and fallback during the session.
+        downloads.remember_save_dir(&chosen.join("photo.png"));
+        assert_eq!(
+            downloads.preferred_save_dir(configured.to_str(), Some(fallback.clone())),
+            Some(chosen.clone())
+        );
+
+        // Clearing forgets the remembered folder and reverts to configured.
+        downloads.clear_last_save_dir();
+        assert_eq!(
+            downloads.preferred_save_dir(configured.to_str(), Some(fallback.clone())),
+            Some(configured.clone())
+        );
+
+        // Removing the remembered folder on disk also clears it cleanly.
+        downloads.remember_save_folder(&chosen);
+        std::fs::remove_dir_all(&chosen).unwrap();
+        assert_eq!(
+            downloads.preferred_save_dir(configured.to_str(), Some(fallback.clone())),
+            Some(configured.clone())
+        );
+
+        let _ = std::fs::remove_dir_all(&configured);
+        let _ = std::fs::remove_dir_all(&fallback);
+    }
+
+    #[test]
+    fn save_dialog_initial_path_joins_existing_dir_and_sanitizes_name() {
+        let dir = scratch("dialog-init");
+        assert_eq!(
+            save_dialog_initial_path("path/to/CON.pdf", Some(&dir)),
+            strip_verbatim(&dir).join("_CON.pdf")
+        );
+        assert_eq!(
+            save_dialog_initial_path("report.pdf", None),
+            PathBuf::from("report.pdf")
+        );
+        let missing = dir.join("does-not-exist");
+        assert_eq!(
+            save_dialog_initial_path("report.pdf", Some(&missing)),
+            PathBuf::from("report.pdf")
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
